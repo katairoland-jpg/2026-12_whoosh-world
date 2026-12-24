@@ -3,7 +3,7 @@ const WIKI={'Petronas Towers':'hu:Petronas-ikertorony','Hungarian Parliament':'H
   // the ones around Veszprem have better pictures in the Hungarian Wikipedia
   'Veszprem Fire Tower':'hu:Tűztorony (Veszprém)','Veszprem Castle Hill':'hu:Veszprémi vár','Szentkiralyszabadja, St. Stephen Church':'hu:Szentkirályszabadja','Soviet ghost town':'hu:Szentkirályszabadjai repülőtér','Kinizsi Castle, Nagyvazsony':'hu:Kinizsi-vár (Nagyvázsony)','Szigliget Castle':'hu:Szigliget','Csesznek Castle':'hu:Csesznek vára','Thury Castle, Varpalota':'hu:Várpalotai vár','Hegyestu basalt columns':'hu:Hegyestű','Basalt organs, Szent Gyorgy Hill':'hu:Szent György-hegy','Somlo':'hu:Somló','Koris Hill radar dome':'hu:Kőris-hegy (Bakony)','Zirc Abbey Church':'hu:Zirci apátság'}
 const cache=new Map(),api=(l,q)=>fetch(`https://${l}.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&${q}`).then(r=>{if(!r.ok)throw r.status;return r.json()})
-const text=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.replace(/\s+/g,' ').trim()
+const text=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.replace(/\s+/g,' ').trim().replace(/^(.{4,}?)\s*\1$/,'$1')
 // {src, credit, page} or null when there is no free picture
 export function photoOf(name,la,lo,city){const k=name+city;if(!cache.has(k))cache.set(k,(async()=>{let[,l,t]=/^(hu):(.*)$/.exec(WIKI[name]||'')||[0,'en',WIKI[name]||name.replace(/\s+/g,' ')],p=null
   const ask='prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960',ok=q=>q?.thumbnail&&(city==='flag'||!/\.svg/i.test(q.pageimage))

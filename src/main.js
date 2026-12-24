@@ -75,7 +75,7 @@ const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})
 for(let i=0;i<NW;i++){const w=new Worker(blobUrl);w.load=0;w.onmessage=({data:d})=>{const j=jobs.get(d.id);jobs.delete(d.id);w.load--;if(d.err){fails++;console.warn(d.err);j.no()}else{if(j.live)online=true;j.ok(d.r)}};workers.push(w)}
 function run(kind,z,x,y,extra,ok,no){const e=Math.max(0,z-12),w=workers[Math.abs((x>>e)*31+(y>>e)*17+(z<12?z:0))%NW];if(w.load>=(kind==='detail'?4:3))return false
   w.load++;const id=++jid;jobs.set(id,{ok,no,live:z>=5});w.postMessage({id,kind,z,x,y,...extra});return true}
-const BOX={'Hungarian Parliament':[140,56],'Buda Castle':[152,66],'Festetics Palace':[58,34],'Capitol':[108,50],'Szechenyi Baths':[74,56],"Fisherman's Bastion":[70,14]}
+const BOX={'Hungarian Parliament':[140,82],'Buda Castle':[152,66],'Festetics Palace':[58,34],'Capitol':[108,50],'Szechenyi Baths':[74,56],"Fisherman's Bastion":[70,14]}
 const markList=markInfo.map(m=>{const b=m.L?[17,m.L/2+12]:BOX[m.name]||[0,0];return[mxOf(m.lon*DEG),myOf(m.lat*DEG),m.clear,b[0],b[1],m.face*DEG,m.L?1:0]})
 async function connect(){const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev},world,marks:markList}))
   if(!ready){init('');ready=true}
@@ -330,7 +330,7 @@ const setMode=m=>{mode=m;document.body.dataset.mode=m;for(const k in K)K[k]=0;if
 function startGame(region){const l=[...PLACES[region]];for(let i=l.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}Object.assign(Game,{region,list:Q.get('place')?[l.find(p=>p[0].includes(Q.get('place')))||l[0],...l]:l,round:0,total:0,home:[47.4925,19.0476,900,10]});round()}
 function round(){const p=Game.place=Game.list[Game.round];Game.back=Game.round?[S.lat/DEG,S.lon/DEG,Math.max(S.alt,S.gnd+300),0]:Game.home;Object.assign(Game,{hints:0,done:false,view:{a:(p[5]||0)*DEG}});S.globe=false;S.g=0;S.swoop=false;S.auto=null;$('#bGlobe').setAttribute('aria-pressed',false);setGear(S.gear);setPlace(p[1],p[2],groundAt(p[1]*DEG,p[2]*DEG)+200,0);S.speed=0;covered=0;Game.t0=performance.now();setMode('show')
   $('#sRound').textContent=`Round ${Game.round+1} of ${ROUNDS}`;$('#sClue').textContent=p[7];$('#bGo').disabled=true;$('#bGo').textContent='Developing the photo…'}
-function photoReady(){if(!$('#bGo').disabled)return;const t=performance.now()-Game.t0;if(t>1800&&covered>25&&!detWant&&!dinbox.length||t>25000){$('#bGo').disabled=false;$('#bGo').textContent='Fly there'}}
+function photoReady(){if(!$('#bGo').disabled)return;const t=performance.now()-Game.t0;if(t>1500&&covered>8&&!detWant&&!dinbox.length||t>8000){$('#bGo').disabled=false;$('#bGo').textContent='Fly there'}}
 function goSeek(){if($('#bGo').disabled)return;draw();const c=document.createElement('canvas'),w=360,h=240,s=Math.min(innerWidth/w,innerHeight/h),q=ren.domElement,r=q.width/innerWidth;c.width=w;c.height=h;c.getContext('2d').drawImage(q,(innerWidth-w*s)/2*r,(innerHeight-h*s)/2*r,w*s*r,h*s*r,0,0,w,h);$('#photo').src=c.toDataURL('image/jpeg',.85)
   setPlace(...Game.back);S.pitch=-.12;setMode('seek');Game.start=performance.now();$('#hint').textContent='';hintBtn();toast(TOUCH?'Find it, land near it, then tap "This is it!"':'Find it, land near it, then press Enter',4200)}
 const hintBtn=()=>{const n=['Hint: region','Hint: direction','Hint: name'][Game.hints];$('#bHint').hidden=!n;$('#bHint').textContent=n?n+' (−600)':''}

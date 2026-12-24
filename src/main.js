@@ -126,7 +126,7 @@ function makeNode(n,r){n.N=Nz(n.z);const ig=idxG(n.N);const g=new THREE.BufferGe
   const t=new THREE.Texture(r.bm);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=aniso;t.needsUpdate=true;t.onUpdate=()=>{r.bm.close();t.onUpdate=null}
   n.mesh=new THREE.Mesh(g,terrainMat(t,n));n.mesh.visible=false;n.mesh.matrixAutoUpdate=true;n.cen=r.cen;n.h=r.h;n.labels=r.labels;n.st=2;world3.add(n.mesh)}
 const free=(g,own)=>{for(const k of Object.keys(g.attributes))if(!own.includes(k))g.deleteAttribute(k);g.index=null;g.dispose()}
-const dropNode=n=>{if(n.cuts)for(const o of n.cuts.values()){world3.remove(o.mesh);free(o.mesh.geometry,[])}if(n.mesh){world3.remove(n.mesh);free(n.mesh.geometry,['position','normal','hh']);n.mesh.material.uniforms.map.value.dispose();n.mesh.material.dispose()}nodes.delete(n.key)}
+const dropNode=n=>{if(n.cuts)for(const o of n.cuts.values()){world3.remove(o.mesh);free(o.mesh.geometry,['position','normal','hh'])}if(n.mesh){world3.remove(n.mesh);free(n.mesh.geometry,['position','normal','hh']);n.mesh.material.uniforms.map.value.dispose();n.mesh.material.dispose()}nodes.delete(n.key)}
 let sel={}
 const need=(key,n,z,x,y,pr)=>{if(!n)nodes.set(key,n={key,z,x,y,st:0,retry:0});n.used=tick;if(n.st===0&&n.retry<sel.now&&(z<5||CFG.tiles)){n.pr=pr;want.push(n)}}
 // anc = nearest loaded tile above this one. Where a tile is still missing, exactly that piece of anc is drawn instead.
@@ -175,7 +175,7 @@ const dropBlocks=o=>{for(const m of o.bl||[]){world3.remove(m);free(m.geometry,[
 let budget=0
 const dropDetail=(k,d)=>{for(const o of d.obj||[])dropBlocks(o);for(const o of d.obj||[]){world3.remove(o);if(o.isTree)free(o.geometry,['ip','ic']);else o.geometry.dispose();o.material.dispose()}det.delete(k)}
 const dinbox=[];let detWant=0
-function details(now){const h=camAlt-S.gnd,on=h<5200&&S.speed<1700&&CFG.tiles,[la,lo]=[S.lat,S.lon],rad=on?G.detail*QL.det*(1+Math.min(.5,h/3000)):0,n=16384,ts=C*Math.cos(la)/n,ah=Math.min(1100,S.speed*1.6),Bv=basisOf(la,lo),sv=S.speed>5?norm(S.v):[0,0,0],mx=mxOf(lo)*n+dot(sv,Bv.e)*ah/ts,my=myOf(la)*n-dot(sv,Bv.n)*ah/ts,k=Math.ceil(rad/ts);const w=[]
+function details(now){const h=camAlt-S.gnd,on=h<5200&&S.speed<1700&&CFG.tiles&&Math.abs(S.lat)<1.47,[la,lo]=[S.lat,S.lon],rad=on?G.detail*QL.det*(1+Math.min(.5,h/3000)):0,n=16384,ts=C*Math.cos(la)/n,ah=Math.min(1100,S.speed*1.6),Bv=basisOf(la,lo),sv=S.speed>5?norm(S.v):[0,0,0],mx=mxOf(lo)*n+dot(sv,Bv.e)*ah/ts,my=myOf(la)*n-dot(sv,Bv.n)*ah/ts,k=Math.ceil(rad/ts);const w=[]
   if(on)for(let j=-k;j<=k;j++)for(let i=-k;i<=k;i++){const x=((Math.floor(mx)+i)%n+n)%n,y=Math.floor(my)+j;if(y<0||y>=n)continue
     const ddx=Math.max(0,Math.abs(Math.floor(mx)+i+.5-mx)-.5),ddy=Math.max(0,Math.abs(y+.5-my)-.5),d=Math.hypot(ddx,ddy)*ts;if(d>rad)continue
     const key=y*n+x;let o=det.get(key);if(!o)det.set(key,o={x,y,st:0,retry:0});o.used=now;o.d=d;if(o.st===0&&o.retry<now)w.push(o)}
@@ -246,17 +246,16 @@ const cv=$('#c');const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show')retu
 function glide(dt){if(!LK.x&&!LK.y)return;const q=1-Math.exp(-dt*24),x=LK.x*q,y=LK.y*q;LK.x-=x;LK.y-=y;if(Math.abs(LK.x)+Math.abs(LK.y)<1e-5)LK.x=LK.y=0;S.f=norm(rot(S.f,S.p,-x));S.pitch=clamp(S.pitch-y,-1.5,1.45);S.turn=(S.turn||0)+x}
 cv.addEventListener('pointerdown',e=>{if(mode==='menu')return;
   if(TOUCH&&(mode==='fly'||mode==='seek')&&e.clientY>innerHeight*.35){const q=e.clientX<innerWidth*.34?'#stL':e.clientX>innerWidth*.66?'#stR':null;if(q&&sticks[q].down(e,true)){e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
-  if(TOUCH)wake(2600)
-  $('#search').blur();closePanels();if(e.pointerType==='mouse'){if(e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek'))try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){};}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)}})
+  $('#search').blur();closePanels();if(e.pointerType==='mouse'){if(e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek'))try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){};}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),m:0};cv.setPointerCapture(e.pointerId)}})
 cv.addEventListener('pointermove',e=>{for(const q in sticks)if(sticks[q].is(e)){sticks[q].mv(e);return}
-  if(!TOUCH&&document.pointerLockElement!==cv&&!drag&&Math.hypot(e.movementX,e.movementY)>2)wake(1800);if(document.pointerLockElement===cv){look(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0021);return}if(drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,TOUCH?.0052:.0036);drag.x=e.clientX;drag.y=e.clientY}})
-for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{for(const q in sticks)sticks[q].up(e);if(drag?.id===e.pointerId)drag=null})
+  if(!TOUCH&&document.pointerLockElement!==cv&&!drag&&Math.hypot(e.movementX,e.movementY)>2)wake(1800);if(document.pointerLockElement===cv){look(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0021);return}if(drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,TOUCH?.0052:.0036);drag.m+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}})
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{for(const q in sticks)sticks[q].up(e);if(drag?.id===e.pointerId){if(TOUCH&&drag.m<12&&performance.now()-drag.t<400)wake(3000);drag=null}}) // a tap wakes the buttons, looking around does not
 addEventListener('wheel',e=>{if(mode==='menu'||e.target!==cv&&!document.pointerLockElement)return;const n=performance.now();if(n-(look.w||0)<180)return;look.w=n;setGear(S.gear+(e.deltaY<0?1:-1))},{passive:true})
 const sticks={};function joystick(el,cb){const e0=$(el),nub=e0.firstElementChild;let id=null,cx=0,cy=0,m=70;const mv=e=>{let x=(e.clientX-cx)/m*1.25,y=(e.clientY-cy)/m*1.25;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*m*.62}px,${y*m*.62}px)`;const c=v=>{const a=Math.abs(v);return a<.14?0:Math.sign(v)*((a-.14)/.86)**1.4};cb(c(x),c(-y),l)}
   const down=(e,free)=>{if(id!==null)return false;const r=e0.getBoundingClientRect();m=r.width/2;cx=free?e.clientX:r.left+m;cy=free?e.clientY:r.top+m;id=e.pointerId;e0.classList.add('on');mv(e);return true},up=e=>{if(e.pointerId!==id)return false;id=null;cb(0,0,0);e0.classList.remove('on');nub.style.transform='';return true}
-  e0.addEventListener('pointerdown',e=>{e.preventDefault();if(down(e))e0.setPointerCapture(id)});e0.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)})
+  e0.addEventListener('pointerdown',e=>{e.preventDefault();if(down(e,document.body.classList.contains('zen')))e0.setPointerCapture(id)});e0.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)})
   for(const t of['pointerup','pointercancel','lostpointercapture'])e0.addEventListener(t,up);e0.addEventListener('contextmenu',e=>e.preventDefault());sticks[el]={down,up,mv,is:e=>e.pointerId===id}}
-let wasUp=false;joystick('#stL',(x,y)=>{In.yaw=x;In.up=y;if(y>.25&&!wasUp)In.jump=true;wasUp=y>.25});joystick('#stR',(x,y,l)=>{In.fx=x;In.fy=y;In.push=l>1.75}) // pushing far past the edge is boost
+let wasUp=false;joystick('#stL',(x,y)=>{In.yaw=x;In.up=y;if(y>.25&&!wasUp)In.jump=true;wasUp=y>.25});joystick('#stR',(x,y,l)=>{In.fx=x;In.fy=y;In.push=l>1.35}) // pushing far past the edge is boost
 const hold=(s,on,off)=>{const b=$(s);b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);on();b.classList.add('on')});for(const t of['pointerup','pointercancel'])b.addEventListener(t,()=>{off();b.classList.remove('on')});b.addEventListener('contextmenu',e=>e.preventDefault())}
 hold('#bBoost',()=>In.boost=true,()=>In.boost=false)
 // clean view: while you fly, everything on the screen fades away. Stopping, moving the mouse or tapping the middle brings it back
@@ -494,7 +493,7 @@ function hud(){$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-
 
 /* ===== quality ladder: step down only if that really makes the game faster, never below a sharp picture ===== */
 const LAD=[[1,1,1,1],[.88,.75,1,1],[.78,.55,.85,.92],[.68,.4,.7,.86],[.5,.28,.55,.8]],AD={l:0,trial:0,was:0,hold:0,ok:0}
-function setQ(l){AD.l=clamp(l,0,LAD.length-1);const[a,b,c,k]=LAD[AD.l],top=Math.min(devicePixelRatio||1,G.dpr);dpr=Math.max(Math.min(1,top),top*a);treeQ=b;QL.det=c;QL.k=k;if(Math.abs(ren.getPixelRatio()-dpr)>.03)ren.setPixelRatio(dpr)}
+function setQ(l){AD.l=clamp(l,0,LAD.length-1);const[a,b,c,k]=LAD[AD.l],top=Math.min(devicePixelRatio||1,G.dpr);dpr=Math.max(Math.min(1,top),top*a);treeQ=b;QL.det=c;QL.k=k;if(Math.abs(ren.getPixelRatio()-dpr)>.03){ren.setPixelRatio(dpr);if(!frame.skip)draw()}}
 function adapt(f){const now=performance.now();if(want.length>12||now<6000)return
   if(AD.trial){AD.trial=0;if(f<AD.was*1.08){setQ(AD.l-1);AD.hold=now+60000}return} // no gain: the browser itself caps the rate
   if(f<50&&AD.l<LAD.length-1&&now>AD.hold){AD.trial=1;AD.was=f;setQ(AD.l+1);AD.ok=0}
@@ -513,6 +512,6 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   place(now,dt);rinkDraw();hallTick(now);if(!frame.skip)draw()
   if(frames%2)labels();if(now-tHud>120){tHud=now;hud();hum();zen(now);if(mode==='show')photoReady()}if(now-tMap>(S.speed>2000?80:350)){tMap=now;if(mode!=='menu'&&mode!=='show'&&!document.body.classList.contains('zen'))minimap();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3);document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
   if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
-const loop=n=>{frame(n);if(!Q.has('manual'))requestAnimationFrame(loop)}
+const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);setMode('menu');document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
 if(Q.has('debug')||Q.has('manual'))window.W={zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

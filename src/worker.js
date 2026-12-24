@@ -61,15 +61,15 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
-let store=null,puts=0;try{store=caches.open('whoosh-heights-1')}catch(e){}
+let store=null,puts=0,okE=0,badE=0;try{store=caches.open('whoosh-heights-1')}catch(e){}
 async function keep(u){const c=store&&await store.catch(()=>null);if(!c)return get(u);const h=await c.match(u).catch(()=>null);if(h)return h;const r=await get(u);if(r){c.put(u,r.clone()).catch(()=>{});if(++puts%60===0)c.keys().then(k=>{for(let i=0;i<k.length-1200;i++)c.delete(k[i])}).catch(()=>{})}return r}
 const elevTile=(z,x,y)=>elevs.get(z+'/'+x+'/'+y,()=>keep(url(cfg.elev,z,x,y)).then(async r=>{
-  if(!r)return null
+  okE++;if(!r)return null
   const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
   const c=new OffscreenCanvas(256,256),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,256,256);im.close()
   const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536)
   for(let i=0;i<65536;i++)h[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768)
-  return h}).catch(()=>{elevs.m.delete(z+'/'+x+'/'+y);return null}))
+  return h}).catch(e=>{if(!okE&&++badE>5)return null;elevs.m.delete(z+'/'+x+'/'+y);throw e})) // no network: fail, the game asks again later. Heights blocked from the start: fly over flat land
 
 async function heights(z,x,y){ // sampler in world mercator 0..1
   const ez=Math.min(ELEV_MAX,Math.max(0,z-2)),k=2**(z-ez),ex=Math.floor(x/k),ey=Math.floor(y/k),h=await elevTile(ez,ex,ey),n=2**ez
@@ -276,7 +276,7 @@ async function detail({x,y,maxTrees}){
   const V=(px,py,h,ne,nn,nu,c,u,a,t)=>{if(vn===cap)grow()
     const my=(y+py/4096)/n,mx=(x+px/4096)/n,la=latOf(my),lo=lonOf(mx),cl=Math.cos(la),r=R+h,i=vn*3,j=vn*4
     pos[i]=cl*Math.cos(lo)*r-cen[0];pos[i+1]=Math.sin(la)*r-cen[1];pos[i+2]=-cl*Math.sin(lo)*r-cen[2]
-    for(let k=0;k<3;k++)nor[j+k]=127*(B.e[k]*ne+B.n[k]*nn+B.u[k]*nu)
+    for(let k=0;k<3;k++)nor[j+k]=Math.max(-127,Math.min(127,127*(B.e[k]*ne+B.n[k]*nn+B.u[k]*nu)))
     col[j]=c[0];col[j+1]=c[1];col[j+2]=c[2];col[j+3]=255;aux[i]=u;aux[i+1]=a;aux[i+2]=t;return vn++}
   const ghost=x===9010
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre

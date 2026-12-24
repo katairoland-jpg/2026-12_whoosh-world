@@ -90,6 +90,7 @@ function ground(g,S,z,x,y){ // climate wash
   q.putImageData(im,0,0);g.imageSmoothingEnabled=true;g.drawImage(c,0,0,S,S)}
 
 async function paint(z,x,y,S){
+  const vt=z<5?null:await vectorTile(Math.min(z,14),x>>Math.max(0,z-14),y>>Math.max(0,z-14)),c0=performance.now()
   const cv=new OffscreenCanvas(S,S),g=cv.getContext('2d',{alpha:false}),labels=[]
   ground(g,S,z,x,y);g.lineJoin='round'
   const vz=Math.min(z,14),k=2**(z-vz),vx=Math.floor(x/k),vy=Math.floor(y/k),T=z<5?null:await vectorTile(vz,vx,vy)
@@ -101,7 +102,7 @@ async function paint(z,x,y,S){
     g.strokeStyle=WATER;g.lineWidth=z<3?.6:1.3;g.stroke(ringPath(world.rivers,sx,sy,k))
     g.fillStyle=WATER;g.fill(inv,'evenodd');g.fill(ringPath(world.lakes,sx,sy,k))
     g.strokeStyle='#fff0b8';g.lineWidth=z<3?.8:1.6;g.stroke(land)
-    return{bm:cv.transferToImageBitmap(),labels}}
+    return{bm:cv.transferToImageBitmap(),labels,cpu:performance.now()-c0}}
   const sc=S*k/4096,ox=(x-vx*k)*S,oy=(y-vy*k)*S
   const lat=latOf((y+.5)/2**z),mpp=C*Math.cos(lat)/2**z/S
   const pad=(40/mpp+6)/sc,bx0=ox/sc-pad,by0=oy/sc-pad,bx1=(ox+S)/sc+pad,by1=(oy+S)/sc+pad
@@ -170,7 +171,7 @@ async function paint(z,x,y,S){
   for(const f of T.place||[]){const c=f.p.class;if(!/city|town|village|suburb|island/.test(c))continue
     const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue
     labels.push([f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
-  return{bm:cv.transferToImageBitmap(),labels}}
+  const bm=cv.transferToImageBitmap();return{bm,labels,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
 async function node({z,x,y,N,S}){
@@ -191,7 +192,7 @@ async function node({z,x,y,N,S}){
   const drop=Math.min(60000,C/n*.02+3) // skirts hide seams between detail levels
   for(let s=0;s<4;s++)for(let i=0;i<M;i++){const o=s===0?i:s===1?(M-1)*M+i:s===2?i*M:i*M+M-1,t=M*M+s*M+i
     for(let c=0;c<3;c++)pos[t*3+c]=pos[o*3+c]-cd[c]*drop;for(let c=0;c<4;c++)nor[t*4+c]=nor[o*4+c];hh[t]=hh[o]}
-  return[{cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,labels:tex.labels,lat:cla},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
+  return[{cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,labels:tex.labels,lat:cla},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
 
 /* ---------- 3D detail: buildings, bridges, trees ---------- */
 const hex=s=>[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]
@@ -202,7 +203,7 @@ const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
 async function detail({x,y,maxTrees}){
   const z=14,n=2**z,[T,H]=await Promise.all([vectorTile(z,x,y),heights(z,x,y)])
-  const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
+  const c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
   let cap=1<<15,pos=new Float32Array(cap*3),nor=new Int8Array(cap*4),col=new Uint8Array(cap*4),aux=new Float32Array(cap*3),vn=0,idx=[]
@@ -325,10 +326,10 @@ async function detail({x,y,maxTrees}){
     for(let u=ci(a);u<=ci(c);u++)for(let v=ci(b);v<=ci(d);v++)cells[v*GR+u].push(i)})
   const cs=[0],cl2=[];for(const c of cells){cl2.push(...c);cs.push(cl2.length)}
   const sol={span,GR,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
-  const res={cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:Uint32Array.from(idx),trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
+  const res={cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:Uint32Array.from(idx),trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
   return[res,[res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 onmessage=async({data:d})=>{
   if(d.init){({cfg,world,marks}=d);return}
-  try{const[r,t]=await(d.kind==='detail'?detail(d):node(d));postMessage({id:d.id,r},t)}
+  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
   catch(e){postMessage({id:d.id,err:String(e&&e.stack||e)})}}

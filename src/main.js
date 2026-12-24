@@ -71,11 +71,12 @@ const TREES=[merge([[trunk(.045,.4),0],[blob(.3,0,.62,0,1.08),1],[blob(.2,.16,.4
 
 const TREES_FAR=[merge([[new THREE.CylinderGeometry(.036,.045,.4,3,1,true).translate(0,.2,0),0],[blob(.33,0,.62,0,1.1,0),1]]),merge([[new THREE.ConeGeometry(.26,.85,4).translate(0,.55,0),1]]),merge([[trunk(.03,.95),0],[new THREE.ConeGeometry(.4,.18,5).translate(0,.95,0),1]])]
 /* ===== workers ===== */
-const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})),NW=clamp((navigator.hardwareConcurrency||4)-1,1,LOW?2:4),workers=[],jobs=new Map();let jid=0,online=false,fails=0,ready=false
-for(let i=0;i<NW;i++){const w=new Worker(blobUrl);w.load=0;w.onmessage=({data:d})=>{const j=jobs.get(d.id);jobs.delete(d.id);w.load--;if(d.err){fails++;console.warn(d.err);j.no()}else{if(j.live)online=true;j.ok(d.r)}};workers.push(w)}
+const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})),NW=clamp((navigator.hardwareConcurrency||4)-2,1,LOW?3:6),workers=[],jobs=new Map();let jid=0,online=false,fails=0,ready=false
+for(let i=0;i<NW;i++){const w=new Worker(blobUrl);w.load=0;w.onmessage=({data:d})=>{const j=jobs.get(d.id);jobs.delete(d.id);w.load--;if(d.err){fails++;console.warn(d.err);j.no()}else{if(j.live)online=true;const q=STAT[j.kind]??=[0,0,0];q[0]++;q[1]+=d.ms[0];q[2]+=d.ms[1];j.ok(d.r)}};workers.push(w)}
 function run(kind,z,x,y,extra,ok,no){const e=Math.max(0,z-12),w=workers[Math.abs((x>>e)*31+(y>>e)*17+(z<12?z:0))%NW];if(w.load>=(kind==='detail'?4:3))return false
-  w.load++;const id=++jid;jobs.set(id,{ok,no,live:z>=5});w.postMessage({id,kind,z,x,y,...extra});return true}
+  w.load++;const id=++jid;jobs.set(id,{ok,no,kind,live:z>=5});w.postMessage({id,kind,z,x,y,...extra});return true}
 const BOX={'Hungarian Parliament':[140,82],'Buda Castle':[152,66],'Festetics Palace':[58,34],'Capitol':[108,50],'Szechenyi Baths':[74,56],"Fisherman's Bastion":[70,14]}
+const STAT={}
 const markList=markInfo.map(m=>{const b=m.L?[17,m.L/2+12]:BOX[m.name]||[0,0];return[mxOf(m.lon*DEG),myOf(m.lat*DEG),m.clear,b[0],b[1],m.face*DEG,m.L?1:0]})
 async function connect(){const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev},world,marks:markList}))
   if(!ready){init('');ready=true}
@@ -100,27 +101,30 @@ function makeNode(n,r){const g=new THREE.BufferGeometry();g.setAttribute('positi
   const t=new THREE.Texture(r.bm);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=aniso;t.needsUpdate=true;t.onUpdate=()=>{r.bm.close();t.onUpdate=null}
   n.mesh=new THREE.Mesh(g,terrainMat(t));n.mesh.visible=false;n.mesh.matrixAutoUpdate=true;n.cen=r.cen;n.h=r.h;n.labels=r.labels;n.st=2;world3.add(n.mesh)}
 const free=(g,own)=>{for(const k of Object.keys(g.attributes))if(!own.includes(k))g.deleteAttribute(k);g.index=null;g.dispose()}
-const dropNode=n=>{if(n.mesh){world3.remove(n.mesh);free(n.mesh.geometry,['position','normal','hh']);n.mesh.material.uniforms.map.value.dispose();n.mesh.material.dispose()}nodes.delete(n.key)}
+const dropNode=n=>{if(n.cuts)for(const o of n.cuts.values()){world3.remove(o.mesh);free(o.mesh.geometry,[])}if(n.mesh){world3.remove(n.mesh);free(n.mesh.geometry,['position','normal','hh']);n.mesh.material.uniforms.map.value.dispose();n.mesh.material.dispose()}nodes.delete(n.key)}
 let sel={}
-// a coarser tile is always kept under the detailed ones, so there is never a hole while moving
-function keep(z,x,y){const key=keyOf(z,x,y);let n=nodes.get(key);if(!n)nodes.set(key,n={key,z,x,y,st:0,retry:0});n.used=tick;if(n.st===0&&n.retry<sel.now&&(z<5||CFG.tiles)){n.pr=.9+z*.01;want.push(n)}}
-function visit(z,x,y){const n2=2**z,cx=sel.mx,cy=sel.my,x0=x/n2,x1=(x+1)/n2,y0=y/n2,y1=(y+1)/n2
+const need=(key,n,z,x,y,pr)=>{if(!n)nodes.set(key,n={key,z,x,y,st:0,retry:0});n.used=tick;if(n.st===0&&n.retry<sel.now&&(z<5||CFG.tiles)){n.pr=pr;want.push(n)}}
+// anc = nearest loaded tile above this one. Where a tile is still missing, exactly that piece of anc is drawn instead.
+function visit(z,x,y,anc){const n2=2**z,cx=sel.mx,cy=sel.my,x0=x/n2,x1=(x+1)/n2,y0=y/n2,y1=(y+1)/n2
   let qx=clamp(cx,x0,x1);if(cx<x0&&cx+1-x1<x0-cx)qx=x1;else if(cx>x1&&x0+1-cx<cx-x1)qx=x0
   const la=latOf(clamp(cy,y0,y1)),lo=lonOf(qx),d0=dirOf(la,lo),q=mul(d0,R+Math.min(sel.gh,sel.alt)),dx=q[0]-sel.c[0],dy=q[1]-sel.c[1],dz=q[2]-sel.c[2],dist=Math.hypot(dx,dy,dz)
-  if(dist>sel.far)return true
-  const size=C*Math.cos(la)/n2,split=z<sel.zmax&&dist<G.K*size*(z<4?1.4:1)
-  if(split){const L=shown.length;let all=true;for(let k=0;k<4;k++)all=visit(z+1,x*2+(k&1),y*2+(k>>1))&&all;if(all){if(z%3===2)keep(z,x,y);return true}
-    const n=nodes.get(keyOf(z,x,y));if(n&&n.st===2)shown.length=L}
-  const key=keyOf(z,x,y);let n=nodes.get(key)
-  if(n&&n.st===2){n.used=tick;shown.push(n);return true}
-  if(!split||z%3===2||z===0){if(!n)nodes.set(key,n={key,z,x,y,st:0,used:tick,retry:0});n.used=tick
-    if(n.st===0&&n.retry<sel.now&&(z<5||CFG.tiles)){const back=z>3&&dist>size&&(dx*camLook[0]+dy*camLook[1]+dz*camLook[2])<0;n.pr=split?z*.02:1+dist/size+(back?2.5:0);want.push(n)}}
-  return false}
+  if(dist>sel.far)return
+  const size=C*Math.cos(la)/n2,split=z<sel.zmax&&dist<G.K*size*(z<4?1.4:1),key=keyOf(z,x,y),n=nodes.get(key),ok=n&&n.st===2
+  if(split){if(z%3===2||z===0)need(key,n,z,x,y,z*.02);const a=ok?n:anc;for(let k=0;k<4;k++)visit(z+1,x*2+(k&1),y*2+(k>>1),a);return}
+  if(ok){n.used=tick;shown.push(n);return}
+  const back=z>3&&dist>size&&(dx*camLook[0]+dy*camLook[1]+dz*camLook[2])<0;need(key,n,z,x,y,1+dist/size+(back?2.5:0))
+  if(anc)piece(anc,z,x,y)}
+const cutCache=new Map(),KMAX=G.N%16?3:4
+function cut(k,i,j){const id=k*4096+j*64+i;let b=cutCache.get(id);if(b)return b;const M=G.N+1,s=G.N>>k,a=[];for(let v=j*s;v<(j+1)*s;v++)for(let u=i*s;u<(i+1)*s;u++){const o=v*M+u;a.push(o,o+M,o+1,o+1,o+M,o+M+1)}cutCache.set(id,b=new THREE.BufferAttribute(new Uint16Array(a),1));return b}
+function piece(n,z,x,y){let k=z-n.z;if(k>KMAX){const e=k-KMAX;k=KMAX;x>>=e;y>>=e}const m=2**k,i=x-n.x*m,j=y-n.y*m,id=k*4096+j*64+i;n.used=tick;n.cuts??=new Map();let o=n.cuts.get(id)
+  if(!o){const g=new THREE.BufferGeometry(),s=n.mesh.geometry;for(const a in s.attributes)g.setAttribute(a,s.attributes[a]);g.setIndex(cut(k,i,j));g.boundingSphere=s.boundingSphere;n.cuts.set(id,o={mesh:new THREE.Mesh(g,n.mesh.material),cen:n.cen,z:n.z});world3.add(o.mesh)}
+  if(o.t!==tick){o.t=tick;o.mesh.visible=true;pieces.push(o)}}
+let pieces=[]
 function stream(now){
   tick++;const sp=S.speed;shown=[];want=[];const alt=Math.max(1,camAlt)
   const zc=sp>30?Math.floor(Math.log2(C*Math.cos(camLL[0])/(sp*(sp<1500?2.2:.9)))):99
   sel={mx:mxOf(camLL[1]),my:myOf(camLL[0]),c:camPos,alt:camAlt,gh:S.gnd,far:Math.min(U.uFogV.value*2.3,Math.sqrt(2*R*alt)*1.02+340000),zmax:clamp(zc,4,G.zmax),now}
-  const full=visit(0,0,0);covered=full&&want.length===0?covered+1:0
+  for(const o of pieces)o.mesh.visible=false;pieces=[];visit(0,0,0,null);covered=want.length===0&&!pieces.length?covered+1:0
   for(const n of nodes.values())if(n.mesh)n.mesh.visible=false
   for(const n of shown)n.mesh.visible=true
   want.sort((a,b)=>a.pr-b.pr)
@@ -144,7 +148,7 @@ function details(now){const h=camAlt-S.gnd,on=h<5200&&S.speed<1700&&CFG.tiles,[l
     const ddx=Math.max(0,Math.abs(Math.floor(mx)+i+.5-mx)-.5),ddy=Math.max(0,Math.abs(y+.5-my)-.5),d=Math.hypot(ddx,ddy)*ts;if(d>rad)continue
     const key=y*n+x;let o=det.get(key);if(!o)det.set(key,o={x,y,st:0,retry:0});o.used=now;o.d=d;if(o.st===0&&o.retry<now)w.push(o)}
   detWant=w.length;for(const o of det.values())if(o.st===1)detWant++
-  let fly=detWant-w.length;w.sort((a,b)=>a.d-b.d);for(const o of w)if(want.length>25&&fly>=NW)break;else if(run('detail',14,o.x,o.y,{maxTrees:G.trees},r=>dinbox.push([o,r]),()=>{o.st=0;o.retry=performance.now()+4000})){o.st=1;fly++}
+  let fly=detWant-w.length;w.sort((a,b)=>a.d-b.d);for(const o of w)if(want.length>25&&fly>=Math.max(1,NW>>1))break;else if(run('detail',14,o.x,o.y,{maxTrees:G.trees},r=>dinbox.push([o,r]),()=>{o.st=0;o.retry=performance.now()+4000})){o.st=1;fly++}
   for(const[key,o]of det)if(o.st!==1&&(now-o.used>(on?1500:400)))dropDetail(key,o)}
 const pip=(pt,a,b,x,y)=>{let c=false;for(let i=a,j=b-2;i<b;j=i,i+=2){const yi=pt[i+1],yj=pt[j+1];if(yi>y!==yj>y&&x<(pt[j]-pt[i])*(y-yi)/(yj-yi)+pt[i])c=!c}return c}
 // everything solid under or around a point; cb(top,base,push out vector)
@@ -286,7 +290,7 @@ function camera(dt){let look,upv,pos
 function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>o.position.set(q[0]-c[0],q[1]-c[1],q[2]-c[2]),neg=V3(mul(c,-1))
   U.uUp.value.copy(V3(up));U.uSun.value.copy(V3(norm(add(add(mul(B.e,-.62),B.n,-.5),B.u,.78))));U.uT.value=now/1000;U.uSnow.value=Math.max(150,5000*(1-Math.pow(Math.abs(camLL[0])/DEG/72,1.6)))
   const sp=smooth(18000,170000,camAlt);U.uSpace.value=sp;U.uDip.value=Math.acos(R/(R+Math.max(0,camAlt)));U.uFogV.value=(LOW?20000:27000)+camAlt*11;U.uFog.value.set('#c4edff').lerp(new THREE.Color('#7fd0ff'),sp)
-  for(const n of shown)rel(n.mesh,n.cen)
+  for(const n of shown)rel(n.mesh,n.cen);for(const o of pieces)rel(o.mesh,o.cen)
   for(const d of det.values())if(d.st===2){const t=(now-d.t0)/900;d.grow.value=t>=1?1:1-Math.pow(1-t,3)*Math.cos(t*7);const di=len(add(d.cen,c,-1));for(const o of d.obj){rel(o,d.cen);if(o.isTree){o.visible=di<(LOW?2400:4400);const f=di>(LOW?900:1500);if(o.far1!==f){o.far1=f;const b=(f?TREES_FAR:TREES)[o.nearIx],g=o.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}o.geometry.instanceCount=di>2600?o.total*.6|0:o.total}}}
   for(const m of marks)if(m.mesh&&m.cen){const t=(now-m.t0)/900;m.grow.value=t>=1?1:1-Math.pow(1-t,3);m.mesh.matrix.copy(m.rot).setPosition(m.cen[0]-c[0],m.cen[1]-c[1],m.cen[2]-c[2]);m.mesh.matrixWorldNeedsUpdate=true}
   const ca=1-smooth(14000,30000,camAlt);clouds.visible=ca>0;let puffy=0
@@ -387,4 +391,4 @@ export function frame(now,fixed){const dt=fixed||clamp((now-last)/1000,.001,.05)
   if(!fixed){acc+=dt;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);if(Math.abs(ren.getPixelRatio()-dpr)>.04)ren.setPixelRatio(dpr);S.fps=f}}}
 const loop=n=>{frame(n);if(!Q.has('manual'))requestAnimationFrame(loop)}
 connect();setGear(1);setMode('menu');document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+if(Q.has('debug')||Q.has('manual'))window.W={STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

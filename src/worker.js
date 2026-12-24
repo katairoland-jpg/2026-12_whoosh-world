@@ -143,7 +143,7 @@ async function paint(z,x,y,S){
 
   // land cover, big things first
   const use=group('landuse',f=>f.p.class,f=>f.t===3)
-  for(const c of['residential','suburb','neighbourhood','quarter','military','industrial','commercial','retail','railway','university','college','hospital','school'])if(use.has(c)){g.fillStyle=USE[c];g.fill(use.get(c))}
+  for(const c of['residential','suburb','neighbourhood','quarter','military','industrial','commercial','retail','railway','university','college','hospital','school'])if(use.has(c)){g.fillStyle=T.vil&&c==='residential'?'#cdea8c':USE[c];g.fill(use.get(c))}
   const cover=group('landcover',f=>f.p.class,f=>f.t===3)
   if(cover.has('farmland')){const p=cover.get('farmland');g.fillStyle=COVER.farmland;g.globalAlpha=.75;g.fill(p);g.globalAlpha=1
     if(z>=10){ // patchwork fields, fixed to the real ground
@@ -287,6 +287,7 @@ async function detail({x,y,maxTrees}){
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
+    const slim=ht>20&&A<190;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
     if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
     // roof type
@@ -303,7 +304,7 @@ async function detail({x,y,maxTrees}){
     const top=gc+Math.max(ht-rh,2.2),wh=top-(mn>0?base:gc)
     // walls
     for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<.05)continue
-      const ne=dy/l,nn=-dx/l,cols=l<2.2?0:Math.max(1,Math.round(l/3.3)),off=(mn>0?0:base-gc),t=cols?wh:0
+      const ne=dy/l,nn=-dx/l,cols=l<2.2||slim?0:Math.max(1,Math.round(l/3.3)),off=(mn>0?0:base-gc),t=cols?wh:0
       const v0=V(a.x,a.y,base,ne,nn,0,wc,0,off,t);V(b.x,b.y,base,ne,nn,0,wc,cols,off,t);V(b.x,b.y,top,ne,nn,0,wc,cols,wh,t);V(a.x,a.y,top,ne,nn,0,wc,0,wh,t)
       idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
     const capAt=(rs,h,c)=>{const flat=[],hs=[];rs.forEach((r,k)=>{if(k)hs.push(flat.length/2);for(const q of r)flat.push(q.x,-q.y)})
@@ -386,7 +387,7 @@ async function detail({x,y,maxTrees}){
   for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=hash(x*G+i,y*G+j),b=hash(y*G+j+99,x*G+i),px=(i+.15+a*.7)/G,py=(j+.15+b*.7)/G,v=md[((py*MS|0)*MS+(px*MS|0))*4]
     if(hash(i*7+x,j*13+y)*(dry&&v<200?1400:v>250?300:T.vil&&v===200?1150:v>150?480:900)<v&&!near(px*4096,py*4096))cand.push([px*4096,py*4096,a,b,v])}
   for(let i=cand.length-1;i>0;i--){const j=hash(i,x)*(i+1)|0,t=cand[i];cand[i]=cand[j];cand[j]=t} // shuffled, so any first part of the list is an even thinning
-  const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.5,1/Math.sqrt(keep)),out=[[],[],[]],cols=[[],[],[]];let n1=0
+  const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.35,1/Math.sqrt(keep)),out=[[],[],[]],cols=[[],[],[]];let n1=0
   for(const[px,py,a,b,v]of cand){if(n1++>=maxTrees)break
     const gz=gh(px,py),hr=gz/EX;if(hr>2300&&la>30||hr>3800)continue
     const ty=hr>950||la>57?1:la<24&&v<200?2:v>250&&hash(px|0,3)>.8?1:0

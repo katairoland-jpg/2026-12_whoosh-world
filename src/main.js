@@ -15,7 +15,7 @@ const Q=new URLSearchParams(location.search)
 const TOUCH=matchMedia('(pointer:coarse)').matches||Q.has('touch')
 const LOW=Q.get('q')==='low'||(TOUCH&&Q.get('q')!=='high')
 const CFG={tilejson:Q.get('tilejson')||'https://tiles.openfreemap.org/planet',elev:Q.get('elev')||'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',search:'https://photon.komoot.io/api/'}
-const G=LOW?{K:1.2,N:24,S:384,zmax:17,detail:1500,trees:3200,nodes:170,dpr:1.5,clouds:150}:{K:1.5,N:32,S:512,zmax:18,detail:3300,trees:11000,nodes:320,dpr:2,clouds:420}
+const G=LOW?{K:1.2,N:24,S:384,zmax:17,detail:1500,trees:13000,far:1700,nodes:170,dpr:1.5,clouds:150}:{K:1.5,N:32,S:512,zmax:18,detail:3300,trees:52000,far:5200,nodes:320,dpr:2,clouds:420}
 const GEARS=[{n:'Stroll',v:24},{n:'Cruise',v:85},{n:'Jet',v:380},{n:'Rocket',v:2400}]
 const LAP=180,GLOBE_V=C/LAP,GLOBE_ALT=230000 // once around the planet in 3 minutes
 const $=s=>document.querySelector(s)
@@ -144,9 +144,16 @@ const det=new Map()
 function makeDetail(d,r){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(r.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(r.nor,4,true));g.setAttribute('col',new THREE.BufferAttribute(r.col,4,true));g.setAttribute('aux',new THREE.BufferAttribute(r.aux,3));g.setIndex(new THREE.BufferAttribute(r.idx,1));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1900)
   d.grow={value:0};d.t0=performance.now();d.obj=[];d.cen=r.cen;d.B=r.B;d.lat=r.lat;d.lon=r.lon;d.sol=r.sol;d.count=r.count
   if(r.idx.length){const m=new THREE.Mesh(g,buildMat(V3(r.B.u),d.grow));d.obj.push(m)}
-  const tm=treeMat(r.B,d.grow);r.trees.forEach((a,k)=>{if(!a.length)return;const q=new THREE.InstancedBufferGeometry();const b=TREES[k];q.index=b.index;for(const s of['position','normal','part'])q.setAttribute(s,b.attributes[s]);q.setAttribute('ip',new THREE.InstancedBufferAttribute(a,4));q.setAttribute('ic',new THREE.InstancedBufferAttribute(r.tcol[k],4,true));q.instanceCount=a.length/4;q.boundingSphere=g.boundingSphere;const m=new THREE.Mesh(q,tm);m.isTree=1;d.obj.push(m);m.nearIx=k;m.total=a.length/4;m.far1=null})
+  const tm=treeMat(r.B,d.grow);r.trees.forEach((a,k)=>{if(!a.length)return;const q=new THREE.InstancedBufferGeometry();const b=TREES[k];q.index=b.index;for(const s of['position','normal','part'])q.setAttribute(s,b.attributes[s]);q.setAttribute('ip',new THREE.InstancedBufferAttribute(a,4));q.setAttribute('ic',new THREE.InstancedBufferAttribute(r.tcol[k],4,true));q.instanceCount=a.length/4;q.boundingSphere=g.boundingSphere;const m=new THREE.Mesh(q,tm);m.isTree=1;d.obj.push(m);m.nearIx=k;m.total=a.length/4;m.far1=null;m.src=[a,r.tcol[k]]})
   d.obj.forEach(o=>world3.add(o));d.st=2}
-const dropDetail=(k,d)=>{for(const o of d.obj||[]){world3.remove(o);if(o.isTree)free(o.geometry,['ip','ic']);else o.geometry.dispose();o.material.dispose()}det.delete(k)}
+// close to you a tile's trees are split into 25 blocks, so the wood around you is complete and only far blocks are thinned
+const BK=5;function blocks(d,o){const[a,c]=o.src,n=a.length/4,e=d.B.e,u=d.B.n,sp=d.sol.span,id=new Uint8Array(n),cnt=new Uint32Array(BK*BK);for(let i=0;i<n;i++){const x=a[i*4]*e[0]+a[i*4+1]*e[1]+a[i*4+2]*e[2],y=a[i*4]*u[0]+a[i*4+1]*u[1]+a[i*4+2]*u[2],p=clamp(Math.floor((x/sp+.5)*BK),0,BK-1)+BK*clamp(Math.floor((y/sp+.5)*BK),0,BK-1);id[i]=p;cnt[p]++}
+  const A=[...cnt].map(k=>new Float32Array(k*4)),Cc=[...cnt].map(k=>new Uint8Array(k*4)),w=new Uint32Array(BK*BK);for(let i=0;i<n;i++){const p=id[i],j=w[p]++;A[p].set(a.subarray(i*4,i*4+4),j*4);Cc[p].set(c.subarray(i*4,i*4+4),j*4)}
+  o.bl=[];for(let p=0;p<BK*BK;p++){if(!cnt[p])continue;const q=new THREE.InstancedBufferGeometry(),b=TREES_FAR[o.nearIx];q.index=b.index;for(const s of['position','normal','part'])q.setAttribute(s,b.attributes[s]);q.setAttribute('ip',new THREE.InstancedBufferAttribute(A[p],4));q.setAttribute('ic',new THREE.InstancedBufferAttribute(Cc[p],4,true));const x=((p%BK+.5)/BK-.5)*sp,y=((Math.floor(p/BK)+.5)/BK-.5)*sp,mid=add(mul(e,x),u,y);let hz=0;for(let i=0;i<Math.min(cnt[p],20);i++)hz+=dot([A[p][i*4],A[p][i*4+1],A[p][i*4+2]],d.B.u)/Math.min(cnt[p],20);const c3=add(mid,d.B.u,hz);q.boundingSphere=new THREE.Sphere(V3(c3),sp/BK*.95+90)
+    const mt=treeMat(d.B,d.grow),m=new THREE.Mesh(q,mt);m.mid=c3;m.total=cnt[p];m.far1=true;world3.add(m);o.bl.push(m)}}
+const dropBlocks=o=>{for(const m of o.bl||[]){world3.remove(m);free(m.geometry,['ip','ic']);m.material.dispose()}o.bl=null}
+let budget=0
+const dropDetail=(k,d)=>{for(const o of d.obj||[])dropBlocks(o);for(const o of d.obj||[]){world3.remove(o);if(o.isTree)free(o.geometry,['ip','ic']);else o.geometry.dispose();o.material.dispose()}det.delete(k)}
 const dinbox=[];let detWant=0
 function details(now){const h=camAlt-S.gnd,on=h<5200&&S.speed<1700&&CFG.tiles,[la,lo]=[S.lat,S.lon],rad=on?G.detail*(1+Math.min(.5,h/3000)):0,n=16384,ts=C*Math.cos(la)/n,mx=mxOf(lo)*n,my=myOf(la)*n,k=Math.ceil(rad/ts);const w=[]
   if(on)for(let j=-k;j<=k;j++)for(let i=-k;i<=k;i++){const x=((Math.floor(mx)+i)%n+n)%n,y=Math.floor(my)+j;if(y<0||y>=n)continue
@@ -303,8 +310,10 @@ function camera(dt){let look,upv,pos
 function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>o.position.set(q[0]-c[0],q[1]-c[1],q[2]-c[2]),neg=V3(mul(c,-1))
   U.uUp.value.copy(V3(up));U.uSun.value.copy(V3(norm(add(add(mul(B.e,-.62),B.n,-.5),B.u,.78))));U.uT.value=now/1000;U.uSnow.value=Math.max(150,5000*(1-Math.pow(Math.abs(camLL[0])/DEG/72,1.6)))
   const sp=smooth(18000,170000,camAlt);U.uSpace.value=sp;U.uDip.value=Math.acos(R/(R+Math.max(0,camAlt)));U.uFogV.value=(LOW?20000:27000)+camAlt*11;U.uFog.value.set('#c4edff').lerp(new THREE.Color('#7fd0ff'),sp)
-  for(const n of shown)rel(n.mesh,n.cen);for(const o of pieces)rel(o.mesh,o.cen)
-  for(const d of det.values())if(d.st===2){const t=(now-d.t0)/900;d.grow.value=t>=1?1:1-Math.pow(1-t,3)*Math.cos(t*7);const di=len(add(d.cen,c,-1));for(const o of d.obj){rel(o,d.cen);if(o.isTree){o.visible=di<(LOW?2400:4400);const f=di>(LOW?900:1500);if(o.far1!==f){o.far1=f;const b=(f?TREES_FAR:TREES)[o.nearIx],g=o.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const kq=treeQ*(1-.45*smooth(700,1500,di)-.33*smooth(1500,3000,di));o.geometry.instanceCount=Math.ceil(o.total*kq);o.material.uniforms.fat.value=1+.55*(1-Math.min(1,kq))}}}
+  budget=1;for(const n of shown)rel(n.mesh,n.cen);for(const o of pieces)rel(o.mesh,o.cen)
+  for(const d of det.values())if(d.st===2){const t=(now-d.t0)/900;d.grow.value=t>=1?1:1-Math.pow(1-t,3)*Math.cos(t*7);const di=len(add(d.cen,c,-1));for(const o of d.obj){rel(o,d.cen);if(o.isTree){o.visible=di<(LOW?2400:4400);const f=di>(LOW?900:1500);if(o.far1!==f){o.far1=f;const b=(f?TREES_FAR:TREES)[o.nearIx],g=o.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const near=di<(LOW?1050:1750)&&o.total>250;if(near&&!o.bl&&budget>0){budget--;blocks(d,o)}if(o.bl&&di>2300)dropBlocks(o)
+      if(o.bl){o.visible=false;for(const m of o.bl){rel(m,d.cen);const q=len(add(add(d.cen,m.mid),c,-1)),fl=q>(LOW?170:250);if(m.far1!==fl){m.far1=fl;const b=(fl?TREES_FAR:TREES)[o.nearIx],g=m.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const k=treeQ*(1-.5*smooth(330,700,q)-.3*smooth(700,1300,q));m.geometry.instanceCount=Math.ceil(m.total*k);m.material.uniforms.fat.value=1+.75*(1-Math.min(1,k))}}
+      else{const n=Math.min(o.total,G.far)*treeQ*(1-.3*smooth(1500,3000,di));o.geometry.instanceCount=Math.ceil(n);o.material.uniforms.fat.value=1+.95*(1-Math.min(1,n/o.total))}}}}
   for(const m of marks)if(m.mesh&&m.cen){const t=(now-m.t0)/900;m.grow.value=t>=1?1:1-Math.pow(1-t,3);m.mesh.matrix.copy(m.rot).setPosition(m.cen[0]-c[0],m.cen[1]-c[1],m.cen[2]-c[2]);m.mesh.matrixWorldNeedsUpdate=true}
   const ca=1-smooth(14000,30000,camAlt);clouds.visible=ca>0;let puffy=0
   if(ca>0){if(now-cloudAt>400){cloudAt=now;cloudCells()}cloudMat.uniforms.E.value.copy(V3(B.e));cloudMat.uniforms.Nn.value.copy(V3(B.n));let i=0;for(const q of cloudList){const x=q.c[0]-c[0],y=q.c[1]-c[1],z=q.c[2]-c[2],d=Math.hypot(x,y,z);cI.set([x,y,z,q.s],i*4);cA.set([q.r,ca*(1-smooth(26000,42000,d))],i*2);const v=x*up[0]+y*up[1]+z*up[2],hd=Math.sqrt(Math.max(0,d*d-v*v));puffy=Math.max(puffy,1-Math.hypot(hd/(q.s*.55),v/(q.s*.28)));i++}cloudGeo.instanceCount=i;cloudGeo.attributes.ip.needsUpdate=true;cloudGeo.attributes.ia.needsUpdate=true}
@@ -448,7 +457,7 @@ function hud(){$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-
 const AD={try:0,was:0,from:0,hold:0}
 function adapt(f){const top=Math.min(devicePixelRatio||1,G.dpr),now=performance.now()
   if(AD.try){AD.try=0;if(f<AD.was*1.1){dpr=AD.from;AD.hold=now+45000}return} // no gain: the browser is capping the frame rate, so stay sharp
-  if(f<40&&dpr<=.75&&treeQ>.25&&now>6000&&!want.length)treeQ*=.75
+  if(f<40&&dpr<=.8&&treeQ>.25&&now>6000&&!want.length)treeQ*=.75
   if(f<45&&dpr>.7&&now>AD.hold&&now>6000&&!want.length){AD.try=1;AD.was=f;AD.from=dpr;dpr=Math.max(.65,dpr*.75)}
   else if(f>57&&dpr<top&&now>AD.hold)dpr=Math.min(top,dpr*1.1)}
 /* ===== main loop ===== */

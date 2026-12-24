@@ -33,8 +33,10 @@ Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, r
 ## Hockey rinks
 The game asks OpenStreetMap (Overpass) for all ice rinks, region by region, and keeps them in the browser for 60 days. Visited rinks are stored in the same browser. Code: `src/rinks.js`.
 
+Hungarian rinks are built in (`data/hungary-rinks.json`) and become ice halls you can enter, sized and turned like the real building. Code: `src/arenas.js`.
+
 ## Szentkiralyszabadja and Veszprem county
-`data/szentkiralyszabadja.json` holds building outlines traced from the municipality's own regulation plan (SZT belterulet, M=1:3000, September 2023, szentkiralyszabadja.hu), lined up with OpenStreetMap. Newer houses come from OpenStreetMap. The plan has no heights, so heights are estimated from size.
+`data/szentkiralyszabadja.json` holds building outlines traced from the municipality's own regulation plan (SZT belterulet, M=1:3000, September 2023, szentkiralyszabadja.hu), lined up with OpenStreetMap. `data/szentkiralyszabadja-plots.json` holds the plot boundaries from the same plan, used for fences and gardens. Garden details, doors, chimneys and colours are invented. Newer houses come from OpenStreetMap. The plan has no heights, so heights are estimated from size.
 
 ## Data and credits
 Map data (c) OpenStreetMap contributors (ODbL), served by OpenFreeMap in the OpenMapTiles schema. Heights: Terrain Tiles on AWS (Mapzen and others). Address search: Photon by Komoot. Outlines: Natural Earth. Keep the credit line in the game visible. The public servers are free and come with no guarantee, so host your own tiles if this gets popular.

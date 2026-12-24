@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 // A tiny cartoon kit. x = right, y = up, z = towards the front of the building. Metres.
 const P={cream:'#fff0cf',stone:'#f2ddb8',white:'#fffaf0',red:'#e84e33',brick:'#f08a5a',green:'#3fc6a0',copper:'#58cbb0',grey:'#cfc6dc',dark:'#6d6188',gold:'#ffc928',blue:'#45aef0',steel:'#a9b6cf',sand:'#ffd98a',lawn:'#7fdc55',glass:'#7fd8ff',wood:'#c98b55',black:'#4a4163',pink:'#ffb3a0'}
-class Kit{
+export class Kit{
   constructor(){this.p=[];this.n=[];this.c=[];this.a=[];this.i=[];this.solid=[];this.k=new THREE.Color()}
   add(g,col,m,win){if(m)g.applyMatrix4(m);const o=this.p.length/3,q=g.attributes.position,r=g.attributes.normal,ix=g.index;this.k.set(P[col]||col)
     for(let i=0;i<q.count;i++){this.p.push(q.getX(i),q.getY(i),q.getZ(i));this.n.push(r.getX(i)*127,r.getY(i)*127,r.getZ(i)*127,0);this.c.push(this.k.r*255,this.k.g*255,this.k.b*255,255);if(win)this.a.push(...win(i));else this.a.push(0,20,0)}
@@ -95,8 +95,11 @@ export const MARKS=[
 ['Festetics Palace',46.77076,17.24150,270,60,k=>{const y='#fff0c4';k.box(0,-1,0,40,17,20,y,{win:1,cw:4}).box(-36,-1,14,34,15,18,y,{win:1,cw:4}).box(36,-1,14,34,15,18,y,{win:1,cw:4}).roof(0,16,0,40,9,21,'red').roof(-36,14,14,34,8,19,'red').roof(36,14,14,34,8,19,'red').box(0,-1,-8,13,34,13,'white',{win:1,cw:4}).dome(0,33,-8,7,1,'#6d6188').cone(0,39,-8,2,14,'#6d6188',8)}],
 ['Kekes TV Tower',47.87250,20.00860,0,14,k=>{k.cyl(0,-2,0,5,7,60,'white',14).cyl(0,58,0,9,7,8,'red',14).cyl(0,66,0,6,7,14,'white',14).cyl(0,80,0,3,4,30,'red',10).cyl(0,110,0,1.6,2.4,30,'white',8).cone(0,140,0,1.6,40,'red',8)}],
 // ---- Veszprem county, sizes and angles measured from the map ----
-['Szentkiralyszabadja, St. Stephen Church',47.05853,17.97433,261,17,k=>church(k,{l:24,w:12,h:8,tw:6,th:15,sp:9,one:1,c:'white',rc:'red',z:11})],
-['Szentkiralyszabadja, Reformed Church',47.05762,17.97033,41,14,k=>church(k,{l:21,w:10,h:7.5,tw:5.4,th:16,sp:10,one:1,c:'#fff0c4',rc:'#d8503c',tc:'#6d6188',z:9})],
+['Szentkiralyszabadja, St. Stephen Church',47.05853,17.97433,261,17,k=>{const c='#fff3d6',q='#f1d9a8';k.box(0,-3,9.5,7,22,7,c,{win:1,cw:7}).box(0,11.6,9.5,7.5,.5,7.5,q).box(0,18.7,9.5,7.6,.5,7.6,q).pyr(0,19.2,9.5,8,7.6,'#c9563c').beam([0,26.5,9.5],[0,30.4,9.5],.12,'gold',5).beam([-.8,29.3,9.5],[.8,29.3,9.5],.12,'gold',5)
+  for(const s of[-1,1]){k.beam([s*4.6,-2,14.1],[s*3.4,13,12.9],1,q,4);k.box(s*0,15,9.5+s*3.55,1.5,2.6,.2,'#6d6188',{ghost:1}).box(s*3.55,15,9.5,.2,2.6,1.5,'#6d6188',{ghost:1})}k.box(0,-1,13.1,2.2,4.2,.3,'#8a5a3a',{ghost:1}).roof(0,3.2,13.1,.4,1,2.8,q,Math.PI/2)
+  k.box(0,-3,-3,11,11.5,18,c,{win:1,cw:4.5}).roof(0,8.5,-3,18.6,5.4,12.4,'red',Math.PI/2).cyl(0,-3,-12,4.6,4.6,10.4,c,18).cone(0,7.4,-12,5.2,4,'red',18);for(let i=0;i<8;i++)for(const s of[-1,1])k.box(s*5.6,7.4,-11+i*2.3,.25,.8,1.1,q,{ghost:1});for(const s of[-1,1])for(const z of[-10,-3,4])k.box(s*5.9,-3,z,.9,8.6,1.1,q)
+  k.box(9.4,-3,-6,8,9.5,8,c,{win:1,cw:4}).roof(9.4,6.5,-6,8.6,3.6,8.8,'red')}],
+['Szentkiralyszabadja, Reformed Church',47.05762,17.97033,41,14,k=>{church(k,{l:21,w:10,h:7.5,tw:5.4,th:16,sp:10,one:1,c:'#fff0c4',rc:'#d8503c',tc:'#6d6188',z:9});k.box(0,-1,13.8,1.9,3.8,.3,'#8a5a3a',{ghost:1}).box(0,13.6,11,5.9,.4,5.9,'white');for(const s of[-1,1])k.box(s*2.75,11,11,.15,1.7,1.7,'white',{ghost:1});k.box(0,11,13.75,1.7,1.7,.15,'white',{ghost:1}).beam([0,25.6,11],[0,27.6,11],.1,'gold',5).ball(0,27.7,11,.3,'gold')}],
 ['Talian-Horvath Manor',47.05708,17.97593,225,15,k=>{k.box(0,-1,0,25,8.5,15,'#ffe39a',{win:1,cw:3.6}).pyr(0,7.5,0,27,7,'red',17).box(0,-1,7,9,9.5,3,'white',{win:1,cw:3}).roof(0,8.5,7,9.6,3,4,'red')}],
 ['Veszprem Fire Tower',47.09482,17.90555,140,8,k=>{k.cyl(0,-4,0,5,5.6,26,'stone',16).cyl(0,22,0,6.2,5,1.4,'white',16).cyl(0,23.4,0,4.2,4.4,16,'cream',8).cyl(0,39,0,5,4.4,1.2,'white',8).dome(0,40.2,0,4.4,1,'copper',10).cyl(0,44,0,1.6,1.9,3,'white',8).cone(0,47,0,1.9,6,'copper',8)}],
 ['Sumeg Castle',46.98222,17.28262,59,64,k=>{const S='#ffe3b0';for(const[a,b,c,d]of[[-62,-14,-40,-28],[-40,-28,34,-26],[34,-26,60,-6],[60,-6,48,22],[48,22,-30,28],[-30,28,-62,-14]])ruin(k,a,b,c,d,9,S,3,20)
@@ -160,5 +163,5 @@ export const MARKS=[
 export const markInfo=MARKS.map(m=>{if(!Array.isArray(m[1]))return{name:m[0],lat:m[1],lon:m[2],face:m[3],clear:m[4],make:m[5],L:0}
   const[a,b]=[m[1],m[2]],la=(a[0]+b[0])/2,c=Math.cos(la*Math.PI/180),N=(b[0]-a[0])*111195,E=(b[1]-a[1])*111195*c
   return{name:m[0],lat:la,lon:(a[1]+b[1])/2,face:Math.atan2(E,N)*180/Math.PI,clear:m[4],make:m[5],L:Math.hypot(N,E),ends:[a,b]}})
-export function buildMark(m){const k=new Kit();m.make(k,m.L);const g=new THREE.BufferGeometry()
+export function buildMark(m){const k=new Kit();m.make(k,m.L,m);const g=new THREE.BufferGeometry()
   g.setAttribute('position',new THREE.Float32BufferAttribute(k.p,3));g.setAttribute('normal',new THREE.BufferAttribute(Int8Array.from(k.n),4,true));g.setAttribute('col',new THREE.BufferAttribute(Uint8Array.from(k.c),4,true));g.setAttribute('aux',new THREE.Float32BufferAttribute(k.a,3));g.setIndex(k.i);g.computeBoundingSphere();return{geo:g,solid:k.solid}}

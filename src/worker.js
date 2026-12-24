@@ -2,6 +2,7 @@ import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
 import village from '../data/szentkiralyszabadja.json'
+import plotData from '../data/szentkiralyszabadja-plots.json'
 import {R,C,EX,latOf,lonOf,mxOf,myOf,dirOf,basisOf,hash} from './geo.js'
 
 let cfg,world,marks
@@ -21,6 +22,21 @@ async function get(u){for(let i=0;;i++){try{const r=await fetch(u)
 // OpenStreetMap houses that match one of them are replaced, anything newer on OpenStreetMap stays.
 const VIL=village.map(p=>p.map(([a,o])=>[mxOf(o/1e6*Math.PI/180)*16384,myOf(a/1e6*Math.PI/180)*16384])),VB=[1e9,1e9,0,0]
 for(const p of VIL)for(const[a,b]of p){VB[0]=Math.min(VB[0],Math.floor(a));VB[1]=Math.min(VB[1],Math.floor(b));VB[2]=Math.max(VB[2],Math.floor(a));VB[3]=Math.max(VB[3],Math.floor(b))}
+// plots with a house on them get a garden: fence on the street side with a gate, hedge or wire on the others, a path, vegetable beds
+const PLOTS=(()=>{const M=C*Math.cos(47.057*Math.PI/180)/16384,houses=VIL.map(p=>{let a=0,b=0;for(const q of p){a+=q[0];b+=q[1]}return[a/p.length,b/p.length,p]})
+  const all=plotData.map(([e,p],i)=>({e,i,g:p.map(([a,o])=>[mxOf(o/1e6*Math.PI/180)*16384,myOf(a/1e6*Math.PI/180)*16384])})),ins=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if(r[i][1]>y!==r[j][1]>y&&x<(r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c}
+  const done=[],segs=[];for(const p of all){p.h=houses.filter(h=>ins(p.g,h[0],h[1]));if(!p.h.length)continue;let big=p.h[0],ba=0;for(const h of p.h){let s=0;const r=h[2];for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j][0]-r[i][0])*(r[i][1]+r[j][1]);if(Math.abs(s)>ba){ba=Math.abs(s);big=h}}
+    const n=p.g.length;let front=-1,fd=1e9;for(let i=0;i<n;i++)if(p.e>>i&1){const a=p.g[i],b=p.g[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])*M;if(L<5)continue;const t=Math.max(.2,Math.min(.8,((big[0]-a[0])*(b[0]-a[0])+(big[1]-a[1])*(b[1]-a[1]))/((b[0]-a[0])**2+(b[1]-a[1])**2))),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,d=Math.hypot(x-big[0],y-big[1]);if(d<fd){fd=d;front=i;p.gate=[x,y,t,L]}}
+    p.front=front;p.house=big
+    for(let i=0;i<n;i++){const a=p.g[i],b=p.g[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])*M;if(L<1.5)continue;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,st=p.e>>i&1
+      if(!st&&done.some(d=>{if(Math.abs(d[0]-mx)*M>60||Math.abs(d[1]-my)*M>60)return false;const dx=d[4]-d[2],dy=d[5]-d[3],q=Math.max(0,Math.min(1,((mx-d[2])*dx+(my-d[3])*dy)/(dx*dx+dy*dy)));return Math.hypot(d[2]+dx*q-mx,d[3]+dy*q-my)*M<1.6}))continue
+      done.push([mx,my,a[0],a[1],b[0],b[1]]);const ty=st?0:1+(hash(p.i,i)*3|0),col=hash(p.i,77)
+      if(i===front){const g=2/L,t=p.gate[2];segs.push([a,[a[0]+(b[0]-a[0])*(t-g),a[1]+(b[1]-a[1])*(t-g)],0,col],[[a[0]+(b[0]-a[0])*(t+g),a[1]+(b[1]-a[1])*(t+g)],b,0,col])}else segs.push([a,b,ty,col])}
+    // beds: the free corner furthest from any house
+    let x0=1e9,y0=1e9,x1=0,y1=0;for(const q of p.g){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
+    p.beds=[];const f=p.g[Math.max(0,front)],f2=p.g[(Math.max(0,front)+1)%n],an=Math.atan2(f2[1]-f[1],f2[0]-f[0]),c=Math.cos(an),s=Math.sin(an);for(let q=0;q<26&&p.beds.length<2;q++){const x=x0+(x1-x0)*hash(p.i,q*2+100),y=y0+(y1-y0)*hash(p.i,q*2+101),w=(3+3*hash(p.i,q+300))/M,h=(2.2+2*hash(p.i,q+400))/M
+      if([[-1,-1],[1,-1],[1,1],[-1,1]].every(([u,v])=>ins(p.g,x+(u*w*c-v*h*s)*1.25,y+(u*w*s+v*h*c)*1.25))&&p.h.every(k=>Math.hypot(k[0]-x,k[1]-y)*M>13)&&(!p.gate||Math.hypot(p.gate[0]-x,p.gate[1]-y)*M>12)&&p.beds.every(k=>Math.hypot(k[0]-x,k[1]-y)*M>12))p.beds.push([x,y,w,h,an,hash(p.i,q)])}}
+  return{built:all.filter(p=>p.h.length),empty:all.filter(p=>!p.h.length),segs}})()
 const inRing=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if(r[i].y>y!==r[j].y>y&&x<(r[j].x-r[i].x)*(y-r[i].y)/(r[j].y-r[i].y)+r[i].x)c=!c;return c},mid=r=>{let a=0,b=0;for(const p of r){a+=p.x;b+=p.y}return[a/r.length,b/r.length]}
 const boxed=o=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of o.g)for(const p of r){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}return Object.assign(o,{x0,y0,x1,y1})}
 function official(out,x,y){const mine=[];for(const p of VIL){const r=p.map(([a,b])=>({x:(a-x)*4096,y:(b-y)*4096}));if(r.every(q=>q.x<-80||q.x>4176||q.y<-80||q.y>4176))continue
@@ -29,12 +45,12 @@ function official(out,x,y){const mine=[];for(const p of VIL){const r=p.map(([a,b
   const keep=[];for(const f of out.building||[]){const polys=[];let sg=0;for(const r of f.g){let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y);if(!sg)sg=Math.sign(s)||1;s*sg>0||!polys.length?polys.push([r]):polys[polys.length-1].push(r)}
     const g=[];for(const q of polys){const[cx,cy]=mid(q[0]);if(!mine.some(m=>cx>m.x0-60&&cx<m.x1+60&&cy>m.y0-60&&cy<m.y1+60&&(inRing(m.g[0],cx,cy)||inRing(q[0],...mid(m.g[0])))))g.push(...q)}
     if(g.length)keep.push(boxed({...f,g}))}
-  out.building=[...keep,...mine]}
+  out.building=[...keep,...mine];out.vil=1}
 const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).then(async r=>{
   if(!r)return{none:1}
   const b=await r.arrayBuffer();if(!b.byteLength)return{none:1}
   const t=new VectorTile(new PbfReader(new Uint8Array(b))),out={}
-  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary','poi']){
+  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary','poi','transportation_name']){
     const l=t.layers[n];if(!l)continue
     const a=out[n]=[],s=4096/l.extent
     for(let i=0;i<l.length;i++){const f=l.feature(i),g=f.loadGeometry();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9
@@ -145,6 +161,13 @@ async function paint(z,x,y,S){
     g.restore();g.globalAlpha=1}
   for(const c of['cemetery','stadium','zoo','theme_park','playground','pitch','track'])if(use.has(c)){g.fillStyle=USE[c];g.fill(use.get(c));if(c==='pitch'&&z>=15){g.strokeStyle='#fff';g.lineWidth=.5/mpp;g.stroke(use.get(c))}}
 
+  if(T.vil&&z>=14){const n14=2**14,X=q=>(q[0]-vx)*4096*sc-ox,Y=q=>(q[1]-vy)*4096*sc-oy,poly=g0=>{g.beginPath();g0.forEach((q,i)=>i?g.lineTo(X(q),Y(q)):g.moveTo(X(q),Y(q)));g.closePath()},see=g0=>g0.some(q=>X(q)>-S&&X(q)<2*S&&Y(q)>-S&&Y(q)<2*S)
+    const lawn=['#a2df5c','#b4e869','#94d650','#bfeb78','#a9e266','#9bdb62']
+    for(const p of PLOTS.empty)if(see(p.g)){poly(p.g);g.fillStyle='#c3e873';g.fill()}
+    for(const p of PLOTS.built){if(!see(p.g))continue;poly(p.g);g.fillStyle=lawn[hash(p.i,5)*6|0];g.fill();if(z<15)continue
+      if(p.gate){g.strokeStyle=hash(p.i,8)>.5?'#efe2cd':'#d9d2e4';g.lineCap='round';g.lineWidth=2.4/mpp;g.beginPath();g.moveTo(X(p.gate),Y(p.gate));g.lineTo(X(p.house),Y(p.house));g.stroke()}
+      if(z>=16)for(const[a,b,w,h,an,k]of p.beds){const pw=w*4096*sc,ph=h*4096*sc;g.save();g.translate(X([a,b]),Y([a,b]));g.rotate(an);g.fillStyle='#a9713f';g.fillRect(-pw,-ph,pw*2,ph*2);const rows=Math.max(2,Math.round(h*2/(1.1/(C*Math.cos(47.057*Math.PI/180)/16384))));for(let r=0;r<rows;r++){g.fillStyle=['#3fae49','#6cc644','#e8483c','#f6b32c','#58b85a'][(r+k*9|0)%5];g.fillRect(-pw*.94,-ph+ph*2*(r+.28)/rows,pw*1.88,ph*2*.42/rows)}g.restore()}}}
+
   // water
   const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
   g.strokeStyle=WATER;g.lineCap='round'
@@ -183,10 +206,11 @@ async function paint(z,x,y,S){
       add(fp,f)}
     if(any){if(z>=15){g.fillStyle='#35306a3d';g.fill(sh)}g.fillStyle=z>=15?'#c9b7a8':'#ef8a63';g.globalAlpha=z===13?.55:1;g.fill(fp);g.globalAlpha=1}}
 
+  if(z>=16)for(const f of T.transportation_name||[]){if(!vis(f)||f.t!==2||!f.p.name)continue;for(const r of f.g){const q=r[r.length>>1],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue;labels.push([f.p['name:latin']||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'street',9])}}
   for(const f of T.place||[]){const c=f.p.class;if(!/city|town|village|suburb|island/.test(c))continue
     const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue
     labels.push([f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
-  if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele)continue
+  if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele||!(f.p.name||f.p['name:latin']))continue
     labels.push([(f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
   const bm=cv.transferToImageBitmap();return{bm,labels,cpu:performance.now()-c0}}
 
@@ -237,6 +261,10 @@ async function detail({x,y,maxTrees}){
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
   const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
 
+  // small upright box: centre in tile units, bottom height, size in metres, angle
+  function crate(px,py,h,w,d,t,c,an=0,topc=c){const s=Math.sin(an),o=Math.cos(an),q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[px+(a*w/2*o-b*d/2*s)/mk,py-(a*w/2*s+b*d/2*o)/mk])
+    for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],n=[[s,-o],[o,s],[-s,o],[-o,-s]][i],v0=V(...a,h,...n,0,c,0,8,0);V(...b,h,...n,0,c,0,8,0);V(...b,h+t,...n,0,c,0,8,0);V(...a,h+t,...n,0,c,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
+    const v0=V(...q[0],h+t,0,0,1,topc,0,8,0);for(let i=1;i<4;i++)V(...q[i],h+t,0,0,1,topc,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
   function building(rings,p){ // rings: outer then holes, points {x,y}
     const clean=[]
     for(const r0 of rings){let r=r0.slice(0,-1).filter((a,i,q)=>{const b=q[(i+1)%q.length];return Math.hypot(a.x-b.x,a.y-b.y)*mk>.35})
@@ -259,6 +287,7 @@ async function detail({x,y,maxTrees}){
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
+    if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
     // roof type
     let kind='flat',rh=0,ins=null,E0=0
@@ -289,12 +318,35 @@ async function detail({x,y,maxTrees}){
     else if(kind==='mansard'){clean.forEach((r,k)=>r.forEach((a,i)=>{const b=r[(i+1)%r.length],c=ins[k][(i+1)%r.length],d=ins[k][i],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,v=[.69*dy/l,-.69*dx/l,.72]
         const v0=V(a.x,a.y,top,...v,rc,0,wh,0);V(b.x,b.y,top,...v,rc,0,wh,0);V(c.x,c.y,top+rh,...v,rc,0,wh+rh,0);V(d.x,d.y,top+rh,...v,rc,0,wh+rh,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}));capAt(ins,top+rh,rc.map(v=>v*.93+12))}
     else capAt(clean,top,rc)
+    if(!dead&&ht<12&&A>38&&A<340&&(kind==='gable'||kind==='mansard')&&rn2>.12){let ax=cx,ay=cy,ah=top+rh*.7;if(kind==='gable'){const m=(a,b)=>[(a.x+b.x)/2,(a.y+b.y)/2],e0=m(o[(1+E0)%4],o[(2+E0)%4]),e1=m(o[(3+E0)%4],o[E0]),t=.28+.2*rn;ax=e0[0]+(e1[0]-e0[0])*t;ay=e0[1]+(e1[1]-e0[1])*t;ah=top+rh-.35}else{const q=ins[0],j=(rn*q.length)|0;ax=q[j].x*.7+cx*.3;ay=q[j].y*.7+cy*.3;ah=top+rh-.5}crate(ax,ay,ah,.62,.62,1.35,rn>.5?[222,120,86]:[240,228,214],rn*3)}
+    if(p.own&&A>38){let bi=-1,bl=0,bd=1e9;o.forEach((a,i)=>{const b=o[(i+1)%o.length],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<3)return;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;let d=1e9;for(const s of PLOTS.built)if(s.gate){const dx=(s.gate[0]-x)*4096-mx,dy=(s.gate[1]-y)*4096-my;d=Math.min(d,dx*dx+dy*dy)}if(d<bd){bd=d;bi=i;bl=l}})
+      if(bi>=0){const a=o[bi],b=o[(bi+1)%o.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy),ne=dy/l,nn=-dx/l,t=.5,w=.62/l,P=(u,off)=>[a.x+(b.x-a.x)*u+ne*off/mk,a.y+(b.y-a.y)*u-nn*off/mk],c=[[140,84,52],[60,120,96],[176,64,56],[80,90,140]][rn*4|0],gq=gh(cx,cy);for(const[ww,h2,off,cc]of[[1.45,2.5,.05,[255,252,244]],[1,2.15,.09,c]]){const q=[P(t-w*ww,off),P(t+w*ww,off)],v0=V(...q[0],gq-.3,ne,nn,0,cc,0,8,0);V(...q[1],gq-.3,ne,nn,0,cc,0,8,0);V(...q[1],gq+h2,ne,nn,0,cc,0,8,0);V(...q[0],gq+h2,ne,nn,0,cc,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}}}
     solids.push({r:clean.map(r=>r.flatMap(q=>[ex(q.x),ny(q.y)])),b:mn>0?base:-1e4,t:top+(kind==='gable'?rh*.5:rh)})}
 
   for(const f of T.building||[]){if(f.t!==3||f.p.hide_3d)continue
     let cur=null,sg=0;const flush=()=>{if(cur)try{building(cur,f.p)}catch(e){}}
     for(const r of f.g){if(r.length<4)continue;let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y)
       if(!sg)sg=Math.sign(s)||1;if(s*sg>0||!cur){flush();cur=[r]}else cur.push(r)}flush()}
+
+  // fences and hedges of the village
+  if(T.vil)for(const[a,b,ty,k]of PLOTS.segs){const ax=(a[0]-x)*4096,ay=(a[1]-y)*4096,bx=(b[0]-x)*4096,by=(b[1]-y)*4096,mx=(ax+bx)/2,my=(ay+by)/2;if(mx<0||my<0||mx>=4096||my>=4096)continue
+    const L=Math.hypot(bx-ax,by-ay)*mk;if(L<.8)continue;const dx=(bx-ax)/L*mk,dy=(by-ay)/L*mk,an=Math.atan2(-dy,dx),at=t=>[ax+(bx-ax)*t,ay+(by-ay)*t]
+    if(ty===1||ty===3&&k>.5){const n=Math.max(1,Math.round(L/5));for(let i=0;i<n;i++){const[px,py]=at((i+.5)/n);crate(px,py,gh(px,py)-.4,L/n+.05,.75,1.55+.3*hash(i,k*999),k>.5?[70,168,74]:[96,190,84],an,k>.5?[104,200,92]:[136,214,100])}}
+    else{const col=ty===0?[[255,253,246],[196,132,78],[120,186,150],[236,206,140],[176,120,92]][k*5|0]:[186,180,198],h=ty===0?1.15:1.3,n=Math.max(1,Math.round(L/2.4));for(let i=0;i<=n;i++){const[px,py]=at(i/n);crate(px,py,gh(px,py)-.3,.13,.13,h+.42,col,an)}
+      for(let i=0;i<n;i++){const p=at(i/n),q=at((i+1)/n),e=-dy,f=dx,hp=gh(...p),hq=gh(...q),ne=e,nn=-f;for(const[lo,hi]of ty===0?[[.28,.5],[.74,.98]]:[[.1,.16],[.6,.66],[1.12,1.18]]){const v0=V(...p,hp+lo,ne,nn,.2,col,0,8,0);V(...q,hq+lo,ne,nn,.2,col,0,8,0);V(...q,hq+hi,ne,nn,.2,col,0,8,0);V(...p,hp+hi,ne,nn,.2,col,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
+        if(ty===0&&T.vil)for(let s=1;s<5;s++){const u=[p[0]+(q[0]-p[0])*s/5,p[1]+(q[1]-p[1])*s/5],hu=hp+(hq-hp)*s/5,w=.07/L,c=[(bx-ax)*w,(by-ay)*w],v0=V(u[0]-c[0],u[1]-c[1],hu+.1,ne,nn,.2,col,0,8,0);V(u[0]+c[0],u[1]+c[1],hu+.1,ne,nn,.2,col,0,8,0);V(u[0]+c[0],u[1]+c[1],hu+h,ne,nn,.2,col,0,8,0);V(u[0]-c[0],u[1]-c[1],hu+h,ne,nn,.2,col,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}}}}
+  // street life: parked cars, lamps, bus stops, playgrounds, wells
+  const nb=(T.building||[]).length?Math.min(1,solids.length/220):0;let cars=0,lamps=0
+  const CAR=[[232,62,52],[46,134,222],[255,255,255],[255,200,40],[60,60,84],[96,190,110],[236,130,50],[150,190,220]]
+  if(nb>.08)for(const f of T.transportation||[]){if(f.t!==2||!/^(minor|tertiary|secondary)$/.test(f.p.class)||f.p.brunnel)continue;const rw=ROAD[f.p.class][0]*.55
+    for(const g of f.g){let acc=hash(Math.round(g[0].x),Math.round(g[0].y))*20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.5)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=19){const px=a.x+ux*acc,py=a.y+uy*acc;if(px<0||py<0||px>=4096||py>=4096||near(px,py))continue;const h=hash(Math.round(px),Math.round(py)),an=Math.atan2(-uy,ux),sd=h*100%1>.5?1:-1,k=(acc/19|0)
+        if(k%2===0&&lamps<170){lamps++;const lx=px+uy*(rw+1),ly=py-ux*(rw+1),g0=gh(lx,ly);crate(lx,ly,g0-.3,.14,.14,5.2,[120,116,146]);crate(lx-uy*.7,ly+ux*.7,g0+4.8,.34,1.3,.16,[255,240,170],an)}
+        if(h<.42*nb&&cars<150){cars++;const cxx=px-uy*(rw-1.1)*sd,cy2=py+ux*(rw-1.1)*sd,g0=gh(cxx,cy2)+.05,c=CAR[h*1000%8|0];crate(cxx,cy2,g0+.28,4.1,1.75,.62,c,an);crate(cxx-ux*.2,cy2-uy*.2,g0+.9,2.1,1.55,.55,[70,96,140],an,c);for(const q of[-1.25,1.25])crate(cxx+ux*q,cy2+uy*q,g0,.66,1.82,.5,[42,38,62],an)}}acc-=l}}}
+  for(const f of T.poi||[]){const q=f.g[0][0],k=f.p.subclass,h=hash(Math.round(q.x),Math.round(q.y)),a=h*3.1;if(q.x<0||q.y<0||q.x>=4096||q.y>=4096||near(q.x,q.y))continue;const g0=gh(q.x,q.y)
+    if(k==='bus_stop'){crate(q.x,q.y,g0-.3,3.4,.12,2.7,[127,208,236],a);crate(q.x,q.y,g0+2.4,3.8,1.7,.16,[255,200,40],a);crate(q.x+2.6/mk,q.y,g0-.2,.12,.12,2.9,[90,86,120]);crate(q.x+2.6/mk,q.y,g0+2.6,.1,.75,.75,[31,107,224],a)}
+    else if(k==='playground'){crate(q.x,q.y,g0-.2,1.5,1.5,1.7,[255,200,40],a,[232,62,52]);for(const s of[-1,1])crate(q.x+s*3.4/mk,q.y+2/mk,g0-.2,.14,.14,2.5,[232,62,52]);crate(q.x,q.y+2/mk,g0+2.2,6.9,.16,.16,[46,134,222]);for(const s of[-1,1])crate(q.x+s*1.5/mk,q.y+2/mk,g0+.45,.6,.3,.08,[255,140,40]);for(let i=0;i<5;i++)crate(q.x+(1.1+i*.55)/mk,q.y,g0-.2,.56,.7,1.55-i*.3,[96,190,240])}
+    else if(k==='drinking_water'||k==='fountain'){crate(q.x,q.y,g0-.2,k==='fountain'?3:.5,k==='fountain'?3:.4,k==='fountain'?.7:1.25,k==='fountain'?[226,214,240]:[46,134,222],a,k==='fountain'?[28,180,245]:[46,134,222]);if(k==='fountain')crate(q.x,q.y,g0,.6,.6,1.6,[240,232,250],a,[150,220,255])}
+    else if(k==='memorial'||k==='monument'||k==='wayside_cross'){crate(q.x,q.y,g0-.3,1.7,1.7,.8,[214,202,220],a);crate(q.x,q.y,g0+.5,.8,.8,2.3,[240,230,214],a)}}
 
   // bridges as raised decks you can fly under and stand on
   let bi=0
@@ -322,6 +374,7 @@ async function detail({x,y,maxTrees}){
   const fill=(p,v)=>{g.fillStyle=`rgb(${v},0,0)`;g.fill(p)},line=(p,v,w)=>{g.strokeStyle=`rgb(${v},0,0)`;g.lineWidth=w*m2;g.stroke(p)}
   g.fillStyle='rgb(6,0,0)';g.fillRect(0,0,MS,MS)
   fill(pick('landuse',['residential','suburb','neighbourhood']),70);fill(pick('landcover',['farmland']),4);fill(pick('landcover',['grass']),95);fill(pick('landuse',['cemetery','zoo','hospital','school']),130);fill(pick('landcover',['wood']),255)
+  if(T.vil){const p=new Path2D();for(const q of PLOTS.built){q.g.forEach((c,i)=>{const X=(c[0]-x)*MS,Y=(c[1]-y)*MS;i?p.lineTo(X,Y):p.moveTo(X,Y)});p.closePath()}g.fillStyle='rgb(200,0,0)';g.fill(p)}
   for(const c of['secondary','tertiary','minor'])line(pick('transportation',[c],2),170,ROAD[c][0]+9)
   fill(pick('landuse',['pitch','stadium','track','railway','industrial']),0);fill(pick('landcover',['sand','ice','rock']),0)
   for(const c of ORDER)line(pick('transportation',[c],2),0,ROAD[c][0]+3)
@@ -329,15 +382,16 @@ async function detail({x,y,maxTrees}){
   for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);const wp=pick('water');line(wp,0,4);fill(wp,0)
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
   const md=g.getImageData(0,0,MS,MS).data,la=Math.abs(cla*57.3),cl=climate(cla*57.3,clo*57.3),dry=cl[0]>225&&cl[2]<120
-  const G=Math.round(4096*mk/8.5),cand=[]
+  const G=Math.round(4096*mk/6.6),cand=[]
   for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=hash(x*G+i,y*G+j),b=hash(y*G+j+99,x*G+i),px=(i+.15+a*.7)/G,py=(j+.15+b*.7)/G,v=md[((py*MS|0)*MS+(px*MS|0))*4]
-    if(hash(i*7+x,j*13+y)*(dry&&v<200?900:v>250?390:v>150?300:560)<v&&!near(px*4096,py*4096))cand.push([px*4096,py*4096,a,b,v])}
-  const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.9,1/Math.sqrt(keep)),out=[[],[],[]],cols=[[],[],[]]
-  for(const[px,py,a,b,v]of cand){if(keep<1&&hash(px*9|0,py*9|0)>keep)continue
+    if(hash(i*7+x,j*13+y)*(dry&&v<200?1400:v>250?300:T.vil&&v===200?1150:v>150?480:900)<v&&!near(px*4096,py*4096))cand.push([px*4096,py*4096,a,b,v])}
+  for(let i=cand.length-1;i>0;i--){const j=hash(i,x)*(i+1)|0,t=cand[i];cand[i]=cand[j];cand[j]=t} // shuffled, so any first part of the list is an even thinning
+  const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.5,1/Math.sqrt(keep)),out=[[],[],[]],cols=[[],[],[]];let n1=0
+  for(const[px,py,a,b,v]of cand){if(n1++>=maxTrees)break
     const gz=gh(px,py),hr=gz/EX;if(hr>2300&&la>30||hr>3800)continue
     const ty=hr>950||la>57?1:la<24&&v<200?2:v>250&&hash(px|0,3)>.8?1:0
     const my=(y+py/4096)/n,mx=(x+px/4096)/n,d=dirOf(latOf(my),lonOf(mx)),r=R+gz-.15
-    out[ty].push(d[0]*r-cen[0],d[1]*r-cen[1],d[2]*r-cen[2],(5.5+a*5)*(v>250?big*1.15:Math.min(big,1.2)))
+    out[ty].push(d[0]*r-cen[0],d[1]*r-cen[1],d[2]*r-cen[2],(5.5+a*5)*(v>250?Math.max(1.2,big):T.vil&&v===200?.62:Math.min(big,1.2)))
     const c=ty===1?mix([28,140,86],[60,176,96],b):ty===2?mix([60,190,70],[130,215,70],b):b>.95?[255,150,190]:b>.9?[255,190,60]:mix([58,176,62],[150,220,60],b)
     cols[ty].push(c[0],c[1],c[2],a*255)}
 

@@ -9,6 +9,9 @@ Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, r
 ## Sky and weather
 The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The Sky button, or T and Y, picks a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over.
 
+## Games
+Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over ten towns, cities or countries one after the other, best times are kept in the browser.
+
 ## Controls
 | Key | What it does |
 |---|---|

@@ -75,14 +75,15 @@ const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})
 for(let i=0;i<NW;i++){const w=new Worker(blobUrl);w.load=0;w.onmessage=({data:d})=>{const j=jobs.get(d.id);jobs.delete(d.id);w.load--;if(d.err){fails++;console.warn(d.err);j.no()}else{if(j.live)online=true;j.ok(d.r)}};workers.push(w)}
 function run(kind,z,x,y,extra,ok,no){const e=Math.max(0,z-12),w=workers[Math.abs((x>>e)*31+(y>>e)*17+(z<12?z:0))%NW];if(w.load>=(kind==='detail'?4:3))return false
   w.load++;const id=++jid;jobs.set(id,{ok,no,live:z>=5});w.postMessage({id,kind,z,x,y,...extra});return true}
-const markList=markInfo.map(m=>[mxOf(m.lon*DEG),myOf(m.lat*DEG),m.clear])
+const BOX={'Hungarian Parliament':[140,56],'Buda Castle':[152,66],'Festetics Palace':[58,34],'Capitol':[108,50],'Szechenyi Baths':[74,56],"Fisherman's Bastion":[70,14]}
+const markList=markInfo.map(m=>{const b=m.L?[17,m.L/2+12]:BOX[m.name]||[0,0];return[mxOf(m.lon*DEG),myOf(m.lat*DEG),m.clear,b[0],b[1],m.face*DEG,m.L?1:0]})
 async function connect(){const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev},world,marks:markList}))
   if(!ready){init('');ready=true}
   for(let k=0;;k++)try{const r=await fetch(CFG.tilejson);if(!r.ok)throw r.status;const t=(await r.json()).tiles[0];init(t);CFG.tiles=t;return}catch(e){if(k>0)$('#net').hidden=false;await new Promise(s=>setTimeout(s,3000))}}
 
 /* ===== player state: unit vector p, forward tangent f, altitude above sea ===== */
 const S={p:dirOf(47.5005*DEG,19.0475*DEG),f:null,alt:700,pitch:-.12,v:[0,0,0],ground:false,gear:1,globe:false,g:0,lap:0,lapT:0,swoop:false,air:0,jump:0,land:0,lat:0,lon:0,gnd:0,speed:0,auto:null}
-const setPlace=(lat,lon,alt,brg)=>{S.lat=lat*DEG;S.lon=lon*DEG;S.p=dirOf(S.lat,S.lon);const b=basisOf(S.lat,S.lon);S.f=norm(add(mul(b.n,Math.cos(brg*DEG)),b.e,Math.sin(brg*DEG)));S.v=[0,0,0];S.alt=alt;S.ground=false}
+const setPlace=(lat,lon,alt,brg)=>{S.lat=lat*DEG;S.lon=lon*DEG;S.p=dirOf(S.lat,S.lon);const b=basisOf(S.lat,S.lon);S.f=norm(add(mul(b.n,Math.cos(brg*DEG)),b.e,Math.sin(brg*DEG)));S.v=[0,0,0];S.alt=alt;S.ground=S.fall=S.swoop=false;S.vu=0;S.speed=0}
 setPlace(47.4925,19.0476,430,352)
 const geo=p=>[Math.asin(clamp(p[1],-1,1)),Math.atan2(-p[2],p[0])]
 let camPos=mul(S.p,R+S.alt),camLL=geo(S.p),camAlt=S.alt,camLook=S.f
@@ -365,19 +366,25 @@ const fmtSpeed=v=>{const k=v*3.6;return k<1000?Math.round(k)+' km/h':k<36000?(Ma
 function hud(){$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-S.gnd)/EX;$('#alt').textContent=S.ground?(S.speed>6?'Running':S.speed>.6?'Walking':'Standing'):h<1000?Math.round(h)+' m up':(h/1000).toFixed(h<1e4?1:0)+' km up'
   const l=$('#lap');l.hidden=!S.globe;if(S.globe)$('#lapB').style.width=clamp(S.lap/(2*Math.PI)*100,0,100)+'%';if(mode==='seek')hintText();if(online)$('#net').hidden=true;else if(fails>6&&S.alt<60000)$('#net').hidden=false}
 
+/* ===== sharpness: lower it only when that really makes the game faster ===== */
+const AD={try:0,was:0,from:0,hold:0}
+function adapt(f){const top=Math.min(devicePixelRatio||1,G.dpr),now=performance.now()
+  if(AD.try){AD.try=0;if(f<AD.was*1.1){dpr=AD.from;AD.hold=now+45000}return} // no gain: the browser is capping the frame rate, so stay sharp
+  if(f<45&&dpr>.7&&now>AD.hold&&now>6000&&!want.length){AD.try=1;AD.was=f;AD.from=dpr;dpr=Math.max(.65,dpr*.75)}
+  else if(f>57&&dpr<top&&now>AD.hold)dpr=Math.min(top,dpr*1.1)}
 /* ===== main loop ===== */
 ren.autoClear=false
 function draw(){ren.clear();ren.render(scene,cam);if(mode==='show')return
   if(cam.near>3.6){const n=cam.near,f=cam.far;cam.near=.6;cam.far=400;cam.updateProjectionMatrix();ren.clearDepth();ren.render(front,cam);cam.near=n;cam.far=f;cam.updateProjectionMatrix()}else ren.render(front,cam)}
 let last=performance.now(),acc=0,fr=0,slow=0,tHud=0,tMap=0,frames=0
 export function frame(now,fixed){const dt=fixed||clamp((now-last)/1000,.001,.05);last=now;frames++
-  let t=performance.now();for(let i=0;i<(LOW?1:2)&&inbox.length;i++){inbox.sort((a,b)=>a[0].pr-b[0].pr);const[n,r]=inbox.shift();makeNode(n,r)}
+  let t=performance.now();for(let i=0;inbox.length&&(!i||i<(LOW?4:12)&&performance.now()-t<(LOW?3:5));i++){inbox.sort((a,b)=>a[0].pr-b[0].pr);const[n,r]=inbox.shift();makeNode(n,r)}
   if(dinbox.length&&frames%2){const[o,r]=dinbox.shift();makeDetail(o,r)}
   step(dt);S.gnd=groundAt(S.lat,S.lon);if(mode==='show'){[S.lat,S.lon]=geo(S.p)}camera(dt)
   if(frames%3===0){stream(now)}if(frames%12===1){details(now)}if(frames%9===2)landmarks(now)
   place(now,dt);if(!frame.skip)draw()
   if(frames%2)labels();if(now-tHud>120){tHud=now;hud();hum();if(mode==='show')photoReady()}if(now-tMap>(S.speed>2000?120:350)){tMap=now;if(mode!=='menu'&&mode!=='show')minimap()}
-  if(!fixed){acc+=dt;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;const top=Math.min(devicePixelRatio||1,G.dpr);if(f<42&&dpr>.65)dpr*=.86;else if(f>57&&dpr<top)dpr=Math.min(top,dpr*1.08);if(Math.abs(ren.getPixelRatio()-dpr)>.04)ren.setPixelRatio(dpr);S.fps=f}}}
+  if(!fixed){acc+=dt;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);if(Math.abs(ren.getPixelRatio()-dpr)>.04)ren.setPixelRatio(dpr);S.fps=f}}}
 const loop=n=>{frame(n);if(!Q.has('manual'))requestAnimationFrame(loop)}
 connect();setGear(1);setMode('menu');document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
 if(Q.has('debug')||Q.has('manual'))window.W={S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

@@ -65,6 +65,9 @@ function climate(la,lo){
   return mix(c,COL.ice,ice)}
 export const bright=(rgb,k)=>rgb.map(v=>Math.max(0,Math.min(255,v*k)))
 
+// true where a hand-built landmark stands, so the map's own version is left out
+function atMark(mx,my,only){const k=C*Math.cos(latOf(my));for(const m of marks){if(only&&!m[6])continue;const e=(mx-m[0])*k,n=(m[1]-my)*k
+  if(m[3]){const s=Math.sin(m[5]),c=Math.cos(m[5]);if(Math.abs(e*c-n*s)<m[3]&&Math.abs(e*s+n*c)<m[4])return true}else if(e*e+n*n<m[2]*m[2])return true}return false}
 /* ---------- ground painter ---------- */
 const WATER='#1cb4f5'
 const COVER={wood:'#35b04f',grass:'#8fe34f',farmland:'#e9e06a',ice:'#f0faff',sand:'#ffe08c',wetland:'#74d3a2',rock:'#cdbccb'}
@@ -142,9 +145,10 @@ async function paint(z,x,y,S){
 
   // roads: soft shadow for bridges, edges, fills, markings
   const cls=f=>{const c=f.p.class;return ROAD[c]?c:c==='minor_construction'||c==='bridge'||c==='pier'?null:c&&c.startsWith('mini')?'minor':null}
+  const own=f=>z>=12&&f.L&&f.g.some(r=>{const q=r[r.length>>1],a=r[0],b=r[r.length-1],w=2**vz;return atMark((vx+q.x/4096)/w,(vy+q.y/4096)/w,1)||atMark((vx+(a.x+b.x)/8192)/w,(vy+(a.y+b.y)/8192)/w,1)})
   const over=z>=15,deck=f=>f.L*C*Math.cos(lat)/2**vz/4096>=14
   const plaza=group('transportation',()=>1,f=>f.t===3).get(1);if(plaza&&z>=14){g.fillStyle='#f3e6d2';g.fill(plaza)}
-  const rd=group('transportation',cls,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!(over&&deck(f))&&z>=ROAD[cls(f)]?.[4])
+  const rd=group('transportation',cls,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!(over&&deck(f))&&!own(f)&&z>=ROAD[cls(f)]?.[4])
   const wd=c=>{const r=ROAD[c];return Math.max(r[0]*1.1/mpp,r[1]*(z<9?.75:1))}
   if(over){const br=group('transportation',cls,f=>f.t===2&&deck(f));g.lineCap='butt';g.strokeStyle='#28306044';for(const[c,p]of br){g.lineWidth=wd(c)*1.2;g.stroke(p)}}
   g.lineCap='round'
@@ -211,7 +215,7 @@ async function detail({x,y,maxTrees}){
     col[j]=c[0];col[j+1]=c[1];col[j+2]=c[2];col[j+3]=255;aux[i]=u;aux[i+1]=a;aux[i+2]=t;return vn++}
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
-  const near=(px,py)=>{const mx=(x+px/4096)/n,my=(y+py/4096)/n;for(const m of marks){const dx=(mx-m[0])*n*4096*mk,dy=(my-m[1])*n*4096*mk;if(dx*dx+dy*dy<m[2]*m[2])return true}return false}
+  const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
 
   function building(rings,p){ // rings: outer then holes, points {x,y}
     const clean=[]
@@ -224,12 +228,14 @@ async function detail({x,y,maxTrees}){
     const o=clean[0];let cx=0,cy=0;for(const q of o){cx+=q.x;cy+=q.y}cx/=o.length;cy/=o.length
     if(cx<0||cy<0||cx>=4096||cy>=4096){if(o.every(q=>q.x<=0||q.y<=0||q.x>=4096||q.y>=4096))return}
     if(near(cx,cy))return
+    const jit=.02+hash(Math.round(cx*3),Math.round(cy*3))*.16/mk
+    clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})
     const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=hash(seed,sd2),rn2=hash(sd2,seed)
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
-    const ht=Math.max(2.6,p.render_height||5),mn=p.render_min_height||0,base=mn>0?gc+mn:gl-1.5,total=ht
+    const ht=Math.max(2.6,p.render_height||5)+rn2*.35,mn=p.render_min_height||0,base=mn>0?gc+mn:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
-    let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.9?rn2/.9*6|0:6+(rn2*50|0)%2]
+    let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
     // roof type
     let kind='flat',rh=0,ins=null,E0=0
     if(ht<34&&mn===0){

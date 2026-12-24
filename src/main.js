@@ -147,7 +147,7 @@ function piece(n,z,x,y){const KMAX=kmax(n.N);let k=z-n.z;if(k>KMAX){const e=k-KM
 let pieces=[]
 function stream(now){
   tick++;const sp=S.speed;shown=[];want=[];const alt=Math.max(1,camAlt)
-  const zc=sp>30?Math.floor(Math.log2(C*Math.cos(camLL[0])/(sp*(sp<1500?1.1:.9)))):99
+  const zc=sp>30?Math.floor(Math.log2(C*Math.cos(camLL[0])/(sp*(sp<1500?LOW?1:.55:.9)))):99
   sel={mx:mxOf(camLL[1]),my:myOf(camLL[0]),c:camPos,alt:camAlt,gh:S.gnd,far:Math.min(U.uFogV.value*2.3,Math.sqrt(2*R*alt)*1.02+340000),zmax:clamp(zc,4,G.zmax),now}
   for(const o of pieces)o.mesh.visible=false;pieces=[];visit(0,0,0,null);covered=want.length===0&&!pieces.length?covered+1:0
   for(const n of nodes.values())if(n.mesh)n.mesh.visible=false

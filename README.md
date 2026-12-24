@@ -6,6 +6,9 @@ Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, r
 - **Computer:** double-click `docs/index.html`. Needs internet.
 - **Phone, or to share:** put `docs/index.html` on any static host (Netlify Drop, GitHub Pages, your own server). It is one file, no backend, no API key.
 
+## Sky and weather
+The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The Sky button, or T and Y, picks a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over.
+
 ## Controls
 | Key | What it does |
 |---|---|

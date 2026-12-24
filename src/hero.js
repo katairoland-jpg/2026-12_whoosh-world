@@ -2,8 +2,8 @@ import * as THREE from 'three'
 // A simple man: T-shirt, jeans, sneakers. Everything moves by code, no model files.
 export function makeHero(U){
   const V=`varying vec3 n;void main(){n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
-  const mat=c=>new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(c)},uSun:U.uSun,uUp:U.uUp},side:THREE.DoubleSide,vertexShader:V,
-    fragmentShader:`uniform vec3 c,uSun,uUp;varying vec3 n;void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);float d=dot(N,uSun);float l=.74+.2*smoothstep(-.05,.08,d)+.12*smoothstep(.5,.6,d);gl_FragColor=vec4(c*l+vec3(.04,.06,.1)*max(0.,dot(N,uUp)),1.);}`})
+  const mat=c=>new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(c)},uSun:U.uSun,uUp:U.uUp,uAmb:U.uAmb,uKey:U.uKey},side:THREE.DoubleSide,vertexShader:V,
+    fragmentShader:`uniform vec3 c,uSun,uUp,uAmb,uKey;varying vec3 n;void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);float d=dot(N,uSun);vec3 l=max(uAmb,vec3(.50,.52,.62))+.04+uKey*(.2*smoothstep(-.05,.08,d)+.12*smoothstep(.5,.6,d));gl_FragColor=vec4(c*l+vec3(.04,.06,.1)*max(0.,dot(N,uUp)),1.);}`})
   const ink=new THREE.ShaderMaterial({side:THREE.BackSide,vertexShader:`void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normalize(normal)*.014,1.);}`,fragmentShader:`void main(){gl_FragColor=vec4(.13,.12,.3,1.);}`})
   const M={suit:mat('#ff6a4d'),dark:mat('#3a6fc4'),belt:mat('#6b4632'),skin:mat('#ffc79a'),hair:mat('#5b3420'),boot:mat('#ffffff'),sole:mat('#ffc928'),white:mat('#ffffff'),eye:mat('#2a2348')}
   const root=new THREE.Group(),body=new THREE.Group();root.add(body)

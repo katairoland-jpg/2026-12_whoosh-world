@@ -146,6 +146,8 @@ async function paint(z,x,y,S){
   // land cover, big things first
   const use=group('landuse',f=>f.p.class,f=>f.t===3)
   for(const c of['residential','suburb','neighbourhood','quarter','military','industrial','commercial','retail','railway','university','college','hospital','school'])if(use.has(c)){g.fillStyle=T.vil&&c==='residential'?'#cdea8c':USE[c];g.fill(use.get(c))}
+  // small houses stand in a garden
+  if(!T.vil&&z>=14&&T.building){const q=new Path2D(),um=mpp*sc;let any=0;for(const f of T.building){if(f.t!==3||!vis(f))continue;let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const v of f.g[0]){a=Math.min(a,v.x);c=Math.max(c,v.x);b=Math.min(b,v.y);d=Math.max(d,v.y)}if(Math.hypot(c-a,d-b)*um<27){add(q,f);any=1}}if(any){g.strokeStyle=g.fillStyle='#c3e886';g.lineWidth=15/mpp;g.stroke(q)}}
   const cover=group('landcover',f=>f.p.class,f=>f.t===3)
   if(cover.has('farmland')){const p=cover.get('farmland');g.fillStyle=COVER.farmland;g.globalAlpha=.75;g.fill(p);g.globalAlpha=1
     if(z>=10){ // patchwork fields, fixed to the real ground
@@ -279,13 +281,14 @@ async function detail({x,y,maxTrees}){
     for(let k=0;k<3;k++)nor[j+k]=Math.max(-127,Math.min(127,127*(B.e[k]*ne+B.n[k]*nn+B.u[k]*nu)))
     col[j]=c[0];col[j+1]=c[1];col[j+2]=c[2];col[j+3]=255;aux[i]=u;aux[i+1]=a;aux[i+2]=t;return vn++}
   const ghost=x===9010
+  let kind0=0 // what small boxes are made of: 0 plain, .2 shines at night
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
   const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
 
   // small upright box: centre in tile units, bottom height, size in metres, angle
   function crate(px,py,h,w,d,t,c,an=0,topc=c){idx=fine[blk(px,py)];const s=Math.sin(an),o=Math.cos(an),q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[px+(a*w/2*o-b*d/2*s)/mk,py-(a*w/2*s+b*d/2*o)/mk])
-    for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],n=[[s,-o],[o,s],[-s,o],[-o,-s]][i],v0=V(...a,h,...n,0,c,0,8,0);V(...b,h,...n,0,c,0,8,0);V(...b,h+t,...n,0,c,0,8,0);V(...a,h+t,...n,0,c,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
+    for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],n=[[s,-o],[o,s],[-s,o],[-o,-s]][i],v0=V(...a,h,...n,0,c,0,8,kind0);V(...b,h,...n,0,c,0,8,kind0);V(...b,h+t,...n,0,c,0,8,kind0);V(...a,h+t,...n,0,c,0,8,kind0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
     const v0=V(...q[0],h+t,0,0,1,topc,0,8,0);for(let i=1;i<4;i++)V(...q[i],h+t,0,0,1,topc,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
   function building(rings,p){ // rings: outer then holes, points {x,y}
     const clean=[]
@@ -335,12 +338,12 @@ async function detail({x,y,maxTrees}){
       for(let i=0;i<t.length;i+=3){const a=t[i],b=t[i+1],q=t[i+2],w=(flat[b*2]-flat[a*2])*(flat[q*2+1]-flat[a*2+1])-(flat[b*2+1]-flat[a*2+1])*(flat[q*2]-flat[a*2]);w>0?idx.push(v0+a,v0+b,v0+q):idx.push(v0+a,v0+q,v0+b)}}
     if(kind==='gable'){const q=[0,1,2,3].map(i=>o[(i+E0)%4]),m=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),r1=m(q[1],q[2]),r0=m(q[3],q[0])
       const side=(a,b,c,d)=>{const dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,w=Math.hypot(ex(c.x)-ex(b.x),ny(c.y)-ny(b.y))||1,k=Math.hypot(rh,w)
-        const v=[rh/k*dy/l,-rh/k*dx/l,w/k],v0=V(a.x,a.y,top,...v,rc,0,wh,0);V(b.x,b.y,top,...v,rc,0,wh,0);V(c.x,c.y,top+rh,...v,rc,0,wh+rh,0);V(d.x,d.y,top+rh,...v,rc,0,wh+rh,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
+        const v=[rh/k*dy/l,-rh/k*dx/l,w/k],v0=V(a.x,a.y,top,...v,rc,0,wh,.1);V(b.x,b.y,top,...v,rc,l,wh,.1);V(c.x,c.y,top+rh,...v,rc,l,wh+rh,.1);V(d.x,d.y,top+rh,...v,rc,0,wh+rh,.1);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
       side(q[0],q[1],r1,r0);side(q[2],q[3],r0,r1)
       const end=(a,b,c)=>{const dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,v=[dy/l,-dx/l,0],v0=V(a.x,a.y,top,...v,wc,0,wh,0);V(b.x,b.y,top,...v,wc,0,wh,0);V(c.x,c.y,top+rh,...v,wc,0,wh+rh,0);idx.push(v0,v0+1,v0+2)}
       end(q[1],q[2],r1);end(q[3],q[0],r0)}
     else if(kind==='mansard'){clean.forEach((r,k)=>r.forEach((a,i)=>{const b=r[(i+1)%r.length],c=ins[k][(i+1)%r.length],d=ins[k][i],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,v=[.69*dy/l,-.69*dx/l,.72]
-        const v0=V(a.x,a.y,top,...v,rc,0,wh,0);V(b.x,b.y,top,...v,rc,0,wh,0);V(c.x,c.y,top+rh,...v,rc,0,wh+rh,0);V(d.x,d.y,top+rh,...v,rc,0,wh+rh,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}));capAt(ins,top+rh,rc.map(v=>v*.93+12))}
+        const al=q=>((ex(q.x)-ex(a.x))*dx+(ny(q.y)-ny(a.y))*dy)/l,v0=V(a.x,a.y,top,...v,rc,0,wh,.1);V(b.x,b.y,top,...v,rc,l,wh,.1);V(c.x,c.y,top+rh,...v,rc,al(c),wh+rh,.1);V(d.x,d.y,top+rh,...v,rc,al(d),wh+rh,.1);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}));capAt(ins,top+rh,rc.map(v=>v*.93+12))}
     else capAt(clean,top,rc)
     if(!dead&&ht<12&&A>38&&A<340&&(kind==='gable'||kind==='mansard')&&rn2>.12){let ax=cx,ay=cy,ah=top+rh*.7;if(kind==='gable'){const m=(a,b)=>[(a.x+b.x)/2,(a.y+b.y)/2],e0=m(o[(1+E0)%4],o[(2+E0)%4]),e1=m(o[(3+E0)%4],o[E0]),t=.28+.2*rn;ax=e0[0]+(e1[0]-e0[0])*t;ay=e0[1]+(e1[1]-e0[1])*t;ah=top+rh-.35}else{const q=ins[0],j=(rn*q.length)|0;ax=q[j].x*.7+cx*.3;ay=q[j].y*.7+cy*.3;ah=top+rh-.5}crate(ax,ay,ah,.62,.62,1.35,rn>.5?[222,120,86]:[240,228,214],rn*3)}
     if(p.own&&A>38){let bi=-1,bl=0,bd=1e9;o.forEach((a,i)=>{const b=o[(i+1)%o.length],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<3)return;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;let d=1e9;for(const s of PLOTS.built)if(s.gate){const dx=(s.gate[0]-x)*4096-mx,dy=(s.gate[1]-y)*4096-my;d=Math.min(d,dx*dx+dy*dy)}if(d<bd){bd=d;bi=i;bl=l}})
@@ -363,12 +366,33 @@ async function detail({x,y,maxTrees}){
       for(let i=0;i<n;i++){if(road(i/n)||road((i+1)/n))continue;const p=at(i/n),q=at((i+1)/n),e=-dy,f=dx,hp=gh(...p),hq=gh(...q),ne=e,nn=-f;idx=fine[blk(mx,my)];for(const[lo,hi]of ty===0?[[.28,.5],[.74,.98]]:[[.1,.16],[.6,.66],[1.12,1.18]]){const v0=V(...p,hp+lo,ne,nn,.2,col,0,8,0);V(...q,hq+lo,ne,nn,.2,col,0,8,0);V(...q,hq+hi,ne,nn,.2,col,0,8,0);V(...p,hp+hi,ne,nn,.2,col,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
         if(ty===0&&T.vil)for(let s=1;s<5;s++){const u=[p[0]+(q[0]-p[0])*s/5,p[1]+(q[1]-p[1])*s/5],hu=hp+(hq-hp)*s/5,w=.07/L,c=[(bx-ax)*w,(by-ay)*w],v0=V(u[0]-c[0],u[1]-c[1],hu+.1,ne,nn,.2,col,0,8,0);V(u[0]+c[0],u[1]+c[1],hu+.1,ne,nn,.2,col,0,8,0);V(u[0]+c[0],u[1]+c[1],hu+h,ne,nn,.2,col,0,8,0);V(u[0]-c[0],u[1]-c[1],hu+h,ne,nn,.2,col,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}}}}
   // street life: parked cars, lamps, bus stops, playgrounds, wells
-  const nb=(T.building||[]).length?Math.min(1,solids.length/220):0;let cars=0,lamps=0
+  const nb=(T.building||[]).length?Math.min(1,solids.length/220):0;let cars=0,lamps=0,kk=0
   const CAR=[[232,62,52],[46,134,222],[255,255,255],[255,200,40],[60,60,84],[96,190,110],[236,130,50],[150,190,220]]
+  const lampL=[],XYZ=(px,py,h)=>{const la=latOf((y+py/4096)/n),lo=lonOf((x+px/4096)/n),cl=Math.cos(la),r=R+h;return[cl*Math.cos(lo)*r-cen[0],Math.sin(la)*r-cen[1],-cl*Math.sin(lo)*r-cen[2]]},lampAt=(px,py,h)=>lampL.push(...XYZ(px,py,h))
+  // things on the pavement: benches, bins, planters, post boxes, signs, bicycles, hydrants, bollards
+  const wheel=(px,py,h,r,dx,dy,nx,ny2)=>{idx=fine[blk(px,py)];for(const[q,c]of[[r,[52,50,72]],[r*.76,[214,214,226]]])for(const s of[-1,1]){const o=(q<r?.022:.018)*s,v0=vn;for(let i=0;i<10;i++){const a=i*.6283;V(px+dx*q*Math.cos(a)+nx*o,py+dy*q*Math.cos(a)+ny2*o,h+q*Math.sin(a),nx*mk*s,-ny2*mk*s,0,c,0,8,0)}for(let i=1;i<9;i++)idx.push(v0,v0+i,v0+i+1)}}
+  let props=0;const prop=(px,py,an,ux,uy,h,h2)=>{if(props>380||near(px,py)||px<0||py<0||px>=4096||py>=4096)return;const g0=gh(px,py),P=(a,b)=>[px+ux*a+uy*b,py+uy*a-ux*b];props++
+    if(h<.16){crate(...P(0,0),g0+.42,1.7,.46,.08,[186,112,62],an);crate(...P(0,.24),g0+.62,1.7,.07,.38,[186,112,62],an);for(const s of[-.65,.65])crate(...P(s,0),g0,.09,.42,.44,[74,72,100],an);if(h2>.4){crate(...P(1.35,0),g0,.42,.42,.8,[52,150,110],an);crate(...P(1.35,0),g0+.8,.48,.48,.08,[40,110,86],an)}}
+    else if(h<.30){crate(...P(0,0),g0,1.5,.6,.5,[214,150,110],an,[120,84,60]);for(let i=0;i<5;i++)crate(...P(-.55+i*.28,(i%2-.5)*.2),g0+.48,.2,.2,.2+.12*hash(i,h*99),[[255,92,120],[255,206,60],[255,255,255],[200,120,240],[96,186,84]][(i+h2*50|0)%5],an+i)}
+    else if(h<.36){crate(...P(0,0),g0,.46,.4,1.25,[222,50,44],an);crate(...P(0,0),g0+1.25,.54,.48,.12,[180,34,34],an);crate(...P(0,-.21),g0+.92,.28,.03,.06,[60,20,30],an)}
+    else if(h<.50){crate(...P(0,0),g0,.08,.08,2.5,[150,150,172]);const c=[[232,58,50],[38,110,220],[255,204,40]][h2*3|0];crate(...P(0,0),g0+2,.62,.05,.62,c,an+1.571,c);crate(...P(0,0),g0+2.2,.40,.07,.2,[255,255,255],an+1.571)}
+    else if(h<.60){for(let i=0;i<3;i++){const c=[[232,62,52],[46,134,222],[96,190,110]][(i+h2*9|0)%3],q=P(i*.7,0);for(const s of[-.45,.45]){const w=[q[0]+uy*s,q[1]-ux*s];wheel(...w,g0+.34,.33,uy,-ux,ux,uy)}crate(...q,g0+.45,.05,.9,.07,c,an);crate(q[0]+uy*.2,q[1]-ux*.2,g0+.5,.05,.07,.4,c,an);crate(q[0]-uy*.25,q[1]+ux*.25,g0+.5,.05,.06,.45,c,an);crate(q[0]+uy*.2,q[1]-ux*.2,g0+.88,.14,.26,.06,[60,48,60],an);crate(q[0]-uy*.25,q[1]+ux*.25,g0+.94,.5,.05,.05,[60,48,60],an)}}
+    else if(h<.66){crate(...P(0,0),g0,.3,.3,.62,[238,74,52],an);crate(...P(0,0),g0+.62,.2,.2,.14,[255,204,40],an);crate(...P(0,0),g0+.32,.52,.14,.14,[255,204,40],an)}
+    else if(h<.76)for(let i=-2;i<3;i++){crate(...P(i*1.3,-.3),g0,.16,.16,.8,[92,88,122],an);crate(...P(i*1.3,-.3),g0+.8,.2,.2,.08,[255,250,240],an)}
+    else if(h<.90)for(let i=0;i<3;i++){const s=.5+.35*hash(i,h*77);crate(...P(i*.8-.8,.25),g0-.1,.9*s,.8*s,1.05*s,[86,172,78],an+i,[118,204,96])}}
+  // walkers and traffic: straight stretches of street, the movement itself runs on the graphics chip
+  const men=[],carsM=[],low=maxTrees<20000;if(nb>.05)for(const f of T.transportation||[]){const c=f.p.class;if(f.t!==2||f.p.brunnel||!/^(minor|tertiary|secondary|primary|path)$/.test(c)||f.p.subclass==='steps')continue;const rw=ROAD[c][0]/2
+    for(const g of f.g){const go=(max,tol,dh,cb)=>{let i=0;while(i<g.length-1){let j=i+1;for(;j+1<g.length;j++){const a=g[i],b=g[j+1],L=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(L>max)break;let ok=true;for(let k=i+1;k<=j&&ok;k++){const q=g[k],t=((q.x-a.x)*(b.x-a.x)+(q.y-a.y)*(b.y-a.y))*mk*mk/(L*L||1);ok=Math.abs((q.x-a.x)*(b.y-a.y)-(q.y-a.y)*(b.x-a.x))*mk*mk/(L||1)<tol&&t>0&&t<1}if(!ok)break}
+        // long pieces are cut, so nobody walks through a hill
+        const a=g[i],b=g[j],L=Math.hypot(b.x-a.x,b.y-a.y)*mk,s=Math.max(1,Math.ceil(L/max));for(let k=0;k<s;k++){const p=[a.x+(b.x-a.x)*k/s,a.y+(b.y-a.y)*k/s],q=[a.x+(b.x-a.x)*(k+1)/s,a.y+(b.y-a.y)*(k+1)/s];if([...p,...q].some(v=>v<0||v>4095))continue;const m=[(p[0]+q[0])/2,(p[1]+q[1])/2],hm=(gh(...p)+gh(...q))/2;if(near(...m)||Math.abs(hm-gh(...m))>dh)continue;cb(p,q,L/s)}i=j}}
+      const off=(p,q,L,o)=>{const ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return[[p[0]-uy*o,p[1]+ux*o],[q[0]-uy*o,q[1]+ux*o]]}
+      if(c!=='primary')go(45,.7,.16,(p,q,L)=>{if(L<9)return;for(const sd of c==='path'?[0]:[-1,1]){const h=hash(Math.round(p[0])+sd*7,Math.round(p[1]));if(h>.34+.3*nb)continue;const[a,b]=off(p,q,L,sd*(rw+1)+(h-.3)*.8);men.push(...XYZ(...a,gh(...a)+.06),...XYZ(...b,gh(...b)+.06),hash(h*999,3),.95+h*1.4,hash(3,h*777),hash(h*555,8))}})
+      if(c!=='path')go(170,1.1,.45,(p,q,L)=>{if(L<45)return;for(const sd of[-1,1]){const h=hash(Math.round(p[1])+sd*5,Math.round(p[0]));if(h>(c==='minor'?.3:.75))continue;let[a,b]=off(p,q,L,sd*rw*.36);if(sd<0)[a,b]=[b,a];carsM.push(...XYZ(...a,gh(...a)+.05),...XYZ(...b,gh(...b)+.05),hash(h*99,1),c==='minor'?7+h*8:10+h*5,hash(1,h*333),h)}})}}
   if(nb>.08)for(const f of T.transportation||[]){if(f.t!==2||!/^(minor|tertiary|secondary)$/.test(f.p.class)||f.p.brunnel)continue;const rw=ROAD[f.p.class][0]*.55
-    for(const g of f.g){let acc=hash(Math.round(g[0].x),Math.round(g[0].y))*20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.5)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=19){const px=a.x+ux*acc,py=a.y+uy*acc;if(px<0||py<0||px>=4096||py>=4096||near(px,py))continue;const h=hash(Math.round(px),Math.round(py)),an=Math.atan2(-uy,ux),sd=h*100%1>.5?1:-1,k=(acc/19|0)
-        if(k%2===0&&lamps<170){lamps++;const lx=px+uy*(rw+1),ly=py-ux*(rw+1),g0=gh(lx,ly);crate(lx,ly,g0-.3,.14,.14,5.2,[120,116,146]);crate(lx-uy*.7,ly+ux*.7,g0+4.8,.34,1.3,.16,[255,240,170],an)}
-        if(h<.42*nb&&cars<150){cars++;const cxx=px-uy*(rw-1.1)*sd,cy2=py+ux*(rw-1.1)*sd,g0=gh(cxx,cy2)+.05,c=CAR[h*1000%8|0];crate(cxx,cy2,g0+.28,4.1,1.75,.62,c,an);crate(cxx-ux*.2,cy2-uy*.2,g0+.9,2.1,1.55,.55,[70,96,140],an,c);for(const q of[-1.25,1.25])crate(cxx+ux*q,cy2+uy*q,g0,.66,1.82,.5,[42,38,62],an)}}acc-=l}}}
+    for(const g of f.g){let acc=hash(Math.round(g[0].x),Math.round(g[0].y))*20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.5)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=19){const px=a.x+ux*acc,py=a.y+uy*acc;if(px<0||py<0||px>=4096||py>=4096||near(px,py))continue;const h=hash(Math.round(px),Math.round(py)),an=Math.atan2(-uy,ux),sd=h*100%1>.5?1:-1,k=kk++
+        if(k%2===0&&lamps<420){lamps++;const lx=px+uy*(rw+1),ly=py-ux*(rw+1),g0=gh(lx,ly);crate(lx,ly,g0-.3,.14,.14,5.2,[120,116,146]);kind0=.2;crate(lx-uy*.7,ly+ux*.7,g0+4.8,.34,1.3,.16,[255,240,170],an);kind0=0;lampAt(lx-uy*.7,ly+ux*.7,g0+4.75)}
+        else if(k%2)prop(px+uy*(rw+1.1),py-ux*(rw+1.1),an,ux,uy,hash(Math.round(py),Math.round(px)+3),h)
+        if(h<.42*nb&&cars<260){cars++;const cxx=px-uy*(rw-1.1)*sd,cy2=py+ux*(rw-1.1)*sd,g0=gh(cxx,cy2)+.05,c=CAR[h*1000%8|0];crate(cxx,cy2,g0+.28,4.1,1.75,.62,c,an);crate(cxx-ux*.2,cy2-uy*.2,g0+.9,2.1,1.55,.55,[70,96,140],an,c);for(const q of[-1.25,1.25])crate(cxx+ux*q,cy2+uy*q,g0,.66,1.82,.5,[42,38,62],an)}}acc-=l}}}
   for(const f of T.poi||[]){const q=f.g[0][0],k=f.p.subclass,h=hash(Math.round(q.x),Math.round(q.y)),a=h*3.1;if(q.x<0||q.y<0||q.x>=4096||q.y>=4096||near(q.x,q.y))continue;const g0=gh(q.x,q.y)
     if(k==='bus_stop'){crate(q.x,q.y,g0-.3,3.4,.12,2.7,[127,208,236],a);crate(q.x,q.y,g0+2.4,3.8,1.7,.16,[255,200,40],a);crate(q.x+2.6/mk,q.y,g0-.2,.12,.12,2.9,[90,86,120]);crate(q.x+2.6/mk,q.y,g0+2.6,.1,.75,.75,[31,107,224],a)}
     else if(k==='playground'){crate(q.x,q.y,g0-.2,1.5,1.5,1.7,[255,200,40],a,[232,62,52]);for(const s of[-1,1])crate(q.x+s*3.4/mk,q.y+2/mk,g0-.2,.14,.14,2.5,[232,62,52]);crate(q.x,q.y+2/mk,g0+2.2,6.9,.16,.16,[46,134,222]);for(const s of[-1,1])crate(q.x+s*1.5/mk,q.y+2/mk,g0+.45,.6,.3,.08,[255,140,40]);for(let i=0;i<5;i++)crate(q.x+(1.1+i*.55)/mk,q.y,g0-.2,.56,.7,1.55-i*.3,[96,190,240])}
@@ -431,8 +455,9 @@ async function detail({x,y,maxTrees}){
   const sol={span,GR,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
   // join the lists, remember where each block starts and how far it reaches
   const lists=[...big9,...fine],total=lists.reduce((s,l)=>s+l.length,0),ix=new Uint32Array(total),parts=[];let at0=0;lists.forEach((l,i)=>{if(!l.length)return;ix.set(l,at0);let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const v of l)for(let k=0;k<3;k++){const p=pos[v*3+k];if(p<a[k])a[k]=p;if(p>b[k])b[k]=p}const c=a.map((v,k)=>(v+b[k])/2);parts.push([at0,l.length,...c,Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]),i>=BB*BB?1:0]);at0+=l.length})
-  const res={parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
-  return[res,[res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
+  const cut=(a,m)=>{const n=a.length/10;if(n<=m)return Float32Array.from(a);const o=[];for(let i=0;i<m;i++){const k=Math.floor(i*n/m)*10;for(let j=0;j<10;j++)o.push(a[k+j])}return Float32Array.from(o)}
+  const res={men:cut(men,low?160:420),cars:cut(carsM,low?90:240),lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
+  return[res,[res.men.buffer,res.cars.buffer,res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 onmessage=async({data:d})=>{
   if(d.init){({cfg,world,marks}=d);return}

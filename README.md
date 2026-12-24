@@ -15,7 +15,10 @@ Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, r
 | Shift | Boost, or run |
 | 1 to 4, wheel | Stroll, Cruise, Jet, Rocket |
 | G | Globe speed, one lap in 3 minutes |
+| R, N | Hockey rinks, fly to the next one. Land on the ice to tick it off |
 | F, L, M, H | Go to, names, sound, help |
+
+**Phone:** landscape, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.
 
 ## Useful URL options
 `?q=low` lighter graphics, `?q=high` full graphics on a phone, `?tilejson=` and `?elev=` your own map servers.
@@ -26,6 +29,12 @@ Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, r
 - `src/worker.js` turns map tiles into ground, houses, bridges and trees. Colours are at the top of each section.
 - `src/main.js` streaming, flight, camera, game. Speeds and detail levels are at the top.
 - `data/make.mjs` rebuilds the far-away globe outline from Natural Earth. It needs the 50m GeoJSON files from the natural-earth-vector repo saved in `data/`.
+
+## Hockey rinks
+The game asks OpenStreetMap (Overpass) for all ice rinks, region by region, and keeps them in the browser for 60 days. Visited rinks are stored in the same browser. Code: `src/rinks.js`.
+
+## Szentkiralyszabadja and Veszprem county
+`data/szentkiralyszabadja.json` holds building outlines traced from the municipality's own regulation plan (SZT belterulet, M=1:3000, September 2023, szentkiralyszabadja.hu), lined up with OpenStreetMap. Newer houses come from OpenStreetMap. The plan has no heights, so heights are estimated from size.
 
 ## Data and credits
 Map data (c) OpenStreetMap contributors (ODbL), served by OpenFreeMap in the OpenMapTiles schema. Heights: Terrain Tiles on AWS (Mapzen and others). Address search: Photon by Komoot. Outlines: Natural Earth. Keep the credit line in the game visible. The public servers are free and come with no guarantee, so host your own tiles if this gets popular.

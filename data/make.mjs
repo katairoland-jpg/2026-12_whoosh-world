@@ -13,3 +13,8 @@ const borders=lines(topo.mesh(C,C.objects.countries,(a,b)=>a!==b)).map(q).filter
 const cities=J('populated_places_simple.json').features.map(f=>{const p=f.properties;return[p.name,+p.latitude.toFixed(3),+p.longitude.toFixed(3),p.scalerank,p.adm0name]}).sort((a,b)=>a[3]-b[3])
 fs.writeFileSync(new URL('world.json',import.meta.url),JSON.stringify({land,lakes,rivers,ice,borders,cities}))
 console.log(land.length,lakes.length,rivers.length,ice.length,borders.length,cities.length,fs.statSync(new URL('world.json',import.meta.url)).size)
+// country outlines (coarse, finer around Hungary) so each rink knows its country
+{const f=new URL('world.json',import.meta.url),w=JSON.parse(fs.readFileSync(f)),A=J('../node_modules/world-atlas/countries-110m.json'),B=C,fine=new Set(['Hungary','Austria','Slovakia','Slovenia','Croatia','Serbia','Romania','Ukraine','Czechia','Germany','Switzerland','Italy','Poland','Liechtenstein','Monaco','Andorra','San Marino','Luxembourg','Singapore','Hong Kong','Bahrain','Denmark','Estonia','Latvia','Lithuania','Finland','Sweden','Norway'])
+const a=topo.feature(A,A.objects.countries).features,b=topo.feature(B,B.objects.countries).features,has=new Set(a.map(x=>x.properties.name))
+w.countries=[...a.filter(x=>!fine.has(x.properties.name)),...b.filter(x=>fine.has(x.properties.name)||!has.has(x.properties.name)&&polys(x.geometry).length<4)].map(x=>[x.properties.name,polys(x.geometry).map(p=>q(p[0])).filter(r=>r.length>7)])
+fs.writeFileSync(f,JSON.stringify(w));console.log('countries',w.countries.length,fs.statSync(f).size)}

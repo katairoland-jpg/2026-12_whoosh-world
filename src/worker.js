@@ -1,6 +1,7 @@
 import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
+import village from '../data/szentkiralyszabadja.json'
 import {R,C,EX,latOf,lonOf,mxOf,myOf,dirOf,basisOf,hash} from './geo.js'
 
 let cfg,world,marks
@@ -16,11 +17,24 @@ async function get(u){for(let i=0;;i++){try{const r=await fetch(u)
   if(r.status===404||r.status===204)return null
   if(!r.ok)throw Error(r.status);return r}catch(e){if(i>2)throw e;await new Promise(s=>setTimeout(s,500*2**i))}}}
 
+// Szentkiralyszabadja: building outlines traced from the municipality's own regulation plan (SZT belterulet, 2023).
+// OpenStreetMap houses that match one of them are replaced, anything newer on OpenStreetMap stays.
+const VIL=village.map(p=>p.map(([a,o])=>[mxOf(o/1e6*Math.PI/180)*16384,myOf(a/1e6*Math.PI/180)*16384])),VB=[1e9,1e9,0,0]
+for(const p of VIL)for(const[a,b]of p){VB[0]=Math.min(VB[0],Math.floor(a));VB[1]=Math.min(VB[1],Math.floor(b));VB[2]=Math.max(VB[2],Math.floor(a));VB[3]=Math.max(VB[3],Math.floor(b))}
+const inRing=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if(r[i].y>y!==r[j].y>y&&x<(r[j].x-r[i].x)*(y-r[i].y)/(r[j].y-r[i].y)+r[i].x)c=!c;return c},mid=r=>{let a=0,b=0;for(const p of r){a+=p.x;b+=p.y}return[a/r.length,b/r.length]}
+const boxed=o=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of o.g)for(const p of r){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}return Object.assign(o,{x0,y0,x1,y1})}
+function official(out,x,y){const mine=[];for(const p of VIL){const r=p.map(([a,b])=>({x:(a-x)*4096,y:(b-y)*4096}));if(r.every(q=>q.x<-80||q.x>4176||q.y<-80||q.y>4176))continue
+    let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y);const m2=Math.abs(s/2)*(C*Math.cos(47.057*Math.PI/180)/16384/4096)**2;if(s<0)r.reverse()
+    mine.push(boxed({p:{render_height:m2<34?2.9:m2<62?3.7:m2>900?9:5.1+(m2%7)*.2,own:1},t:3,g:[[...r,{...r[0]}]]}))}
+  const keep=[];for(const f of out.building||[]){const polys=[];let sg=0;for(const r of f.g){let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y);if(!sg)sg=Math.sign(s)||1;s*sg>0||!polys.length?polys.push([r]):polys[polys.length-1].push(r)}
+    const g=[];for(const q of polys){const[cx,cy]=mid(q[0]);if(!mine.some(m=>cx>m.x0-60&&cx<m.x1+60&&cy>m.y0-60&&cy<m.y1+60&&(inRing(m.g[0],cx,cy)||inRing(q[0],...mid(m.g[0])))))g.push(...q)}
+    if(g.length)keep.push(boxed({...f,g}))}
+  out.building=[...keep,...mine]}
 const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).then(async r=>{
   if(!r)return{none:1}
   const b=await r.arrayBuffer();if(!b.byteLength)return{none:1}
   const t=new VectorTile(new PbfReader(new Uint8Array(b))),out={}
-  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','boundary']){
+  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary']){
     const l=t.layers[n];if(!l)continue
     const a=out[n]=[],s=4096/l.extent
     for(let i=0;i<l.length;i++){const f=l.feature(i),g=f.loadGeometry();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9
@@ -28,6 +42,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       const o={p:f.properties,t:f.type,g,x0,y0,x1,y1}
       if(n==='transportation'&&o.t===2&&o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}
       a.push(o)}}
+  if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
 const elevTile=(z,x,y)=>elevs.get(z+'/'+x+'/'+y,()=>get(url(cfg.elev,z,x,y)).then(async r=>{
@@ -171,6 +186,8 @@ async function paint(z,x,y,S){
   for(const f of T.place||[]){const c=f.p.class;if(!/city|town|village|suburb|island/.test(c))continue
     const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue
     labels.push([f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
+  if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele)continue
+    labels.push([(f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
   const bm=cv.transferToImageBitmap();return{bm,labels,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
@@ -182,7 +199,8 @@ async function node({z,x,y,N,S}){
   for(let j=0;j<M;j++)for(let i=0;i<M;i++){const v=at(i,j)*EX;h[j*M+i]=v;if(v<lo)lo=v;if(v>hi)hi=v}
   const cd=dirOf(cla,clo),cr=R+(z<6?0:(lo+hi)/2),cen=cd.map(v=>v*cr)
   const vN=M*M+4*M,pos=new Float32Array(vN*3),nor=new Int8Array(vN*4),hh=new Float32Array(vN)
-  const lift=z<11?1+(11-z)*1.1:1.25,step=C/n/N
+  const vlo=clo*57.29578,vla=cla*57.29578,veszprem=vla>46.74&&vla<47.45&&vlo>17.05&&vlo<18.25
+  const lift=z<11?1+(11-z)*1.1:veszprem?2:1.4,step=C/n/N
   let rad=0
   for(let j=0;j<M;j++){const la=latOf((y+j/N)/n),sl=Math.sin(la),cl=Math.cos(la),d=2*step*cl
     for(let i=0;i<M;i++){const o=j*M+i,l=lonOf((x+i/N)/n),so=Math.sin(l),co=Math.cos(l),r=R+h[o]
@@ -214,6 +232,7 @@ async function detail({x,y,maxTrees}){
     pos[i]=cl*Math.cos(lo)*r-cen[0];pos[i+1]=Math.sin(la)*r-cen[1];pos[i+2]=-cl*Math.sin(lo)*r-cen[2]
     for(let k=0;k<3;k++)nor[j+k]=127*(B.e[k]*ne+B.n[k]*nn+B.u[k]*nu)
     col[j]=c[0];col[j+1]=c[1];col[j+2]=c[2];col[j+3]=255;aux[i]=u;aux[i+1]=a;aux[i+2]=t;return vn++}
+  const ghost=x===9010
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
   const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
@@ -228,7 +247,8 @@ async function detail({x,y,maxTrees}){
     if(A<7)return
     const o=clean[0];let cx=0,cy=0;for(const q of o){cx+=q.x;cy+=q.y}cx/=o.length;cy/=o.length
     if(cx<0||cy<0||cx>=4096||cy>=4096){if(o.every(q=>q.x<=0||q.y<=0||q.x>=4096||q.y>=4096))return}
-    if(near(cx,cy))return
+    if(near(cx,cy)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
+    const dead=ghost&&(x+cx/4096)>9010.2&&(x+cx/4096)<9010.75&&(y+cy/4096)>5756.95&&(y+cy/4096)<5757.45
     const jit=.02+hash(Math.round(cx*3),Math.round(cy*3))*.16/mk
     clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})
     const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=hash(seed,sd2),rn2=hash(sd2,seed)
@@ -239,6 +259,7 @@ async function detail({x,y,maxTrees}){
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
+    if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
     // roof type
     let kind='flat',rh=0,ins=null,E0=0
     if(ht<34&&mn===0){

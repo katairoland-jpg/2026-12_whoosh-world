@@ -36,7 +36,11 @@ class Kit{
   person(x,y,z,h,c){this.cyl(x,y,z,h*.1,h*.17,h*.62,c,10,{ghost:1});this.box(x,y+h*.55,z,h*.26,h*.25,h*.14,c,{ghost:1});return this.ball(x,y+h*.88,z,h*.09,c)}
   tower(n,w0,w1,h,c){for(let i=0;i<n;i++){const a=w0+(w1-w0)*i/n;this.box(0,h*i/n,0,a,h/n,a,c,{win:1,cw:4})}return this}
 }
-const church=(k,o)=>{const{l=50,w=22,h=18,tw=8,th=40,sp=20,c='cream',rc='red',tc=rc}=o;k.box(0,-3,-l/2,w,h+3,l,c,{win:1,cw:6}).roof(0,h,-l/2,l,w*.45,w+1,rc,Math.PI/2);return o.one?k.spire(0,-2,2,tw,th+2,sp,c,tc):k.twin(w/2,1,tw,th,sp,c,tc)}
+const church=(k,o)=>{const{l=50,w=22,h=18,tw=8,th=40,sp=20,c='cream',rc='red',tc=rc,z=0}=o;k.box(0,-3,z-l/2,w,h+3,l,c,{win:1,cw:6}).roof(0,h,z-l/2,l,w*.45,w+1,rc,Math.PI/2);return o.one?k.spire(0,-2,z+2,tw,th+2,sp,c,tc):k.twin(w/2,z+1,tw,th,sp,c,tc)}
+// broken castle wall between two points, with a ragged top
+const ruin=(k,x0,z0,x1,z1,h,c='stone',th=2.4,d=9)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(L/6)),r=-Math.atan2(z1-z0,x1-x0);for(let i=0;i<n;i++){const t=(i+.5)/n,j=((i*37+Math.abs(x0*7+z1*3|0))%10)/10;k.box(x0+(x1-x0)*t,-d,z0+(z1-z0)*t,L/n+.3,d+h*(.55+.45*j),th,c,{r})}return k}
+const basalt=(k,x0,x1,z,h,seed=1)=>{for(let x=x0,i=0;x<x1;x+=2.1,i++)for(let q=0;q<2;q++){const v=((i*7919*seed+q*31)%17)/17,e=1-((x-x0)/(x1-x0)*2-1)**4;k.cyl(x+q,-6,z-q*2+Math.sin(i*.5)*1.6,1.25,1.35,6+h*(.62+.38*v)*Math.max(.3,e),v>.5?'#8a83a0':'#746c8c',6,{ghost:i%2})}return k}
+const wood=(k,h,w=6)=>{for(const x of[-1,1])for(const z of[-1,1])k.beam([x*w*.6,-1,z*w*.6],[x*w*.4,h,z*w*.4],.35,'wood');for(let i=1;i<=3;i++)k.box(0,h*i/3-.3,0,w,.5,w,'wood');return k.pyr(0,h+2.6,0,w*1.5,3.4,'red')}
 
 /* name, id, lat, lon, facing (deg), keep-clear radius (m), model. Bridges take two ends instead. */
 export const MARKS=[
@@ -90,6 +94,30 @@ export const MARKS=[
 ['Visegrad Citadel',47.79361,18.98039,315,58,k=>{k.box(0,-10,26,64,22,6,'stone').box(-32,-10,0,6,22,54,'stone').box(32,-10,0,6,20,54,'stone').box(0,-10,-26,64,20,6,'stone').box(-14,-4,0,16,34,16,'cream',{win:1,cw:6}).pyr(-14,30,0,18,10,'red').box(14,-4,-12,30,18,14,'cream',{win:1,cw:6}).roof(14,14,-12,30,8,15,'red').cyl(32,-10,26,8,9,28,'stone').cone(32,18,26,9,9,'red')}],
 ['Festetics Palace',46.77076,17.24150,270,60,k=>{const y='#fff0c4';k.box(0,-1,0,40,17,20,y,{win:1,cw:4}).box(-36,-1,14,34,15,18,y,{win:1,cw:4}).box(36,-1,14,34,15,18,y,{win:1,cw:4}).roof(0,16,0,40,9,21,'red').roof(-36,14,14,34,8,19,'red').roof(36,14,14,34,8,19,'red').box(0,-1,-8,13,34,13,'white',{win:1,cw:4}).dome(0,33,-8,7,1,'#6d6188').cone(0,39,-8,2,14,'#6d6188',8)}],
 ['Kekes TV Tower',47.87250,20.00860,0,14,k=>{k.cyl(0,-2,0,5,7,60,'white',14).cyl(0,58,0,9,7,8,'red',14).cyl(0,66,0,6,7,14,'white',14).cyl(0,80,0,3,4,30,'red',10).cyl(0,110,0,1.6,2.4,30,'white',8).cone(0,140,0,1.6,40,'red',8)}],
+// ---- Veszprem county, sizes and angles measured from the map ----
+['Szentkiralyszabadja, St. Stephen Church',47.05853,17.97433,261,17,k=>church(k,{l:24,w:12,h:8,tw:6,th:15,sp:9,one:1,c:'white',rc:'red',z:11})],
+['Szentkiralyszabadja, Reformed Church',47.05762,17.97033,41,14,k=>church(k,{l:21,w:10,h:7.5,tw:5.4,th:16,sp:10,one:1,c:'#fff0c4',rc:'#d8503c',tc:'#6d6188',z:9})],
+['Talian-Horvath Manor',47.05708,17.97593,225,15,k=>{k.box(0,-1,0,25,8.5,15,'#ffe39a',{win:1,cw:3.6}).pyr(0,7.5,0,27,7,'red',17).box(0,-1,7,9,9.5,3,'white',{win:1,cw:3}).roof(0,8.5,7,9.6,3,4,'red')}],
+['Veszprem Fire Tower',47.09482,17.90555,140,8,k=>{k.cyl(0,-4,0,5,5.6,26,'stone',16).cyl(0,22,0,6.2,5,1.4,'white',16).cyl(0,23.4,0,4.2,4.4,16,'cream',8).cyl(0,39,0,5,4.4,1.2,'white',8).dome(0,40.2,0,4.4,1,'copper',10).cyl(0,44,0,1.6,1.9,3,'white',8).cone(0,47,0,1.9,6,'copper',8)}],
+['Sumeg Castle',46.98222,17.28262,59,64,k=>{const S='#ffe3b0';for(const[a,b,c,d]of[[-62,-14,-40,-28],[-40,-28,34,-26],[34,-26,60,-6],[60,-6,48,22],[48,22,-30,28],[-30,28,-62,-14]])ruin(k,a,b,c,d,9,S,3,20)
+  k.box(-20,-10,-8,46,20,12,S,{win:1,cw:6}).roof(-20,10,-8,46,7,13,'red').box(14,-10,-2,16,32,16,S,{win:1,cw:5}).pyr(14,22,-2,18,9,'red').box(38,-12,8,18,22,14,'cream',{win:1,cw:6}).roof(38,10,8,18,7,15,'red').cyl(-58,-20,-12,7,8,32,S,14).cone(-58,12,-12,8,9,'red',14).cyl(56,-20,-4,6,7,29,S,14)}],
+['Kinizsi Castle, Nagyvazsony',46.98497,17.69578,111,30,k=>{const S='#f6dcae';for(const[a,b,c,d]of[[-26,-20,26,-22],[26,-22,28,18],[28,18,-24,22],[-24,22,-26,-20]])ruin(k,a,b,c,d,7,S,2.2,7);k.box(-12,-5,2,13,31,11,'cream',{win:1,cw:5}).roof(-12,26,2,14,7,12,'red').box(12,-5,-10,22,13,10,S,{win:1,cw:6}).roof(12,8,-10,22,5,11,'red').cyl(24,-7,16,6,7,16,S,14)}],
+['Szigliget Castle',46.80455,17.43640,98,42,k=>{const S='#f2d6a2';for(const[a,b,c,d]of[[-16,-44,14,-40],[14,-40,18,4],[18,4,12,42],[12,42,-14,40],[-14,40,-20,0],[-20,0,-16,-44],[-18,2,16,6]])ruin(k,a,b,c,d,9,S,2.4,16);k.box(0,-12,-28,14,28,13,S,{win:1,cw:6}).box(-6,-12,20,12,22,16,'cream',{win:1,cw:6}).roof(-6,10,20,16,6,13,'red',Math.PI/2).box(8,-12,34,8,26,8,S,{win:1})}],
+['Csesznek Castle',47.35124,17.88150,171,46,k=>{const S='#ffe0ae';for(const[a,b,c,d,h]of[[-44,-16,-6,-22,17],[-6,-22,40,-14,20],[40,-14,42,10,16],[42,10,6,20,19],[6,20,-40,14,15],[-40,14,-44,-16,14],[-6,-20,6,18,17],[20,-16,22,14,18]])ruin(k,a,b,c,d,h,S,2.2,18);k.box(-40,-18,0,9,38,9,S,{win:1}).box(34,-18,-4,10,40,10,S,{win:1})}],
+['Thury Castle, Varpalota',47.20107,18.13905,42,44,k=>{const c='#ffeab8';for(const s of[-1,1]){k.box(0,-2,s*27,50,16,10,c,{win:1,cw:5}).roof(0,14,s*27,50,6,11,'red').box(s*20,-2,0,10,16,46,c,{win:1,cw:5}).roof(s*20,14,0,46,6,11,'red',Math.PI/2);for(const t of[-1,1])k.box(s*25,-2,t*32,15,24,15,'white',{win:1,cw:5}).pyr(s*25,22,t*32,17,11,'red')}}],
+['Zirc Abbey Church',47.26372,17.87404,255,26,k=>church(k,{l:52,w:23,h:18,tw:8,th:33,sp:17,c:'#ffe9a3',rc:'red',tc:'copper',z:24})],
+['Round Church, Balatonfured',46.95486,17.89266,242,13,k=>{k.cyl(0,-1,0,9.5,9.5,11,'white',24).dome(0,10,0,9.5,.8,'copper',20).cyl(0,17,0,1.6,1.8,2.6,'white',8).cone(0,19.6,0,1.9,4,'copper',8);for(let i=0;i<4;i++)k.cyl(-4.5+i*3,0,10.5,.6,.6,7,'cream',8,{ghost:1});k.roof(0,7,10,12,3,5,'copper')}],
+['Esterhazy Mausoleum, Ganna',47.23246,17.53056,129,26,k=>{k.cyl(0,-2,-4,15,15,15,'white',28).dome(0,13,-4,15,.72,'copper',24).cyl(0,23.4,-4,2.4,2.8,3,'white',10).cone(0,26,-4,2.4,3,'copper').portico(15,22,9,8,'white')}],
+['Hegyestu basalt columns',46.88962,17.64790,340,0,k=>{basalt(k,-46,46,0,27,1);basalt(k,-34,34,-6,35,3)}],
+['Basalt organs, Szent Gyorgy Hill',46.84589,17.45137,45,0,k=>{basalt(k,-40,40,0,26,2);basalt(k,-26,30,-6,33,5)}],
+['Basalt organs, west group',46.84632,17.44999,20,0,k=>{basalt(k,-26,26,0,22,4)}],
+['Kisfaludy Lookout, Badacsony',46.80328,17.49624,90,7,k=>wood(k,17)],
+['Koris Hill radar dome',47.29431,17.75366,0,24,k=>{k.box(0,-2,0,22,13,22,'grey',{win:1,cw:5}).cyl(0,11,0,9,10,3,'white',18).ball(0,22,0,12.5,'white');for(let i=1;i<4;i++)k.ring(0,22+(i-2)*6,0,Math.sqrt(156-((i-2)*6)**2),.16,'steel')}],
+['Kab Hill TV Tower',47.04609,17.65694,0,18,k=>{k.box(0,-2,0,18,10,30,'grey',{win:1,cw:5}).cyl(0,8,0,3.4,4.4,56,'white',12).cyl(0,64,0,5.6,4,5,'red',12);for(let i=0;i<5;i++)k.cyl(0,69+i*9,0,1.6-.2*i,1.8-.2*i,9,i%2?'white':'red',8,{ghost:1});k.cone(0,114,0,.6,12,'red',6)}],
+['Somlo Castle',47.15053,17.37016,20,24,k=>{for(const[a,b,c,d]of[[-24,-14,22,-16],[22,-16,26,12],[26,12,-20,16],[-20,16,-24,-14],[0,-15,2,14]])ruin(k,a,b,c,d,10,'#e6cfa4',2,10);k.box(-16,-8,-8,9,24,9,'#e6cfa4',{win:1})}],
+['St. Stephen Lookout, Somlo',47.14670,17.37214,0,7,k=>k.box(0,-1,0,8,14,8,'stone',{win:1}).box(0,13,0,9.4,1.4,9.4,'white').box(0,14.4,0,4,4,4,'stone')],
+['Csobanc Castle',46.87129,17.50363,70,20,k=>{for(const[a,b,c,d]of[[-20,-10,16,-13],[16,-13,20,8],[-20,-10,-16,12]])ruin(k,a,b,c,d,11,'#d9c4a6',2,7);k.box(-15,-6,8,8,20,3,'#d9c4a6')}],
+['Szarvasko Castle, Dobronte',47.23003,17.54860,30,20,k=>{for(const[a,b,c,d]of[[-18,-9,14,-11],[14,-11,16,10],[16,10,-14,12]])ruin(k,a,b,c,d,10,'#f08a5a',2,8);k.box(12,-7,4,8,24,8,'#f08a5a',{win:1})}],
 // ---- World ----
 ['Eiffel Tower',48.85837,2.29448,135,45,k=>{const c='#c98046',w=y=>62*Math.exp(-y/78)+2.2;let y=0;for(const h of[57,115,276])for(let i=0,y0=y,n=h===276?9:4;i<n;i++){const a=y0+(h-y0)*i/n,b=y0+(h-y0)*(i+1)/n,A=w(a),B=w(b);y=b;for(const sx of[-1,1])for(const sz of[-1,1]){if(h<276||i<4){k.beam([sx*A,a,sz*A],[sx*B,b,sz*B],h===57?4.5:2.6,c,4);k.beam([sx*A,a,sz*A],[-sx*B,b,sz*B],.8,c,3);k.beam([sx*A,a,sz*A],[sx*B,b,-sz*B],.8,c,3)}else k.beam([sx*A,a,sz*A],[sx*B,b,sz*B],2,c,4)}}
   k.box(0,55,0,72,5,72,c).box(0,113,0,40,5,40,c).box(0,276,0,14,6,14,c).cone(0,282,0,2.4,42,c,6);for(const r of[0,1])for(const s of[-1,1])k.curve(q=>{const u=-44+88*q,v=8+38*Math.sin(Math.PI*q);return r?[u,v,s*52]:[s*52,v,u]},10,1.4,c)}],

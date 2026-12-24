@@ -292,7 +292,7 @@ addEventListener('keyup',e=>{K[e.code]=0});addEventListener('blur',()=>{for(cons
 const cv=$('#c');const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show')return;LK.x+=dx*k;LK.y+=dy*k} // the view glides after the hand
 function glide(dt){if(!LK.x&&!LK.y)return;const q=1-Math.exp(-dt*24),x=LK.x*q,y=LK.y*q;LK.x-=x;LK.y-=y;if(Math.abs(LK.x)+Math.abs(LK.y)<1e-5)LK.x=LK.y=0;S.f=norm(rot(S.f,S.p,-x));S.pitch=clamp(S.pitch-y,-1.5,1.45);S.turn=(S.turn||0)+x}
 cv.addEventListener('pointerdown',e=>{if(mode==='menu')return;
-  if(TOUCH&&(mode==='fly'||mode==='seek')&&e.clientY>innerHeight*.35){const q=e.clientX<innerWidth*.34?'#stL':e.clientX>innerWidth*.66?'#stR':null;if(q&&sticks[q].down(e,true)){e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
+  if(TOUCH&&(mode==='fly'||mode==='seek')&&e.clientY>innerHeight*(innerWidth<innerHeight?.6:.35)){const m=innerWidth<innerHeight?.46:.34,q=e.clientX<innerWidth*m?'#stL':e.clientX>innerWidth*(1-m)?'#stR':null;if(q&&sticks[q].down(e,true)){e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
   $('#search').blur();closePanels();if(e.pointerType==='mouse'){if(e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek'))try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){};}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),m:0};cv.setPointerCapture(e.pointerId)}})
 cv.addEventListener('pointermove',e=>{for(const q in sticks)if(sticks[q].is(e)){sticks[q].mv(e);return}
   if(!TOUCH&&document.pointerLockElement!==cv&&!drag&&Math.hypot(e.movementX,e.movementY)>2)wake(1800);if(document.pointerLockElement===cv){look(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0021);return}if(drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,TOUCH?.0052:.0036);drag.m+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}})
@@ -307,14 +307,13 @@ const hold=(s,on,off)=>{const b=$(s);b.addEventListener('pointerdown',e=>{b.setP
 hold('#bBoost',()=>In.boost=true,()=>In.boost=false)
 // in flight only the menu buttons fade away, the controls and the map stay
 let zenAt=0,awake=0;const wake=ms=>{awake=Math.max(awake,performance.now()+ms)}
-function zen(now){const fly=(mode==='fly'||mode==='seek')&&!S.ground&&S.speed>7&&['#help','#find','#rinks','#turn','#skyP'].every(q=>$(q).hidden);if(!fly)zenAt=now;document.body.classList.toggle('zen',fly&&now-zenAt>1300&&now>awake)}
+function zen(now){const fly=(mode==='fly'||mode==='seek')&&!S.ground&&S.speed>7&&['#help','#find','#rinks','#skyP'].every(q=>$(q).hidden);if(!fly)zenAt=now;document.body.classList.toggle('zen',fly&&now-zenAt>1300&&now>awake)}
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)wake(3500)})
 const setGear=g=>{S.gear=clamp(g,0,3);document.querySelectorAll('#gears button[data-g]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gear&&!S.globe))}
 document.querySelectorAll('#gears button[data-g]').forEach(b=>b.onclick=()=>{if(S.globe)toggleGlobe();setGear(+b.dataset.g);b.blur()});$('#bGlobe').onclick=e=>{toggleGlobe();e.currentTarget.blur()}
 const upright=()=>TOUCH&&innerHeight>innerWidth
-async function landscape(){if(!TOUCH)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch(e){}try{await screen.orientation?.lock?.('landscape')}catch(e){}turnHint()}
-let turnOff=false;function turnHint(){$('#turn').hidden=turnOff||!upright()||mode==='menu'}
-$('#bUpright').onclick=()=>{turnOff=true;turnHint()};addEventListener('resize',()=>turnHint())
+async function fullscreen(){if(!TOUCH)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch(e){}}
+
 function toggleGlobe(on=!S.globe){if(on===S.globe||mode==='show')return;S.globe=on;S.auto=null;if(on){S.lap=0;S.lapT=0;S.lapOff=false;S.swoop=false;S.ground=false;S.pitch=Math.min(S.pitch,-.1)}else{S.swoop=true}$('#bGlobe').setAttribute('aria-pressed',on);setGear(S.gear)}
 
 /* ===== flight and feet ===== */
@@ -391,7 +390,7 @@ function camera(dt){let look,upv,pos
     const b=clamp((S.turn||0)/Math.max(dt,.004)*.3,-.75,.75);S.turn=0;bank+=((S.ground?0:b*smooth(8,60,S.speed))-bank)*(1-Math.exp(-dt*3.5))}
   camPos=pos;const l=len(pos);camLL=geo(mul(pos,1/l));camAlt=l-R;camLook=look
   const z=mul(look,-1),x=norm(cross(upv,z)),y=cross(z,x),m=new THREE.Matrix4().makeBasis(V3(x),V3(y),V3(z));cam.quaternion.setFromRotationMatrix(m);if(mode!=='show')cam.rotateZ(-bank*(CALM?.15:.42))
-  const f=mode==='show'?50:62+(CALM?.4:1)*(15*smooth(12,120,S.speed)+17*smooth(120,2600,S.speed)+8*(S.kick||0))*(S.auto?.6:1)+(innerWidth<innerHeight?10:0);fov+=(f-fov)*(1-Math.exp(-dt*4.5));const agl=Math.max(0,camAlt-S.gnd);cam.fov=fov;cam.near=clamp(agl*.06,mode==='show'?2:.55,agl>260||mode==='show'?40000:3.6);cam.far=Math.max(9e4,Math.sqrt(2*R*Math.max(100,camAlt))*1.4+5e5);cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+  const f=mode==='show'?50:62+(CALM?.4:1)*(15*smooth(12,120,S.speed)+17*smooth(120,2600,S.speed)+8*(S.kick||0))*(S.auto?.6:1)+(innerWidth<innerHeight?20:0);fov+=(f-fov)*(1-Math.exp(-dt*4.5));const agl=Math.max(0,camAlt-S.gnd);cam.fov=fov;cam.near=clamp(agl*.06,mode==='show'?2:.55,agl>260||mode==='show'?40000:3.6);cam.far=Math.max(9e4,Math.sqrt(2*R*Math.max(100,camAlt))*1.4+5e5);cam.updateProjectionMatrix();cam.updateMatrixWorld()}
 
 /* ===== time of day, weather and the small living things ===== */
 const life=makeLife({U,FOG,TOON,LOW});scene.add(life.drops,life.bolt,life.birds)
@@ -539,8 +538,10 @@ const target=()=>mode==='seek'?(Game.arrow&&Game.place?{name:'',la:Game.place[1]
 function setAim(t){AIM.t=t;AIM.ph=null;const im=$('#aP');im.hidden=true;$('#aC').textContent='';if(t){photoOf(t.name.replace(/ \(.*/,''),t.la,t.lo,t.kind).then(p=>{if(!p||AIM.t!==t)return;AIM.ph=p;im.onload=()=>{im.hidden=false};im.src=p.src;$('#aC').textContent='Photo: '+p.credit;$('#aC').href=p.page})}aimCard()}
 // way 1: the game flies you there, 2: you fly, the arrow leads
 function goTo(name,la,lo,way=AIM.way,then){closePanels();if(RC.on)raceOff();if(mode==='menu')setMode('fly');if(way===2){if(!AIM.arrow){AIM.arrow=true;saveAim()}setAim({name,la,lo,r:220});toast('Follow the arrow',2200)}else{setAim(null);flyTo(la,lo,then||(()=>toast(name)))}}
+// lowest edge of the cards at the top, the arrow floats below it on upright screens
+const topEdge=()=>{let b=0;for(const q of['#aim','#mapBox'])if(q!=='#mapBox'||$('#aim').hidden){const r=$(q).getBoundingClientRect();if(r.width)b=Math.max(b,r.bottom)}if(innerWidth<=700&&!document.body.classList.contains('zen')&&mode==='fly'&&!$('#aim').hidden)b+=52;AIM.b=AIM.b?AIM.b+(b-AIM.b)*.35:b}
 const showAim=()=>mode==='fly'&&!!AIM.t
-function aimCard(){const on=showAim();$('#aim').hidden=!on;document.body.classList.toggle('aiming',on);if(!on)return;const t=AIM.t,d=kmBetween(S.p,t.la,t.lo);$('#aT').textContent=t.name;$('#aB').setAttribute('aria-pressed',AIM.arrow);$('#aB').textContent=AIM.arrow?'Arrow on':'Arrow off';$('#aX').textContent=RC.on?'Skip +10 s':'Stop'
+function aimCard(){const on=showAim();$('#aim').hidden=!on;if(innerWidth<innerHeight)topEdge();document.body.classList.toggle('aiming',on);if(!on)return;const t=AIM.t,d=kmBetween(S.p,t.la,t.lo);$('#aT').textContent=t.name;$('#aB').setAttribute('aria-pressed',AIM.arrow);$('#aB').textContent=AIM.arrow?'Arrow on':'Arrow off';$('#aX').textContent=RC.on?'Skip +10 s':'Stop'
   $('#aS').textContent=RC.on?`${RC.i+1} of ${RC.list.length} · ${clock(raceTime())}${AIM.arrow?' · '+fmtKm(d):''}`:fmtKm(d)}
 const toggleArrow=()=>{if(mode==='seek'){if(Game.arrow)return;Game.arrow=true;$('#bArrow').hidden=true;toast('The arrow leads you. Half points this round',2600);return}AIM.arrow=!AIM.arrow;saveAim();aimCard();toast(AIM.arrow?'Arrow on':'Arrow off')}
 $('#aB').onclick=toggleArrow;$('#bArrow').onclick=toggleArrow;$('#aX').onclick=()=>{if(RC.on){RC.pen+=10;next3(true)}else setAim(null)}
@@ -548,7 +549,7 @@ const arrow=(()=>{const h=new THREE.Shape();[[0,1.25],[.85,.25],[.36,.25],[.36,-
 const gate=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,56,1,true).translate(0,.5,0),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uT:U.uT,al:{value:1}},vertexShader:`varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform float uT,al;varying vec2 q;void main(){float s=.5+.5*sin((q.y*3.-uT*1.4)*6.283);gl_FragColor=vec4(mix(vec3(1.,.80,.20),vec3(1.,.42,.30),q.y),al*pow(1.-q.y,1.3)*(.45+.3*s));}`}));gate.frustumCulled=false;gate.visible=false;gate.renderOrder=5;scene.add(gate)
 function aimDraw(now){const t=target(),on=t&&!S.auto&&mode!=='show';arrow.visible=!!(on&&AIM.arrow||on&&mode==='seek');gate.visible=false;if(!on)return
   const u=dirOf(t.la*DEG,t.lo*DEG),ang=Math.acos(clamp(dot(u,S.p),-1,1)),d=ang*R,rr=t.r||200
-  if(arrow.visible){const T=ang>1e-7?norm(add(u,S.p,-dot(u,S.p))):S.f,rt=cross(S.f,S.p),th=Math.atan2(dot(T,rt),dot(T,S.f)),Lk=norm(add(camLook,S.p,-dot(camLook,S.p))),rc=cross(Lk,S.p),Y=norm(add(mul(S.p,.60),Lk,-.80)),fw=cross(Y,rc),F=norm(add(mul(fw,Math.cos(th)),rc,Math.sin(th))),X=cross(Y,F),ok=dot(T,S.f)>.96,k=Math.tan(cam.fov*DEG/2)/Math.tan(31*DEG),p=new THREE.Vector3(0,(innerHeight<520?1.95:2.6)*k,-9).applyQuaternion(cam.quaternion);arrow.position.copy(p);arrow.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(X),V3(Y),V3(F)));arrow.scale.setScalar(k*(.95+.06*Math.sin(now*.007)));arrow.top.color.set(ok?'#4ad66d':'#ffc928');arrow.side.color.set(ok?'#22944a':'#e08a00')}
+  if(arrow.visible){const T=ang>1e-7?norm(add(u,S.p,-dot(u,S.p))):S.f,rt=cross(S.f,S.p),th=Math.atan2(dot(T,rt),dot(T,S.f)),Lk=norm(add(camLook,S.p,-dot(camLook,S.p))),rc=cross(Lk,S.p),Y=norm(add(mul(S.p,.60),Lk,-.80)),fw=cross(Y,rc),F=norm(add(mul(fw,Math.cos(th)),rc,Math.sin(th))),X=cross(Y,F),ok=dot(T,S.f)>.96,k=Math.tan(cam.fov*DEG/2)/Math.tan(31*DEG),H=innerHeight,up2=innerWidth<H,py=Math.min(H*.43,(AIM.b||H*.2)+Math.max(34,H*.055)),p=new THREE.Vector3(0,up2?(1-2*py/H)*Math.tan(cam.fov*DEG/2)*9:(H<520?1.95:2.6)*k,-9).applyQuaternion(cam.quaternion);arrow.position.copy(p);arrow.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(X),V3(Y),V3(F)));arrow.scale.setScalar(k*(innerWidth<innerHeight?.45+.55*smooth(.45,1,innerWidth/innerHeight):1)*(.95+.06*Math.sin(now*.007)));arrow.top.color.set(ok?'#4ad66d':'#ffc928');arrow.side.color.set(ok?'#22944a':'#e08a00')}
   const see=mode!=='seek'&&(t.kind!=='flag')&&(AIM.arrow||d<rr*7)&&d<Math.max(4e5,rr*30);if(see){const g=groundAt(t.la*DEG,t.lo*DEG),c=mul(u,R+g-20),B=basisOf(t.la*DEG,t.lo*DEG),w=RC.on?rr:Math.max(7,d*.006);gate.visible=true;gate.position.set(c[0]-camPos[0],c[1]-camPos[1],c[2]-camPos[2]);gate.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),V3(B.u));gate.scale.set(w,RC.on?rr*1.6+S.alt*.35:Math.max(260,d*.16),w);gate.material.uniforms.al.value=.9}
   if(mode==='fly'&&!RC.on&&d<rr&&S.alt-S.gnd<900){const n=t.name;setAim(null);ding();toast(`Here it is: ${n}`,3800)}}
 
@@ -579,7 +580,7 @@ function worldMap(){const W=wm.width,H=wm.height,X=lo=>(lo+180)/360*W,Y=la=>(90-
 const Game={seq:0},ROUNDS=5
 const kmBetween=(p,la,lo)=>Math.acos(clamp(dot(p,dirOf(la*DEG,lo*DEG)),-1,1))*R/1000
 const fmtKm=k=>k<1?Math.round(k*1000)+' m':k<20?k.toFixed(1)+' km':Math.round(k).toLocaleString('en')+' km'
-const setMode=m=>{mode=m;if(m!=='show')document.body.classList.remove('cover');document.body.dataset.mode=m;turnHint();for(const k in K)K[k]=0;if(m!=='fly'&&m!=='seek'&&document.pointerLockElement)document.exitPointerLock()}
+const setMode=m=>{mode=m;if(m!=='show')document.body.classList.remove('cover');document.body.dataset.mode=m;for(const k in K)K[k]=0;if(m!=='fly'&&m!=='seek'&&document.pointerLockElement)document.exitPointerLock()}
 function startGame(region){if(RC.on)raceOff();RC.again=null;setAim(null);const l=[...PLACES[region]];for(let i=l.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}Object.assign(Game,{region,list:Q.get('place')?[l.find(p=>p[0].includes(Q.get('place')))||l[0],...l]:l,round:0,total:0,home:[47.4925,19.0476,900,10]});round()}
 function round(){const p=Game.place=Game.list[Game.round];Game.back=Game.round?[S.lat/DEG,S.lon/DEG,Math.max(S.alt,S.gnd+300),0]:Game.home;Object.assign(Game,{hints:0,done:false,view:{a:(p[5]||0)*DEG}});S.globe=false;S.g=0;S.swoop=false;S.auto=null;$('#bGlobe').setAttribute('aria-pressed',false);setGear(S.gear);setPlace(p[1],p[2],groundAt(p[1]*DEG,p[2]*DEG)+200,0);S.speed=0;covered=0;Game.t0=performance.now();setMode('show')
   $('#sRound').textContent=`Round ${Game.round+1} of ${ROUNDS}`;$('#sClue').textContent=p[7];$('#bGo').disabled=true;$('#bGo').textContent='Looking for a photo…';Game.arrow=false;Game.real=null;document.body.classList.add('cover');const im=$('#sPic');im.hidden=true;$('#sCred').textContent=''
@@ -599,7 +600,7 @@ $('#bFree').onclick=()=>{RC.again=null;setMode('fly')}
 
 /* ===== menu, search, help, sound ===== */
 const toast=(t,ms=2600)=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
-const begin=f=>{closePanels();landscape();startSound();f()}
+const begin=f=>{closePanels();fullscreen();startSound();f()}
 $('#mFly').onclick=()=>begin(()=>{setMode('fly');if(!seenHelp())help()});document.querySelectorAll('[data-race]').forEach(b=>b.onclick=()=>begin(()=>startRace(b.dataset.race)));document.querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>begin(()=>startGame(b.dataset.region)))
 const seenHelp=()=>{try{const s=localStorage.whooshHelp;localStorage.whooshHelp=1;return s}catch(e){return false}}
 const closePanels=()=>{$('#skyP').hidden=true;$('#help').hidden=true;$('#find').hidden=true;$('#rinks').hidden=true}

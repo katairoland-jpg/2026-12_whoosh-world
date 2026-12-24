@@ -24,7 +24,7 @@ Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over t
 | R, N | Hockey rinks, fly to the next one. Land on the ice to tick it off |
 | F, L, M, H | Go to, names, sound, help |
 
-**Phone:** landscape, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.
+**Phone:** upright or sideways, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.
 
 ## Useful URL options
 `?q=low` lighter graphics, `?q=high` full graphics on a phone, `?tilejson=` and `?elev=` your own map servers.

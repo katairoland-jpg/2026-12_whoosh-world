@@ -34,7 +34,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
   if(!r)return{none:1}
   const b=await r.arrayBuffer();if(!b.byteLength)return{none:1}
   const t=new VectorTile(new PbfReader(new Uint8Array(b))),out={}
-  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary']){
+  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary','poi']){
     const l=t.layers[n];if(!l)continue
     const a=out[n]=[],s=4096/l.extent
     for(let i=0;i<l.length;i++){const f=l.feature(i),g=f.loadGeometry();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9
@@ -327,6 +327,7 @@ async function detail({x,y,maxTrees}){
   for(const c of ORDER)line(pick('transportation',[c],2),0,ROAD[c][0]+3)
   line(pick('aeroway',null,2),0,60);const bp=pick('building');line(bp,0,5);fill(bp,0)
   for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);const wp=pick('water');line(wp,0,4);fill(wp,0)
+  g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
   const md=g.getImageData(0,0,MS,MS).data,la=Math.abs(cla*57.3),cl=climate(cla*57.3,clo*57.3),dry=cl[0]>225&&cl[2]<120
   const G=Math.round(4096*mk/8.5),cand=[]
   for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=hash(x*G+i,y*G+j),b=hash(y*G+j+99,x*G+i),px=(i+.15+a*.7)/G,py=(j+.15+b*.7)/G,v=md[((py*MS|0)*MS+(px*MS|0))*4]

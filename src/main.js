@@ -265,6 +265,7 @@ function step(dt){
     if(solid)solidsAt(S.lat,S.lon,(t,b,out)=>{if(S.alt>=t-1.3||S.alt+1.7<b)return;const o=out();if(!o)return;const d=Math.hypot(...o);if(d>7||t-S.alt<2.2){if(t-S.alt<60)S.alt=t+.02;return}
       const c=(d+.35)/d,B=basisOf(S.lat,S.lon),w=norm(add(mul(B.e,o[0]),B.n,o[1]));moveBy(w,d*c/(R+S.alt));const into=dot(S.v,w);if(into<0)S.v=add(S.v,w,-into);[S.lat,S.lon]=geo(S.p)})}
   S.gnd=groundAt(S.lat,S.lon);const rough=groundAt.z<11;let floor=S.gnd,roof=false;if(S.alt-S.gnd<900)solidsAt(S.lat,S.lon,t=>{if(t<=S.alt+1.6&&t>floor){floor=t;roof=true}})
+  const ice=RK.close[0];if(ice&&ice.d<26&&Math.abs(floor-ice.h)<1.5)floor=ice.h+.45
   S.floor=floor;hs=len(add(S.v,S.p,-dot(S.v,S.p)))
   if(S.ground){if(S.alt-floor>1.1){S.ground=false;S.fall=true;S.vu=0;S.takeoff=performance.now()+300}else S.alt=floor}
   else if(rough&&S.alt<floor+60){S.alt=floor+60;S.fall=false;S.vu=0} // ground here is not loaded yet: hover, do not land

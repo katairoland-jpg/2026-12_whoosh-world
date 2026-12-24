@@ -5,7 +5,7 @@ import village from '../data/szentkiralyszabadja.json'
 import plotData from '../data/szentkiralyszabadja-plots.json'
 import {R,C,EX,latOf,lonOf,mxOf,myOf,dirOf,basisOf,hash} from './geo.js'
 
-let cfg,world,marks
+let cfg,world,marks,shapes
 const ELEV_MAX=12
 
 /* ---------- small caches and loading ---------- */
@@ -127,7 +127,19 @@ function ground(g,S,z,x,y){ // climate wash
     im.data[o]=k[0];im.data[o+1]=k[1];im.data[o+2]=k[2];im.data[o+3]=255}
   q.putImageData(im,0,0);g.imageSmoothingEnabled=true;g.drawImage(c,0,0,S,S)}
 
-async function paint(z,x,y,S,map){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2],re=c=>map?ROAD[c][3]:ROAD[c][3]&&'#9b95a8'
+/* ---------- coloured country map for the races ---------- */
+const LAND=['#f2856d','#f8cf57','#8fd06f','#b79ce8','#f7ab52','#f49cc2','#62c9ae','#e3cf9f'];let geo=null
+function countryMap(g,S,z,x,y,al){if(!geo){const A=shapes.a.map(d=>{const p=new Float64Array(d.length);let a=0,b=0;for(let i=0;i<d.length;i+=2){a+=d[i];b+=d[i+1];p[i]=mxOf(a/shapes.u*Math.PI/180);p[i+1]=myOf(Math.max(-85.05,Math.min(85.05,b/shapes.u))*Math.PI/180)}return p}),box=l=>{let a=9,b=9,c=-9,d=-9;for(const p of l)for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return[a,b,c,d]}
+    geo={A,C:shapes.c.flatMap(([n,k,rs])=>rs.map(r=>({k,r,b:box(r.map(a=>A[a<0?~a:a]))}))),B:shapes.b.map(i=>({p:A[i],b:box([A[i]])}))}}
+  const n=2**z,k=S*n,sx=x/n,sy=y/n,e=.0004+2/k,see=b=>b[2]>sx-e&&b[0]<sx+1/n+e&&b[3]>sy-e&&b[1]<sy+1/n+e,c=new OffscreenCanvas(S,S),q=c.getContext('2d'),paths=LAND.map(()=>[]);q.lineJoin='round'
+  for(const s of geo.C){if(!see(s.b))continue;const p=new Path2D();let first=1;for(const a of s.r){const v=geo.A[a<0?~a:a],m=v.length;for(let i=0;i<m;i+=2){const j=a<0?m-2-i:i,X=(v[j]-sx)*k,Y=(v[j+1]-sy)*k;first?p.moveTo(X,Y):p.lineTo(X,Y);first=0}}p.closePath();paths[s.k].push(p)}
+  const wd=Math.min(400,Math.max(z<5?0:3,.05/360*k)) // coasts here are simpler than the real water, so every land reaches out a little below it
+  if(wd)paths.forEach((l,i)=>{q.strokeStyle=LAND[i];q.lineWidth=wd;for(const p of l)q.stroke(p)});
+  paths.forEach((l,i)=>{q.fillStyle=LAND[i];for(const p of l)q.fill(p)});g.globalAlpha=al;g.drawImage(c,0,0);g.globalAlpha=1
+  const b=new Path2D();for(const s of geo.B){if(!see(s.b))continue;for(let i=0;i<s.p.length;i+=2)i?b.lineTo((s.p[i]-sx)*k,(s.p[i+1]-sy)*k):b.moveTo((s.p[i]-sx)*k,(s.p[i+1]-sy)*k)}return b}
+const frontier=(g,b,z,S)=>{const u=S/512;g.lineJoin=g.lineCap='round';g.strokeStyle='#5a4a7a';g.lineWidth=(z<4?2:z<7?4.6:7)*u;g.globalAlpha=.55;g.stroke(b);g.globalAlpha=1;g.strokeStyle='#ffffff';g.lineWidth=(z<4?1.2:z<7?2.8:4.2)*u;g.stroke(b)}
+
+async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2],re=c=>map?ROAD[c][3]:ROAD[c][3]&&'#9b95a8'
   const vt=z<5?null:await vectorTile(Math.min(z,14),x>>Math.max(0,z-14),y>>Math.max(0,z-14)),c0=performance.now()
   const cv=new OffscreenCanvas(S,S),g=cv.getContext('2d',{alpha:false}),labels=[]
   ground(g,S,z,x,y);g.lineJoin='round'
@@ -136,8 +148,8 @@ async function paint(z,x,y,S,map){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2]
     const n=2**z,k=S*n,sx=x/n,sy=y/n
     const land=ringPath(world.land,sx,sy,k),inv=new Path2D();inv.rect(-9,-9,S+18,S+18);inv.addPath(land)
     g.fillStyle=COVER.ice;g.fill(ringPath(world.ice,sx,sy,k))
-    g.strokeStyle='#ffffff66';g.lineWidth=1;g.stroke(ringPath(world.borders,sx,sy,k))
-    g.strokeStyle=WATER;g.lineWidth=z<3?.6:1.3;g.stroke(ringPath(world.rivers,sx,sy,k))
+    if(pol)frontier(g,countryMap(g,S,z,x,y,.95),z,S);else{g.strokeStyle='#ffffff66';g.lineWidth=1;g.stroke(ringPath(world.borders,sx,sy,k))}
+    g.strokeStyle=WATER;g.lineWidth=(z<3?.6:1.3)*(pol?.6:1);g.stroke(ringPath(world.rivers,sx,sy,k))
     g.fillStyle=WATER;g.fill(inv,'evenodd');g.fill(ringPath(world.lakes,sx,sy,k))
     g.strokeStyle='#fff0b8';g.lineWidth=z<3?.8:1.6;g.stroke(land)
     return{bm:cv.transferToImageBitmap(),labels,cpu:performance.now()-c0}}
@@ -179,13 +191,15 @@ async function paint(z,x,y,S,map){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2]
       if(p.gate){g.strokeStyle=hash(p.i,8)>.5?'#efe2cd':'#d9d2e4';g.lineCap='round';g.lineWidth=2.4/mpp;g.beginPath();g.moveTo(X(p.gate),Y(p.gate));g.lineTo(X(p.house),Y(p.house));g.stroke()}
       if(z>=16)for(const[a,b,w,h,an,k]of p.beds){const pw=w*4096*sc,ph=h*4096*sc;g.save();g.translate(X([a,b]),Y([a,b]));g.rotate(an);g.fillStyle='#a9713f';g.fillRect(-pw,-ph,pw*2,ph*2);const rows=Math.max(2,Math.round(h*2/(1.1/(C*Math.cos(47.057*Math.PI/180)/16384))));for(let r=0;r<rows;r++){g.fillStyle=['#3fae49','#6cc644','#e8483c','#f6b32c','#58b85a'][(r+k*9|0)%5];if(z<18)g.fillRect(-pw*.94,-ph+ph*2*(r+.28)/rows,pw*1.88,ph*2*.42/rows);else{const rr=ph*.34/rows*1.5,yy=-ph+ph*2*(r+.5)/rows,n=Math.floor(pw*1.86/(rr*2.3));for(let q=0;q<n;q++){g.beginPath();g.arc(-pw*.93+rr*1.15+q*rr*2.3,yy,rr*(.8+.35*hash(q,r)),0,7);g.fill()}}}g.restore()}}}
 
+  const fr=pol?countryMap(g,S,z,x,y,pol<1?z<7?.8:pol:z<10?.92:.6):null
   // water
   const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
   g.strokeStyle=WATER;g.lineCap='round'
   for(const[c,p]of ww){g.lineWidth=c==='river'?Math.max(12/mpp,z<8?.8:1.6):c==='canal'?Math.max(8/mpp,1):Math.max(3/mpp,.7);if(c==='river'||z>11)g.stroke(p)}
   const wa=group('water',()=>1,f=>f.p.brunnel!=='tunnel').get(1)
   if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
-  const bd=z<9&&group('boundary',f=>f.p.maritime?null:1,f=>f.p.admin_level===2).get(1)
+  if(fr)frontier(g,fr,z,S)
+  const bd=!pol&&z<9&&group('boundary',f=>f.p.maritime?null:1,f=>f.p.admin_level===2).get(1)
   if(bd){g.setLineDash([6,4]);g.strokeStyle='#ffffffb0';g.lineWidth=1.6;g.stroke(bd);g.setLineDash([])}
 
   // airports
@@ -245,8 +259,8 @@ async function paint(z,x,y,S,map){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2]
   const bm=cv.transferToImageBitmap();return{bm,labels,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
-async function node({z,x,y,N,S}){
-  const[H,tex]=await Promise.all([heights(z,x,y),paint(z,x,y,S)]),n=2**z,M=N+1
+async function node({z,x,y,N,S,pol}){
+  const[H,tex]=await Promise.all([heights(z,x,y),paint(z,x,y,S,0,pol)]),n=2**z,M=N+1
   const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),E=new Float32Array((N+3)*(N+3))
   for(let j=-1;j<=M;j++)for(let i=-1;i<=M;i++)E[(j+1)*(N+3)+i+1]=H((x+i/N)/n,(y+j/N)/n)
   const at=(i,j)=>E[(j+1)*(N+3)+i+1],h=new Float32Array(M*M);let lo=1e9,hi=-1e9
@@ -464,6 +478,6 @@ async function detail({x,y,maxTrees}){
   return[res,[res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 onmessage=async({data:d})=>{
-  if(d.init){({cfg,world,marks}=d);return}
-  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
+  if(d.init){({cfg,world,marks,shapes}=d);return}
+  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1,d.pol).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
   catch(e){postMessage({id:d.id,err:String(e&&e.stack||e)})}}

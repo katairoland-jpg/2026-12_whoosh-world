@@ -81,6 +81,8 @@ async function heights(z,x,y){ // sampler in world mercator 0..1
 
 /* ---------- climate colours: what the ground looks like before the map is drawn on it ---------- */
 const DRY=[[23,5,11,24],[22,46,11,13],[31,60,7,13],[41,62,6,11],[42,100,6,16],[27,71,5,5],[-25,134,9,16],[-23,15,8,5],[-24,-69,9,3],[34,-114,7,8],[28,-105,6,5],[-42,-69,8,4],[-23,22,5,6],[39,-113,4,5],[9,46,5,4]]
+// grassland with single trees: East Africa, southern Africa, Sahel, Cerrado, north Australia, Deccan, Llanos
+const SAVN=[[-3,36.5,9,6],[-17,26,9,14],[11.5,8,4.5,26],[-13,-48,8,8],[-17.5,134,5,13],[18,77,8,5],[7.5,-69,3,5]]
 const COL={lush:[141,190,88],jungle:[62,142,70],sav:[199,184,100],desert:[230,196,136],taiga:[88,146,94],tundra:[164,180,138],ice:[242,248,252]}
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
 const ss=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)}
@@ -90,6 +92,7 @@ function climate(la,lo){
   const n=vn(lo*.35+99,la*.35+99)+.5*vn(lo*1.3,la*1.3)-.75,A=Math.abs(la+n*3)
   let c=mix(COL.jungle,COL.lush,ss(12,30,A))
   c=mix(c,COL.sav,.75*ss(7,12,A)*(1-ss(17,24,A)))
+  let v=0;for(const e of SAVN)v=Math.max(v,1-ss(.6,1.25,((la-e[0])/e[2])**2+((lo-e[1])/e[3])**2+n*.4));c=mix(c,COL.sav,.92*v)
   c=mix(c,COL.taiga,ss(52,58,A));c=mix(c,COL.tundra,ss(64,69,A))
   let d=0;for(const e of DRY){const r=((la-e[0])/e[2])**2+((lo-e[1])/e[3])**2;if(r<2.2)d=Math.max(d,1-ss(.55,1.35,r+n*.7))}
   c=mix(c,COL.sav,Math.min(1,d*2)*.8);c=mix(c,COL.desert,ss(.35,.85,d))
@@ -445,7 +448,7 @@ async function detail({x,y,maxTrees}){
     const s0=ty===5?v===222?2.1:2.2+a*2:ty===6?3.2+a*2.5:ty===3?11+a*7:ty===4?6+a*3.5:v===215?4.6:(5.5+a*5)*(w?Math.max(1.25,big):T.vil&&v===200?.66:Math.min(big,1.2))
     out[ty].push(d[0]*r-cen[0],d[1]*r-cen[1],d[2]*r-cen[2],s0)
     const bloom=(v===200||v===215||v===130||v===150)&&b>.93
-    const c=ty===1?mix([34,88,58],[66,124,78],b):ty===2?mix([84,142,66],[126,170,78],b):ty===3?med?mix([44,88,56],[66,108,66],b):mix([88,140,64],[124,166,78],b):ty===4?mix([116,138,66],[148,160,80],b):ty===5?v===222?mix([98,146,62],[124,164,74],b):mix([98,134,72],[136,160,86],b):ty===6?mix([88,138,86],[112,158,98],b):med?mix([110,136,84],[142,160,104],b):la<24?mix([44,122,56],[88,156,70],b):bloom?mix([240,206,216],[248,240,238],a):b>.955?[196,168,78]:b<.10?[142,170,96]:mix([66,126,56],[128,172,80],b)
+    const c=ty===1?mix([44,100,62],[74,134,84],b):ty===2?mix([84,142,66],[126,170,78],b):ty===3?med?mix([44,88,56],[66,108,66],b):mix([88,140,64],[124,166,78],b):ty===4?mix([116,138,66],[148,160,80],b):ty===5?v===222?mix([98,146,62],[124,164,74],b):mix([98,134,72],[136,160,86],b):ty===6?mix([88,138,86],[112,158,98],b):med?mix([110,136,84],[142,160,104],b):la<24?mix([44,122,56],[88,156,70],b):bloom?mix([240,206,216],[248,240,238],a):b>.955?[196,168,78]:b<.10?[142,170,96]:mix([66,126,56],[128,172,80],b)
     cols[ty].push(c[0],c[1],c[2],a*255)}
 
   // solids into flat arrays with a small lookup grid

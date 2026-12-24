@@ -73,9 +73,9 @@ const terrainMat=(map,n)=>{const m=C/2**n.z*.7;return new THREE.ShaderMaterial({
   if(w>.01&&vD<9000.){vec3 v=normalize(-vP);float f=smoothstep(9000.,1500.,vD);vec3 h=normalize(v+uSun);c+=uKey*w*f*.10*smoothstep(.0,1.,pow(max(dot(h,uUp),0.),24.));}
   c+=w*.05*(1.-abs(dot(normalize(vP),uUp)));
   gl_FragColor=vec4(fog(c,vD),1.);}`})}
-const buildMat=(up,grow,dry)=>new THREE.ShaderMaterial({uniforms:{...U,up:{value:up},grow,...(dry?{uCov:{value:0}}:{})},side:THREE.DoubleSide,
+const buildMat=(up,grow,dry,home=1)=>new THREE.ShaderMaterial({uniforms:{...U,home:{value:home},up:{value:up},grow,...(dry?{uCov:{value:0}}:{})},side:THREE.DoubleSide,
   vertexShader:`attribute vec4 col;attribute vec3 aux;uniform vec3 up;uniform float grow;varying vec3 vN,vC,vA;varying float vD;void main(){vN=mat3(modelMatrix)*normal;vC=col.rgb;vA=aux;vec3 p=position-up*max(aux.y,0.)*(1.-grow);vec4 m=modelViewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform vec3 uUp;uniform float uNite,uCov;varying vec3 vN,vC,vA;varying float vD;${FOG}${TOON}
+  fragmentShader:`uniform vec3 uUp;uniform float uNite,uCov,home;varying vec3 vN,vC,vA;varying float vD;${FOG}${TOON}
   float H(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   vec2 W;float box(vec2 p,vec2 a,vec2 b){vec2 s=clamp((p-a)/W+.5,0.,1.)*clamp((b-p)/W+.5,0.,1.);return s.x*s.y;}
   float E(float d,float w){return clamp(d/w+.5,0.,1.);}
@@ -91,7 +91,7 @@ const buildMat=(up,grow,dry)=>new THREE.ShaderMaterial({uniforms:{...U,up:{value
     bool tall=t>38.;vec3 g=mix(vec3(.23,.42,.72),vec3(.45,.75,.95),step(.62,r));if(r>.93)g=vec3(1.,.86,.42);
     float fr=tall?box(f,vec2(.04,.1),vec2(.96,.86)):box(f,vec2(.2,.2),vec2(.8,.9));float gl=tall?box(f,vec2(.09,.16),vec2(.91,.8)):box(f,vec2(.27,.27),vec2(.73,.83));
     if(row<.5&&fl>2.5&&!tall){fr=box(f,vec2(.08,.0),vec2(.92,.86));gl=box(f,vec2(.15,.0),vec2(.85,.72));c*=.93;}
-    vec3 fc=min(c*1.25+.08,vec3(1.)),d=c;float cl=1.-smoothstep(.02,.07,max(fw.x,fw.y)),B2=fract(B*13.7),r2=fract(r*37.),shop=row<.5&&fl>2.5&&!tall?1.:0.,door=0.;
+    vec3 fc=min(c*1.25+.08,vec3(1.)),d=c;float cl=home*(1.-smoothstep(.02,.07,max(fw.x,fw.y))),B2=fract(B*13.7),r2=fract(r*37.),shop=row<.5&&fl>2.5&&!tall?1.:0.,door=0.;
     if(cl>0.&&!tall){ // close up: bricks or plaster, stone foot, shutters, sills, flower boxes, doors, awnings
       vec2 q=vec2(vA.x*3.3/.52,vA.y/.2);q.x+=.5*mod(floor(q.y),2.);vec2 qf=fract(q),qw=max(fwidth(vec2(vA.x*3.3/.52,vA.y/.2)),vec2(1e-4));float bh=H(floor(q)),bk=E(qf.x-.04,qw.x)*E(.96-qf.x,qw.x)*E(qf.y-.09,qw.y)*E(.91-qf.y,qw.y),all=step(B,.28);vec3 wl=c;
       wl=mix(wl,wl*(.90+.14*fract(bh*9.)),bk*max(all,step(.90,bh)));wl=mix(wl,wl*.90+.09,(1.-bk)*all*.8);
@@ -233,7 +233,7 @@ function edge(pt,a,b,x,y,rs,r0,r1){let best=1e9,o=null;const ring=(a,b)=>{for(le
 const marks=[...markInfo,...ARENAS].map(m=>({...m,dir:dirOf(m.lat*DEG,m.lon*DEG),near:1e9}))
 function landmarks(now){for(const m of marks){const d=len(add(mul(m.dir,R+S.gnd),camPos,-1));m.near=d;const show=d<(m.arena?6500:45000)&&camAlt<40000&&S.speed<30000
     if(show&&!m.mesh){const b=buildMark(m),a=m.face*DEG,B=basisOf(m.lat*DEG,m.lon*DEG),F=add(mul(B.n,Math.cos(a)),B.e,Math.sin(a)),X=cross(B.u,F)
-      m.B=B;m.grow={value:0};m.t0=now;m.mesh=new THREE.Mesh(b.geo,buildMat(new THREE.Vector3(0,1,0),m.grow,m.arena));m.mesh.matrixAutoUpdate=false;m.rot=new THREE.Matrix4().makeBasis(V3(X),V3(B.u),V3(F));m.mesh.visible=true
+      m.B=B;m.grow={value:0};m.t0=now;m.mesh=new THREE.Mesh(b.geo,buildMat(new THREE.Vector3(0,1,0),m.grow,m.arena,0));m.mesh.matrixAutoUpdate=false;m.rot=new THREE.Matrix4().makeBasis(V3(X),V3(B.u),V3(F));m.mesh.visible=true
       m.cx=-Math.cos(a);m.sx=Math.sin(a);m.sz=Math.sin(a);m.cz=Math.cos(a) // local x,z from east,north
       m.solid=b.solid.map(s=>({b:s.b,t:s.t,f:s.r.flat()}));m.base=0;m.reach=0;for(const s of m.solid)for(let i=0;i<s.f.length;i+=2)m.reach=Math.max(m.reach,Math.hypot(s.f[i],s.f[i+1]))
       if(m.arena){const q=m.rink=new THREE.Mesh(rinkGate,rinkMat);q.position.y=FLOOR-.16;q.scale.set(m.arena.iw/26,1,m.arena.il/60);m.mesh.add(q,...dress(m))}world3.add(m.mesh)}

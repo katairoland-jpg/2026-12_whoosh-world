@@ -16,7 +16,7 @@ export function makeLife({U,FOG,TOON,LOW}){
     if(k<.02){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0.);vD=0.;return;}
     float wood=smoothstep(.76,.70,g.g),h=mix(.20+.2*iu.w,.30+.34*iu.w,wood),r=iu.z,fl=(1.-wood)*step(.86,r),mu=wood*step(.955,r),st=step(.93,r)*(1.-fl)*(1.-mu),y=position.y;vec3 p;
     if(part<.5){float t=iu.w*6.28;p=vec3(position.x*cos(t)-position.z*sin(t),y*h*(1.+fl*.35),position.x*sin(t)+position.z*cos(t))*vec3(1.+wood,1.,1.+wood)*(1.-st);vC=g*(.90+.27*y)*(.93+.14*iu.w);vC=mix(vC,vC*vec3(1.12,1.05,.75),step(.5,fract(iu.w*7.))*.5*y);}
-    else{float z=fl*.055+mu*.085+st*(.10+.16*iu.w);p=position*z*vec3(1.,fl>.5?.55:.7,1.);p.y+=fl*h*1.25+mu*.13+st*.03;y=.6;vC=fl>.5?(fract(r*31.)>.66?vec3(1.):fract(r*31.)>.33?vec3(1.,.80,.16):vec3(1.,.42,.66)):mu>.5?vec3(.95,.25,.2):vec3(.72,.70,.76);vC*=.82+.25*position.y;}
+    else{float z=fl*.055+mu*.085+st*(.10+.16*iu.w);p=position*z*vec3(1.,fl>.5?.55:.7,1.);p.y+=fl*h*1.25+mu*.13+st*.03;y=.6;vC=fl>.5?(fract(r*31.)>.66?vec3(1.):fract(r*31.)>.33?vec3(1.,.80,.16):vec3(1.,.42,.66)):mu>.5?vec3(.95,.25,.2):vec3(.72,.70,.76);vC*=.82+.25*position.y;p*=1.-uCov*(1.-st);}
     float sw=sin(uT*2.1+dot(w,uAx)*.35+iu.z*4.)*.05*uWind+sin(uT*5.3+iu.w*9.)*.02*uWind;vec3 off=w-uHero.xyz;float hd=length(off),pu=(1.-smoothstep(.3,1.5,hd))*.5+(1.-smoothstep(2.,9.,hd))*uHero.w*(.25+.12*sin(uT*23.+iu.z*20.));vec3 aw=off-uUp*dot(off,uUp);
     w+=(uAx*p.x+uUp*p.y+uAz*p.z)*k+(uAx*sw*2.+normalize(aw+uAx*.001)*pu)*p.y*k*2.;vC=mix(vC,vec3(.95,.98,1.),uCov*(.35+.6*y));vec4 m=viewMatrix*vec4(w,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
   const GF=`${FOG}${TOON}uniform vec3 uUp;varying vec3 vC;varying float vD;void main(){gl_FragColor=vec4(fog(vC*toon(uUp),vD),1.);}`

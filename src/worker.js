@@ -369,7 +369,9 @@ async function detail({x,y,maxTrees}){
     if(!dead&&ht<12&&A>38&&A<340&&(kind==='gable'||kind==='mansard')&&rn2>.12){let ax=cx,ay=cy,ah=top+rh*.7;if(kind==='gable'){const m=(a,b)=>[(a.x+b.x)/2,(a.y+b.y)/2],e0=m(o[(1+E0)%4],o[(2+E0)%4]),e1=m(o[(3+E0)%4],o[E0]),t=.28+.2*rn;ax=e0[0]+(e1[0]-e0[0])*t;ay=e0[1]+(e1[1]-e0[1])*t;ah=top+rh-.35}else{const q=ins[0],j=(rn*q.length)|0;ax=q[j].x*.7+cx*.3;ay=q[j].y*.7+cy*.3;ah=top+rh-.5}crate(ax,ay,ah,.62,.62,1.35,rn>.5?[222,120,86]:[240,228,214],rn*3)}
     if(p.own&&A>38){let bi=-1,bl=0,bd=1e9;o.forEach((a,i)=>{const b=o[(i+1)%o.length],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<3)return;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;let d=1e9;for(const s of PLOTS.built)if(s.gate){const dx=(s.gate[0]-x)*4096-mx,dy=(s.gate[1]-y)*4096-my;d=Math.min(d,dx*dx+dy*dy)}if(d<bd){bd=d;bi=i;bl=l}})
       if(bi>=0){const a=o[bi],b=o[(bi+1)%o.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy),ne=dy/l,nn=-dx/l,t=.5,w=.62/l,P=(u,off)=>[a.x+(b.x-a.x)*u+ne*off/mk,a.y+(b.y-a.y)*u-nn*off/mk],c=[[140,84,52],[60,120,96],[176,64,56],[80,90,140]][rn*4|0],gq=gh(cx,cy);idx=fine[blk(cx,cy)];for(const[ww,h2,off,cc]of[[1.45,2.5,.05,[255,252,244]],[1,2.15,.09,c]]){const q=[P(t-w*ww,off),P(t+w*ww,off)],v0=V(...q[0],gq-.3,ne,nn,0,cc,0,8,0);V(...q[1],gq-.3,ne,nn,0,cc,0,8,0);V(...q[1],gq+h2,ne,nn,0,cc,0,8,0);V(...q[0],gq+h2,ne,nn,0,cc,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}}}
-    solids.push({r:clean.map(r=>r.flatMap(q=>[ex(q.x),ny(q.y)])),b:mn>0?base:-1e4,t:top+(kind==='gable'?rh*.5:rh)})}
+    // the exact roof, so you can stand on it: 1 gable (a point on the ridge, the direction across it, half the width), 2 sloped rim (its width)
+    let rf=null;if(kind==='gable'){const q=[0,1,2,3].map(i=>o[(i+E0)%4]),M=(a,b)=>[(ex(a.x)+ex(b.x))/2,(ny(a.y)+ny(b.y))/2],r1=M(q[1],q[2]),r0=M(q[3],q[0]),l=Math.hypot(r1[0]-r0[0],r1[1]-r0[1])||1,nx=-(r1[1]-r0[1])/l,nn=(r1[0]-r0[0])/l;rf=[1,top,rh,Math.max(.5,Math.abs((ex(q[0].x)-r0[0])*nx+(ny(q[0].y)-r0[1])*nn)),r0[0],r0[1],nx,nn]}else if(kind==='mansard')rf=[2,top,rh,rh/.95,0,0,0,0]
+    solids.push({r:clean.map(r=>r.flatMap(q=>[ex(q.x),ny(q.y)])),b:mn>0?base:-1e4,t:top+rh,rf})}
 
   for(const f of T.building||[]){if(f.t!==3||f.p.hide_3d)continue
     let cur=null,sg=0;const flush=()=>{if(cur)try{building(cur,f.p)}catch(e){}}
@@ -466,16 +468,16 @@ async function detail({x,y,maxTrees}){
     cols[ty].push(c[0],c[1],c[2],a*255)}
 
   // solids into flat arrays with a small lookup grid
-  const GR=24,span=4096*mk,cells=Array.from({length:GR*GR},()=>[]),pt=[],rs=[0],so=[0],sb=[],st=[]
+  const GR=24,span=4096*mk,cells=Array.from({length:GR*GR},()=>[]),pt=[],rs=[0],so=[0],sb=[],st=[],sf=new Float32Array(solids.length*8)
   solids.forEach((s,i)=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const r of s.r){for(let q=0;q<r.length;q+=2){pt.push(r[q],r[q+1]);a=Math.min(a,r[q]);c=Math.max(c,r[q]);b=Math.min(b,r[q+1]);d=Math.max(d,r[q+1])}rs.push(pt.length)}
-    so.push(rs.length-1);sb.push(s.b);st.push(s.t);const ci=v=>Math.max(0,Math.min(GR-1,Math.floor((v/span+.5)*GR)))
+    so.push(rs.length-1);sb.push(s.b);st.push(s.t);if(s.rf)sf.set(s.rf,i*8);const ci=v=>Math.max(0,Math.min(GR-1,Math.floor((v/span+.5)*GR)))
     for(let u=ci(a);u<=ci(c);u++)for(let v=ci(b);v<=ci(d);v++)cells[v*GR+u].push(i)})
   const cs=[0],cl2=[];for(const c of cells){cl2.push(...c);cs.push(cl2.length)}
-  const sol={span,GR,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
+  const sol={span,GR,rf:sf,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
   // join the lists, remember where each block starts and how far it reaches
   const lists=[...big9,...fine],total=lists.reduce((s,l)=>s+l.length,0),ix=new Uint32Array(total),parts=[];let at0=0;lists.forEach((l,i)=>{if(!l.length)return;ix.set(l,at0);let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const v of l)for(let k=0;k<3;k++){const p=pos[v*3+k];if(p<a[k])a[k]=p;if(p>b[k])b[k]=p}const c=a.map((v,k)=>(v+b[k])/2);parts.push([at0,l.length,...c,Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]),i>=BB*BB?1:0]);at0+=l.length})
   const res={lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
-  return[res,[res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
+  return[res,[res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 onmessage=async({data:d})=>{
   if(d.init){({cfg,world,marks,shapes}=d);return}

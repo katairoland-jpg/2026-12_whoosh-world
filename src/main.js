@@ -165,7 +165,7 @@ async function connect(){const init=t=>workers.forEach(w=>w.postMessage({init:1,
 
 /* ===== player state: unit vector p, forward tangent f, altitude above sea ===== */
 const S={p:dirOf(47.5005*DEG,19.0475*DEG),f:null,alt:700,pitch:-.12,v:[0,0,0],ground:false,gear:1,globe:false,g:0,lap:0,lapT:0,swoop:false,air:0,jump:0,land:0,lat:0,lon:0,gnd:0,speed:0,auto:null}
-const setPlace=(lat,lon,alt,brg)=>{S.lat=lat*DEG;S.lon=lon*DEG;S.p=dirOf(S.lat,S.lon);const b=basisOf(S.lat,S.lon);S.f=norm(add(mul(b.n,Math.cos(brg*DEG)),b.e,Math.sin(brg*DEG)));S.v=[0,0,0];S.alt=alt;S.ground=S.fall=S.swoop=false;S.vu=0;S.speed=0}
+const setPlace=(lat,lon,alt,brg)=>{S.lat=lat*DEG;S.lon=lon*DEG;S.p=dirOf(S.lat,S.lon);const b=basisOf(S.lat,S.lon);S.f=norm(add(mul(b.n,Math.cos(brg*DEG)),b.e,Math.sin(brg*DEG)));S.v=[0,0,0];S.alt=alt;S.ground=S.fall=S.swoop=S.hold=false;S.perch=null;S.fresh=true;S.vu=0;S.speed=0}
 setPlace(47.4925,19.0476,430,352)
 const geo=p=>[Math.asin(clamp(p[1],-1,1)),Math.atan2(-p[2],p[0])]
 let camPos=mul(S.p,R+S.alt),camLL=geo(S.p),camAlt=S.alt,camLook=S.f
@@ -245,7 +245,7 @@ const pip=(pt,a,b,x,y)=>{let c=false;for(let i=a,j=b-2;i<b;j=i,i+=2){const yi=pt
 // everything solid under or around a point; cb(top,base,push out vector)
 function solidsAt(la,lo,cb){const n=16384,mx=mxOf(lo)*n,my=myOf(la)*n,d=det.get(Math.floor(my)*n+Math.floor(mx))
   if(d&&d.st===2){const s=d.sol,sc=s.span,x=(mx-Math.floor(mx)-.5)*sc,y=(.5-(my-Math.floor(my)))*sc,g=s.GR,c=clamp(Math.floor((y/sc+.5)*g),0,g-1)*g+clamp(Math.floor((x/sc+.5)*g),0,g-1)
-    for(let q=s.cs[c];q<s.cs[c+1];q++){const i=s.cl[q];let ins=false;for(let r=s.so[i];r<s.so[i+1];r++)if(pip(s.pt,s.rs[r],s.rs[r+1],x,y))ins=!ins;if(ins)cb(s.t[i],s.b[i],()=>edge(s.pt,s.rs[s.so[i]],s.rs[s.so[i+1]],x,y,s.rs,s.so[i],s.so[i+1]))}}
+    for(let q=s.cs[c];q<s.cs[c+1];q++){const i=s.cl[q];let ins=false;for(let r=s.so[i];r<s.so[i+1];r++)if(pip(s.pt,s.rs[r],s.rs[r+1],x,y))ins=!ins;if(ins){const out=()=>edge(s.pt,s.rs[s.so[i]],s.rs[s.so[i+1]],x,y,s.rs,s.so[i],s.so[i+1]),f=i*8,k=s.rf[f];let t=s.t[i];if(k===1)t=s.rf[f+1]+s.rf[f+2]*Math.max(0,1-Math.abs((x-s.rf[f+4])*s.rf[f+6]+(y-s.rf[f+5])*s.rf[f+7])/s.rf[f+3]);else if(k===2){const o=out();t=s.rf[f+1]+s.rf[f+2]*Math.min(1,o?Math.hypot(...o)/s.rf[f+3]:1)}cb(t,s.b[i],out)}}}
   for(const m of marks)if(m.solid&&m.near<900){const cl=Math.cos(m.lat*DEG),E=(lo-m.lon*DEG)*cl*R,N=(la-m.lat*DEG)*R;if(E*E+N*N>m.reach*m.reach)continue;const x=E*m.cx+N*m.sx,z=E*m.sz+N*m.cz
       for(const s of m.solid){if(!pip(s.f,0,s.f.length,x,z))continue;cb(m.base+s.t,m.base+s.b,()=>{const e=edge(s.f,0,s.f.length,x,z);return e&&[e[0]*m.cx+e[1]*m.sz,e[0]*m.sx+e[1]*m.cz]})}}}
 function edge(pt,a,b,x,y,rs,r0,r1){let best=1e9,o=null;const ring=(a,b)=>{for(let i=a,j=b-2;i<b;j=i,i+=2){const dx=pt[i]-pt[j],dy=pt[i+1]-pt[j+1],t=clamp(((x-pt[j])*dx+(y-pt[j+1])*dy)/(dx*dx+dy*dy||1),0,1),ex=pt[j]+dx*t-x,ey=pt[j+1]+dy*t-y,d=ex*ex+ey*ey;if(d<best){best=d;o=[ex,ey]}}}
@@ -329,17 +329,34 @@ document.querySelectorAll('#gears button[data-g]').forEach(b=>b.onclick=()=>{if(
 const upright=()=>TOUCH&&VH>VW
 async function fullscreen(){if(!TOUCH)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch(e){}}
 
-function toggleGlobe(on=!S.globe){if(on===S.globe||mode==='show')return;S.globe=on;S.auto=null;if(on){S.lap=0;S.lapT=0;S.lapOff=false;S.swoop=false;S.ground=false;S.pitch=Math.min(S.pitch,-.1)}else{S.swoop=true}$('#bGlobe').setAttribute('aria-pressed',on);setGear(S.gear)}
+function toggleGlobe(on=!S.globe){if(on===S.globe||mode==='show')return;S.globe=on;S.auto=null;S.perch=null;if(on){S.lap=0;S.lapT=0;S.lapOff=false;S.swoop=false;S.ground=false;S.pitch=Math.min(S.pitch,-.1)}else{S.swoop=true}$('#bGlobe').setAttribute('aria-pressed',on);setGear(S.gear)}
 
 /* ===== flight and feet ===== */
 function moveBy(dir,ang){if(ang<1e-14)return;const k=norm(cross(S.p,dir));S.p=norm(rot(S.p,k,ang));S.f=rot(S.f,k,ang);S.v=rot(S.v,k,ang);S.f=norm(add(S.f,S.p,-dot(S.f,S.p)))}
+/* ===== landing on a roof: fly into a building and the man swoops up its wall and comes down on the roof, on his feet ===== */
+const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+// the top of whatever is built at this point, t0: height of the thing that was hit
+function roofAt(p,t0){const[la,lo]=geo(p);let h=-1e9;for(let i=0;i<4;i++){const o=h;solidsAt(la,lo,(t,b)=>{if(b<=Math.max(h,t0)+2&&t>h)h=t});if(h===o)break}return h>-1e8?h:null}
+function perch(w,t0,flat){ // w: away from the wall
+  const at=(d,m)=>norm(add(mul(S.p,R+S.alt),d,m)),hv=add(S.v,S.p,-dot(S.v,S.p)),dirs=flat?[norm(hv)]:[mul(w,-1),...(len(hv)>2?[norm(hv)]:[])];let best=null
+  for(const d of dirs)for(let m=flat?0:.7;m<(flat?clamp(len(hv)*.16,2,13):11);m+=.45){const h=roofAt(at(d,m),t0);if(h===null||flat&&Math.abs(h-t0)>1.6){if(m>1.6)break;continue}
+    const a=roofAt(at(d,m+.5),t0),b=roofAt(at(d,Math.max(0,m-.5)),t0),edge=a===null||b===null?2.5:0,sl=Math.abs((a??h)-(b??h)),q=flat?m*.2-sl-edge:h*.55-m*.13-sl*.9-edge;if(!best||q>best.q)best={q,d,m,h}}
+  if(!best)return false
+  const dh=best.h-S.alt,sp=len(S.v);S.perch={t:0,T:flat?clamp(.7+best.m*.05,.75,1.3):clamp(.95+Math.max(0,dh)/clamp(sp*.75,17,75),1,4.6),p0:S.p,h0:S.alt,w,to:mul(best.d,best.m),top:best.h,c:flat?.35:clamp(1.3+dh*.05,1.4,4.5),flat,out:flat?0:.95}
+  S.fall=false;S.swoop=false;gust(flat?.4:.8);return true}
+function perchStep(dt){const o=S.perch;o.t+=dt;const s=Math.min(1,o.t/o.T),b=o.flat?1-(1-s)**2.2:ease((s-.45)/.47),a=o.out*ease(s/.16)*(1-b),q=add(mul(o.p0,R+o.h0),add(mul(o.to,b),o.w,a)),old=mul(S.p,R+S.alt),up=o.flat?0:1-(1-clamp(s/.6,0,1))**2.3
+  S.p=norm(q);S.alt=o.flat?o.h0+(o.top-o.h0)*ease(s*1.1)+o.c*Math.sin(Math.PI*s)*.6:s<.6?o.h0+(o.top+o.c-o.h0)*up:o.top+o.c*(1-ease((s-.6)/.4));[S.lat,S.lon]=geo(S.p);S.gnd=groundAt(S.lat,S.lon);S.floor=b>.3?o.top:S.gnd;if(o.flat){const h=roofAt(S.p,o.top);if(h!==null&&h<o.top+4)S.alt=Math.max(S.alt,h+.05)}
+  S.v=mul(add(mul(S.p,R+S.alt),old,-1),1/Math.max(dt,.001));S.speed=len(S.v);S.boost=false;S.ground=S.fall=false;In.jump=false;S.pitch+=(-.2-S.pitch)*(1-Math.exp(-dt*1.6))
+  if(s>=1){S.perch=null;S.alt=S.floor=o.top;S.v=[0,0,0];S.vu=0;S.speed=0;S.ground=true;S.land=.75;S.hold=true}}
 function step(dt){
   if(mode==='show')return
   glide(dt)
+  if(S.perch){perchStep(dt);return}
+  S.indoor=!!(hall&&hall.mesh&&insideHall(hall,S.indoor?.5:-.8)) // indoors a wall is just a wall
   if(S.auto){autopilot(dt);return}
   const active=mode!=='menu',k=c=>active&&K[c]?1:0
   let fy=clamp(k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')+(active?In.fy:0),-1,1),fx=clamp(k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft')+(active?In.yaw:0),-1,1),sx=active?In.fx:0
-  const upi=clamp((k('Space')||k('KeyE'))-(k('KeyC')||k('ControlLeft')||k('KeyQ'))+(active?In.up:0),-1,1),boost=(k('ShiftLeft')||k('ShiftRight')||In.boost||In.push)&&active
+  let upi=clamp((k('Space')||k('KeyE'))-(k('KeyC')||k('ControlLeft')||k('KeyQ'))+(active?In.up:0),-1,1),boost=(k('ShiftLeft')||k('ShiftRight')||In.boost||In.push)&&active
   if(mode==='menu')fy=.35
   S.yr=(S.yr||0)+(fx-(S.yr||0))*(1-Math.exp(-dt*7));if(Math.abs(S.yr)<.002)S.yr=0
   if(S.yr){const w=S.yr*(S.globe?.55:S.ground?2.4:1.5)*dt;S.f=norm(rot(S.f,S.p,-w));S.turn=(S.turn||0)+w}
@@ -356,6 +373,7 @@ function step(dt){
     moveBy(norm(S.v),len(S.v)/R*dt);[S.lat,S.lon]=geo(S.p);if(S.globe&&S.g>.98){if(S.f1)S.lap+=len(S.v)/R*dt;S.f1=1;S.lapT+=dt;if(S.lap>=2*Math.PI){toast(`Around the world in ${Math.floor(S.lapT/60)}:${String(Math.floor(S.lapT%60)).padStart(2,'0')}`,5000);S.lap=0;S.lapT=0}}else S.f1=0
     S.ground=false;S.speed=len(S.v);In.jump=false;if(!S.globe&&S.g<.02){S.g=0;S.v=mul(S.f,Math.min(S.speed,GEARS[S.gear].v))}return}
   if(S.swoop){if(upi||h<2700&&h>0)S.swoop=false;else S.alt+=(S.gnd+2500-S.alt)*(1-Math.exp(-dt*1.35))}
+  if(S.hold){if(!S.ground||Math.abs(fy)<.12&&Math.abs(sx)<.12&&!upi)S.hold=false;else fy=sx=upi=0} // he stays standing on the roof until you let go of the stick or key once
   if(S.ground){
     const top=(boost?17:TOUCH?Math.hypot(fy,sx)>.8?8.5:4.6:4.6),tv=add(mul(S.f,fy*top*(fy<0?.6:1)),right,sx*top*.8);vh=dot(S.v,up);const hv=add(S.v,up,-vh);S.v=add(add(hv,add(tv,hv,-1),1-Math.exp(-dt*9)),up,0)
     S.vu=0;if(In.jump||TOUCH&&upi>.3){S.ground=false;S.vu=8.5;S.fall=true;S.takeoff=performance.now()}}
@@ -372,19 +390,25 @@ function step(dt){
   In.jump=false
   // move in small bites so walls work
   vh=S.fall||S.ground?S.vu:dot(S.v,up);let hv=add(S.v,up,-dot(S.v,up)),hs=len(hv);const solid=hs<420&&S.alt-S.gnd<900,n=solid?clamp(Math.ceil(hs*dt/1.2),1,14):1
-  for(let i=0;i<n;i++){if(hs>.01)moveBy(norm(add(S.v,S.p,-dot(S.v,S.p))),hs*dt/n/(R+S.alt));S.alt+=vh*dt/n;[S.lat,S.lon]=geo(S.p)
+  for(let i=0;i<n;i++){const p0=S.p,a0=S.alt;if(hs>.01)moveBy(norm(add(S.v,S.p,-dot(S.v,S.p))),hs*dt/n/(R+S.alt));S.alt+=vh*dt/n;[S.lat,S.lon]=geo(S.p)
     if(solid)solidsAt(S.lat,S.lon,(t,b,out)=>{if(S.alt>=t-1.3||S.alt+1.7<b)return;if(b>S.gnd+2.4&&b-S.alt>.3){S.alt=b-1.72;vh=Math.min(vh,0);S.vu=Math.min(S.vu||0,0);const u=dot(S.v,S.p);if(u>0)S.v=add(S.v,S.p,-u);return} // a ceiling
-      const o=out();if(!o)return;const d=Math.hypot(...o);if(d>7||t-S.alt<2.2){if(t-S.alt<60)S.alt=t+.02;return}
-      const c=(d+.35)/d,B=basisOf(S.lat,S.lon),w=norm(add(mul(B.e,o[0]),B.n,o[1]));moveBy(w,d*c/(R+S.alt));const into=dot(S.v,w);if(into<0)S.v=add(S.v,w,-into);[S.lat,S.lon]=geo(S.p)})}
+      const o=out();if(!o||S.perch)return;const d=Math.hypot(...o)
+      if(!S.ground&&!S.fall&&(mode==='fly'||mode==='seek')&&d>.001&&t-S.gnd>2.5){const B=basisOf(S.lat,S.lon),w=norm(add(mul(B.e,o[0]),B.n,o[1])),into=-dot(S.v,w)
+        if(into<-.35*hs&&hs>8){let was=false;const[l0,o0]=geo(p0);solidsAt(l0,o0,(t,b)=>{if(a0<t-1.3&&a0+1.7>b)was=true}) // past the middle of a thin wall in one bite: back to this side of it
+          if(!was){const h=norm(add(S.v,S.p,-dot(S.v,S.p)));S.p=p0;S.alt=a0;[S.lat,S.lon]=geo(S.p);if(S.indoor||!perch(mul(h,-1),t)){S.v=mul(S.v,.1);hs*=.1}return}}
+        if(!S.indoor&&into>1.5&&into>.35*hs){moveBy(w,(d+.35)/(R+S.alt));[S.lat,S.lon]=geo(S.p);if(!perch(w,t))S.v=add(S.v,w,into);return}}
+      if(d>7||t-S.alt<2.2){if(t-S.alt<60)S.alt=t+.02;return}
+      const c=(d+.35)/d,B=basisOf(S.lat,S.lon),w=norm(add(mul(B.e,o[0]),B.n,o[1]));moveBy(w,d*c/(R+S.alt));const into=dot(S.v,w);if(into<0)S.v=add(S.v,w,-into);[S.lat,S.lon]=geo(S.p)});if(S.perch)return}
   S.gnd=groundAt(S.lat,S.lon);const rough=groundAt.z<11;let floor=S.gnd,roof=false;if(S.alt-S.gnd<900)solidsAt(S.lat,S.lon,t=>{if(t<=S.alt+1.6&&t>floor){floor=t;roof=true}})
   const ice=RK.close[0];if(ice&&!ice.arena&&ice.d<26&&Math.abs(floor-ice.h)<1.5)floor=ice.h+.45
   S.floor=floor;hs=len(add(S.v,S.p,-dot(S.v,S.p)))
   if(S.ground){if(S.alt-floor>1.1){S.ground=false;S.fall=true;S.vu=0;S.takeoff=performance.now()+300}else S.alt=floor}
   else if(rough&&S.alt<floor+60){S.alt=floor+60;S.fall=false;S.vu=0} // ground here is not loaded yet: hover, do not land
-  else if(S.alt<=floor+.05){const vd=S.fall?S.vu:dot(S.v,S.p);if(hs<34||S.fall||fy<=0||upi<0){S.ground=true;S.land=clamp(-vd/18,.25,1);S.alt=floor;S.fall=false;S.vu=0;S.v=add(S.v,S.p,-dot(S.v,S.p));if(vd<-14)puff()}
+  else if(S.alt<=floor+.05){const vd=S.fall?S.vu:dot(S.v,S.p);if(roof&&!S.fall&&hs>=34&&hs<420&&vd<-2&&(mode==='fly'||mode==='seek')&&!S.indoor){S.alt=floor+.05;if(perch([0,0,0],floor,1))return}
+    if(hs<34||S.fall||fy<=0||upi<0){S.ground=true;S.land=clamp(-vd/18,.25,1);S.alt=floor;S.fall=false;S.vu=0;S.v=add(S.v,S.p,-dot(S.v,S.p));if(vd<-14)puff()}
     else{S.alt=floor+.05;if(vd<0)S.v=add(S.v,S.p,-vd);S.alt=Math.max(S.alt,floor+.9)}}
   S.alt=Math.min(S.alt,3e6);S.speed=S.fall?Math.hypot(len(add(S.v,S.p,-dot(S.v,S.p))),S.vu):len(S.v);S.boost=boost;S.land*=Math.exp(-dt*4)}
-function flyTo(lat,lon,then){const a=S.p,b=dirOf(lat*DEG,lon*DEG),d=Math.acos(clamp(dot(a,b),-1,1))*R;if(S.globe)toggleGlobe(false);S.g=0;S.swoop=false;const B=d>30?norm(cross(a,b)):S.p;S.ground=false;S.fall=false
+function flyTo(lat,lon,then){const a=S.p,b=dirOf(lat*DEG,lon*DEG),d=Math.acos(clamp(dot(a,b),-1,1))*R;if(S.globe)toggleGlobe(false);S.g=0;S.swoop=false;const B=d>30?norm(cross(a,b)):S.p;S.ground=false;S.fall=false;S.perch=null
   S.auto={a,axis:B,ang:d/R,d,t:0,T:clamp(3+Math.log10(1+d/800)*2.6,3,13),h0:S.alt,peak:Math.min(d*.22,900000),then};S.auto.dir=norm(cross(B,a));S.auto.stop=Math.max(0,d-420)/R}
 function autopilot(dt){const o=S.auto;o.t+=dt;const u=clamp(o.t/o.T,0,1),e=u<.5?16*u**5:1-(-2*u+2)**5/2,ang=o.stop*e,prev=S.p;S.p=norm(rot(o.a,o.axis,ang));const dir=norm(cross(o.axis,S.p));S.f=norm(add(S.f,add(dir,S.f,-1),1-Math.exp(-dt*3)));S.f=norm(add(S.f,S.p,-dot(S.f,S.p)));[S.lat,S.lon]=geo(S.p);S.gnd=groundAt(S.lat,S.lon)
   S.alt=mixn(o.h0,S.gnd+190,smooth(0,1,u))+o.peak*Math.sin(Math.PI*e);S.speed=o.ang>1e-6?o.stop*R*(u<.5?80*u**4:5*(-2*u+2)**4)/o.T:0;S.pitch+=((u>.6?-.3:-.1)-S.pitch)*(1-Math.exp(-dt*2));S.v=mul(dir,Math.max(20,S.speed))
@@ -422,6 +446,7 @@ function thunder(d){if(!au||!sound||mode==='menu')return;const t=au.currentTime+
 let rainG=null;function rainSound(){if(!au)return;if(!rainG){const s=au.createBufferSource(),f=au.createBiquadFilter();const b=au.createBuffer(1,au.sampleRate*2,au.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;s.buffer=b;s.loop=true;f.type='bandpass';f.frequency.value=2600;f.Q.value=.4;rainG=au.createGain();rainG.gain.value=0;s.connect(f).connect(rainG).connect(au.destination);s.start()}rainG.gain.setTargetAtTime(sound&&mode!=='menu'&&mode!=='show'?SKY.W.rain*.05*(hall&&hall.mesh&&insideHall(hall)?.3:1):0,au.currentTime,.4)}
 
 /* ===== put everything around the camera ===== */
+const PO={f:null,alt:null,vz:0} // the pose: where the man faces, how fast he really rises or sinks
 function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>o.position.set(q[0]-c[0],q[1]-c[1],q[2]-c[2]),neg=V3(mul(c,-1))
   U.uUp.value.copy(V3(up));skyTick(dt,c,B,up);U.uT.value=now/1000;U.uSnow.value=CM.on?1e7:Math.max(150,5000*(1-Math.pow(Math.abs(camLL[0])/DEG/72,1.6)))
   const sp=smooth(18000,170000,camAlt);U.uSpace.value=sp;U.uDip.value=Math.acos(R/(R+Math.max(0,camAlt)));U.uFogV.value=((LOW?20000:27000)+camAlt*11)*SKY.vis
@@ -436,9 +461,12 @@ function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>
   if(puffy>0)$('#white').style.background=`rgb(${SKY.cloud.map(v=>Math.min(255,v*255)|0)})`;$('#white').style.opacity=clamp(puffy*2.2,0,.85)
   shell.material.uniforms.al.value=smooth(24000,70000,camAlt);shell.visible=camAlt>24000&&!CM.on;shell.position.copy(neg);core.position.copy(neg);core.visible=camAlt>1500;caps.forEach(m=>{m.position.copy(neg);m.visible=Math.abs(camLL[0])>.9||camAlt>2e5})
   const show=mode!=='show'&&!(mode==='menu'&&VW<VH);hero.root.visible=show;blobSh.visible=false;streaks.visible=false
-  if(show){const hp=mul(S.p,R+S.alt);rel(hero.root,hp);const vd=S.speed>1.5?norm(S.v):S.f,cl=S.ground||S.fall?0:clamp(dot(vd,S.p),-1,1),air=!S.ground;let fw=S.ground||S.fall||S.speed<4?S.f:norm(add(vd,S.f,1.3))
-    const back=dot(S.v,S.f)<-.5;if(back&&!S.ground)fw=S.f;const x=norm(cross(S.p,fw)),flat=norm(cross(x,S.p)),k=air&&!S.fall?smooth(4,22,S.speed):0,F=norm(add(flat,fw,k*.7)),Y=cross(F,x);hero.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x),V3(Y),V3(F)));hero.root.rotateZ(bank*1.1*k)
-    hero.update(dt,{speed:S.speed*(back&&S.ground?.4:1),air,bank,side:clamp(dot(S.v,cross(S.f,S.p))/Math.max(14,S.speed),-1,1),back,boost:S.boost||S.globe||S.speed>900,land:S.land})
+  if(show){const hp=mul(S.p,R+S.alt);rel(hero.root,hp);if(S.fresh){S.fresh=false;PO.f=S.f;PO.alt=null;PO.vz=0}const air=!S.ground,vt=add(S.v,S.p,-dot(S.v,S.p)),vh=len(vt),da=S.alt-(PO.alt??S.alt),vz=Math.abs(da)<Math.max(60,S.speed*dt*3)&&dt>.0005?da/dt:PO.vz;PO.alt=S.alt;PO.vz+=(clamp(vz,-9e4,9e4)-PO.vz)*(1-Math.exp(-dt*12))
+    // he turns to where he moves, also sideways and backwards; hovering he looks where you look
+    const want=vh>(air?2.5:.7)?mul(vt,1/vh):air?S.f:PO.f||S.f;let f=PO.f||S.f;f=norm(add(f,S.p,-dot(f,S.p)));const an=Math.atan2(dot(want,cross(f,S.p)),dot(want,f));f=norm(rot(f,S.p,-an*(1-Math.exp(-dt*(air?8:11)))));PO.f=f
+    const hf=S.alt-(S.floor||S.gnd),down=air&&(S.fall||(S.perch?S.perch.t/S.perch.T>.52:PO.vz<-.6&&vh<34&&hf<Math.max(1.5,-PO.vz*.6))),x=norm(cross(S.p,f)),k=air&&!down?smooth(4,22,S.speed):0
+    hero.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x),V3(cross(f,x)),V3(f)));hero.root.rotateZ(bank*1.1*k)
+    hero.update(dt,{speed:air?Math.hypot(vh,PO.vz):S.speed,air,stand:down,climb:Math.atan2(PO.vz,Math.max(vh,.5)),bank,boost:S.boost||S.globe||S.speed>900,land:S.land})
     const hh=S.alt-(S.floor||S.gnd);if(hh<60){blobSh.visible=true;rel(blobSh,mul(S.p,R+(S.floor||S.gnd)+.12+hh*.004));blobSh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),V3(S.p));blobSh.scale.setScalar(1+hh*.04);blobSh.material.opacity=.36*(1-hh/60)}
     const low=1-smooth(4,70,S.alt-(S.floor||S.gnd)),s=Math.min(1,smooth(38,700,S.speed)*(1+low*.9)+(S.kick||0)*.35);if(s>.01&&!S.ground){streaks.visible=true;sm.opacity=.15+.5*s;const d=norm(S.v),a=norm(cross(d,S.p)),b=cross(d,a),L=2+14*s,t=now*.001*(2+4*s);sr.forEach(([an,r,o],i)=>{const q=((o+t)%1)*70-35,ca=Math.cos(an)*r,sa=Math.sin(an)*r;for(let e=0;e<2;e++)for(let j=0;j<3;j++)sp6[i*6+e*3+j]=hp[j]-c[j]+a[j]*ca+b[j]*sa-d[j]*(q+e*L)});sg.attributes.position.needsUpdate=true}}}
 const sp6=sp
@@ -497,7 +525,7 @@ function goRink(r){goTo(r.n,r.la,r.lo,AIM.way,()=>toast(r.arena?`${r.n}. Go in t
 function ding(){if(!au||!sound)return;[660,880,1320].forEach((f,i)=>{const o=au.createOscillator(),g=au.createGain(),t=au.currentTime+i*.11;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.45);o.connect(g).connect(au.destination);o.start(t);o.stop(t+.5)})}
 
 // inside an ice hall: local coordinates, and a game in progress
-const insideHall=m=>{const c=Math.cos(m.lat*DEG),E=(S.lon-m.lon*DEG)*c*R,N=(S.lat-m.lat*DEG)*R,x=E*m.cx+N*m.sx,z=E*m.sz+N*m.cz;return m.mesh&&Math.abs(x)<m.arena.W/2-.8&&Math.abs(z)<m.arena.L/2-.8&&S.alt<m.base+m.arena.H+2}
+const insideHall=(m,pad=-.8)=>{const c=Math.cos(m.lat*DEG),E=(S.lon-m.lon*DEG)*c*R,N=(S.lat-m.lat*DEG)*R,x=E*m.cx+N*m.sx,z=E*m.sz+N*m.cz;return m.mesh&&Math.abs(x)<m.arena.W/2+pad&&Math.abs(z)<m.arena.L/2+pad&&S.alt<m.base+m.arena.H+2}
 let hall=null
 function hallTick(now){let b=null;for(const m of marks)if(m.arena&&m.mesh&&m.near<260&&(!b||m.near<b.near))b=m;hall=b}
 
@@ -674,4 +702,4 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);setMode('menu');document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,PLACES,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+if(Q.has('debug')||Q.has('manual'))window.W={PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,PLACES,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

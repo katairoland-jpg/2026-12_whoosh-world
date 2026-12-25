@@ -24,13 +24,15 @@ export function makeHero(U){
     const l=joint(hips,s*.09,-.03,0);mesh(cap(.075,.28),'dark',l,0,-.19,0);const k=joint(l,0,-.42,0);mesh(cap(.062,.24),'dark',k,0,-.16,0);const f=mesh(cap(.056,.11).rotateX(Math.PI/2),'boot',k,0,-.395,.055);f.scale.y=.85;mesh(new THREE.BoxGeometry(.1,.026,.22),'sole',k,0,-.44,.055,0);leg.push([l,k,s])}
   const st={prone:0,run:0,phase:0,bank:0,air:0,crouch:0,wave:0,side:0}
   const L=(a,b,k)=>a+(b-a)*k
-  return{root,update(dt,o){ // o: speed, air, moving, climb, bank, boost
-    const k=1-Math.exp(-dt*7),fly=o.air?Math.min(1,Math.max(0,(o.speed-3)/16)):0
-    st.prone=L(st.prone,fly,k);st.air=L(st.air,o.air?1:0,k);st.run=L(st.run,o.air?0:Math.min(1,o.speed/12),k);st.bank=L(st.bank,o.bank,k*.7);st.crouch=L(st.crouch,o.land||0,k*1.6)
+  return{root,update(dt,o){ // o: speed, air, stand (feet down: landing or falling), climb (angle of the movement, up is positive), bank, boost
+    const k=1-Math.exp(-dt*7),fly=o.air&&!o.stand?Math.min(1,Math.max(0,(o.speed-2.5)/11)):0
+    st.prone=L(st.prone,fly,o.stand?1-Math.exp(-dt*9):k);st.climb=L(st.climb||0,o.climb||0,k);st.air=L(st.air,o.air?1:0,k);st.run=L(st.run,o.air?0:Math.min(1,o.speed/12),k);st.bank=L(st.bank,o.bank,k*.7);st.crouch=L(st.crouch,o.land||0,k*1.6)
     const mv=o.air?0:Math.min(1,o.speed/2.5);st.phase+=dt*(o.air?0:4+o.speed*.75)*(mv>.05?1:0);st.wave+=dt*(4+Math.min(18,o.speed*.12))
-    const sd=(st.side=L(st.side,o.air?o.side||0:0,k),st.side),w=Math.sin(st.phase),am=mv*(.45+.55*st.run),hov=st.air*(1-st.prone),b=Math.sin(st.wave*.5)
-    const tilt=st.prone*(o.boost?1.22:.95)*(o.back?-.35:1);body.rotation.set(tilt+(1-st.air)*st.run*.22,0,-sd*.45);body.position.y=st.prone*-.04+(1-st.air)*(Math.abs(w)*.06*mv-st.crouch*.35)+hov*b*.05;root.userData.bank=st.bank
-    head.rotation.set(-tilt*.78-(1-st.air)*st.run*.15,-st.bank*.3,0);chest.rotation.set(-st.prone*.06+st.crouch*.5,(1-st.prone)*w*.12*am,0)
+    const w=Math.sin(st.phase),am=mv*(.45+.55*st.run),hov=st.air*(1-st.prone),b=Math.sin(st.wave*.5)
+    // the body points where it moves: level flight lies flat, climbing raises the head, descending puts the head down
+    const tilt=st.prone*Math.min(2.45,Math.max(.08,1.48-st.climb*.95)),lean=tilt+(1-st.air)*st.run*.22;body.rotation.set(lean,0,0)
+    const pv=.92*Math.min(1,st.prone*1.4);body.position.z=-pv*Math.sin(tilt);body.position.y=pv*(1-Math.cos(tilt))+(1-st.air)*(Math.abs(w)*.06*mv-st.crouch*.35)+hov*b*.05;root.userData.bank=st.bank
+    head.rotation.set(-st.prone*(.42+.30*Math.min(1.3,tilt/1.48))-(1-st.air)*st.run*.15,-st.bank*.3,0);chest.rotation.set(-st.prone*.06+st.crouch*.5,(1-st.prone)*w*.12*am,0)
     leg.forEach(([l,n,s])=>{const g=w*s,walk=-g*.85*am,kn=Math.max(0,Math.sin(st.phase*1+(s>0?1.9:1.9+Math.PI)))*1.3*am
       l.rotation.set(L(walk-st.crouch*1.1,L(s>0?-.42:.1,.14+Math.sin(st.wave*.5+s*1.4)*.09,st.prone),st.air),0,s*(.03+.04*hov));n.rotation.x=L(kn+st.crouch*1.6,L(s>0?.85:.25,.22+Math.sin(st.wave*.5+s*1.4+.8)*.12,st.prone),st.air)})
     arm.forEach(([a,e,s])=>{const g=-w*s;st.sweep=L(st.sweep||0,o.boost?1:0,k*.5)

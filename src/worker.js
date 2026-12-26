@@ -334,7 +334,7 @@ async function detail({x,y,maxTrees,tall}){
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
-    const slim=h1>20&&h1<62&&mn===0&&A<190;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
+    const slim=h1>20&&h1<62&&mn===0&&A<95;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
     if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
     // roof type

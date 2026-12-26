@@ -153,7 +153,7 @@ const buildMat=(up,grow,dry,home=1)=>new THREE.ShaderMaterial({uniforms:{...U,ho
     vec3 av=mix(c,g,tall?.42:.2);em=mix((tall?.22:.10)*uNite,em,fade);ec=mix(ec,vec3(1.,.93,.70),step(.5,fract(r*7.)));c=mix(av,d,fade);
     c*=mix(.8,1.,smoothstep(-1.,5.,vA.y));}
   if(uCov>.01)c=mix(c,vec3(.95,.975,1.),uCov*smoothstep(.35,.62,dot(n,uUp)));
-  c=c*toon(n)*vS;if(lit>0.)c=mix(c,lc,lit*(1.-uCov*smoothstep(.35,.62,dot(n,uUp))));if(uNite>.02){vec3 lamp=vec3(1.,.70,.38);if(home>.5){if(t>.5)c+=vC*lamp*(.50*uNite*exp(-max(vA.y,0.)/4.2));}else c+=vC*lamp*uNite*(.34+.46*exp(-max(vL.y,0.)/26.))*(1.-.55*max(dot(n,uUp),0.));}c=mix(c,ec,em);gl_FragColor=vec4(fog(c,vD),1.);}`})
+  c=c*toon(n)*vS;if(lit>0.)c=mix(c,lc,lit*(1.-uCov*smoothstep(.35,.62,dot(n,uUp))));if(uNite>.02){vec3 lamp=vec3(1.,.70,.38);if(home>.5){if(t>.5)c+=vC*lamp*(.50*uNite*exp(-max(vA.y,0.)/4.2));}else c+=vC*lamp*uNite*(.30+.34*exp(-max(vL.y,0.)/26.))*(1.-.55*max(dot(n,uUp),0.));}c=mix(c,ec,em);gl_FragColor=vec4(fog(c,vD),1.);}`})
 let treeQ=1
 const QL={det:1,k:1}
 const treeMat=(b,grow)=>new THREE.ShaderMaterial({uniforms:{...U,fat:{value:1},E:{value:V3(b.e)},Y:{value:V3(b.u)},Nn:{value:V3(b.n)},grow},
@@ -184,7 +184,7 @@ const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})
 for(let i=0;i<NW;i++){const w=new Worker(blobUrl);w.load=0;w.onmessage=({data:d})=>{const j=jobs.get(d.id);jobs.delete(d.id);w.load--;if(d.err){fails++;console.warn(d.err);j.no()}else{if(j.live)online=true;const q=STAT[j.kind]??=[0,0,0];q[0]++;q[1]+=d.ms[0];q[2]+=d.ms[1];j.ok(d.r)}};workers.push(w)}
 function run(kind,z,x,y,extra,ok,no){const e=Math.max(0,z-12),w=workers[Math.abs((x>>e)*31+(y>>e)*17+(z<12?z:0))%NW];if(w.load>=(kind==='detail'?11:10))return false
   w.load++;const id=++jid;jobs.set(id,{ok,no,kind,live:z>=5});w.postMessage({id,kind,z,x,y,...extra});return true}
-const BOX={'Palace of Westminster':[138,54],'Hungarian Parliament':[140,82],'Buda Castle':[152,66],'Festetics Palace':[58,34],'Capitol':[108,50],'Szechenyi Baths':[74,56],"Fisherman's Bastion":[70,14]}
+const BOX={'Notre-Dame':[42,72],'Sacre-Coeur':[34,66],"St Paul's Cathedral":[52,98],'30 Rockefeller Plaza':[34,94],'Palace of Westminster':[138,54],'Hungarian Parliament':[140,82],'Buda Castle':[152,66],'Festetics Palace':[58,34],'Capitol':[108,50],'Szechenyi Baths':[74,56],"Fisherman's Bastion":[70,14]}
 const STAT={}
 const markList=[...markInfo,...ARENAS].map(m=>{const b=m.arena?[m.arena.W/2+4,m.arena.L/2+9]:m.L?[17,m.L/2+12]:BOX[m.name]||[0,0];return[mxOf(m.lon*DEG),myOf(m.lat*DEG),m.clear,b[0],b[1],m.face*DEG,m.L?1:0]})
 async function connect(){const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev},world,shapes,marks:markList}))

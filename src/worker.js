@@ -288,7 +288,7 @@ const TALL=['#4fc3f7','#7fd8ff','#5ce0d0','#ffe27a','#ff9d7a','#b7c4ff','#f4f8ff
 const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
 async function detail({x,y,maxTrees,tall}){
-  let tallN=0;const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
+  let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
   const z=14,n=2**z,[T,H]=await Promise.all([vectorTile(z,x,y),heights(z,x,y)])
   const c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
@@ -355,6 +355,13 @@ async function detail({x,y,maxTrees,tall}){
       const ne=dy/l,nn=-dx/l,cols=l<2.2||slim?0:Math.max(1,Math.round(l/3.3)),off=(mn>0?0:base-gc),t=cols?wh:0
       const v0=V(a.x,a.y,base,ne,nn,0,wc,0,off,t);V(b.x,b.y,base,ne,nn,0,wc,cols,off,t);V(b.x,b.y,top,ne,nn,0,wc,cols,wh,t);V(a.x,a.y,top,ne,nn,0,wc,0,wh,t)
       idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
+    // shop signs that only light up at night: boards over the windows and narrow ones that stick out. The letters are invented shapes
+    if(!T.vil&&!dead&&!p.own&&!slim&&mn===0&&ht>8.6&&A>120&&signN<2600)for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<7)continue;const h=hash(a.x|0,a.y|0),h2=hash(b.y|0,a.x|0);if(h>.66)continue
+        const ne=dy/l,nn=-dx/l,sc=SIGN[h2*SIGN.length|0],P=(u,o)=>[a.x+(b.x-a.x)*u/l+ne*o/mk,a.y+(b.y-a.y)*u/l-nn*o/mk],keepI=idx;idx=fine[blk(cx,cy)];signN++
+        const quad=(q,z,n)=>{const v0=vn;for(const[pt,y,u,v]of q)V(...pt,gc+y,n[0],n[1],0,sc,u,v,z);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
+        if(h<.46){const w=Math.min(l-2,2.6+h2*3.4),u=1+(l-2-w)*((h*7)%1),y=2.95+.25*((h*13)%1),k=w/.62;quad([[P(u,.14),y,0,0],[P(u+w,.14),y,k,0],[P(u+w,.14),y+.72,k,1],[P(u,.14),y+.72,0,1]],.22,[ne,nn])}
+        if(h>.36&&ht>10){const hh=Math.min(ht-5.4,2.8+h2*3),u=.8+(l-1.6)*((h*11)%1),y=4.1,k=hh/1.02;if(hh>1.6)quad([[P(u,.18),y+hh,0,0],[P(u,.18),y,k,0],[P(u,1.2),y,k,1],[P(u,1.2),y+hh,0,1]],.24,[-dx/l,-dy/l])}
+        idx=keepI}
     const capAt=(rs,h,c)=>{const flat=[],hs=[];rs.forEach((r,k)=>{if(k)hs.push(flat.length/2);for(const q of r)flat.push(q.x,-q.y)})
       const t=earcut(flat,hs),v0=vn;for(let i=0;i<flat.length;i+=2)V(flat[i],-flat[i+1],h,0,0,1,c,0,wh+rh,0)
       for(let i=0;i<t.length;i+=3){const a=t[i],b=t[i+1],q=t[i+2],w=(flat[b*2]-flat[a*2])*(flat[q*2+1]-flat[a*2+1])-(flat[b*2+1]-flat[a*2+1])*(flat[q*2]-flat[a*2]);w>0?idx.push(v0+a,v0+b,v0+q):idx.push(v0+a,v0+q,v0+b)}}

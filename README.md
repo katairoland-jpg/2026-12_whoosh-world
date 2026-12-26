@@ -7,7 +7,7 @@ Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, r
 - **Phone, or to share:** put `docs/index.html` on any static host (Netlify Drop, GitHub Pages, your own server). It is one file, no backend, no API key.
 
 ## Sky and weather
-The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The Sky button, or T and Y, picks a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over.
+The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The Sky button, or T and Y, picks a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over. Trees follow a season you pick, or the real one: it depends on the date and flips south of the equator.
 
 ## Games
 Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over ten towns, cities or countries one after the other, best times are kept in the browser. The ground turns into a coloured country map for it (Natural Earth, internationally recognised borders).

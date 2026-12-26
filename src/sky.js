@@ -16,12 +16,16 @@ export const WEATHER={
   fog:{cov:.5,grey:.65,rain:0,snow:0,fog:1,dark:.04,storm:0}}
 export const TIMES={auto:'Day goes by',real:'Real time there',morning:'Morning',noon:'Noon',evening:'Evening',night:'Night'}
 export const WNAMES={auto:'Changing',real:'Real weather there',clear:'Sunny',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snow',fog:'Fog'}
+export const SEASONS={summer:'Summer',real:'Real season there',spring:'Spring',autumn:'Autumn',winter:'Winter'}
+// how much autumn, blossom and frost the leafy trees show. Real: by today's date, half a year later south of the equator, none in the tropics
+export function seasonOf(v,lat,D){if(v==='autumn')return[1,0,0];if(v==='spring')return[0,1,0];if(v==='winter')return[0,0,1];if(v!=='real')return[0,0,0]
+  const y=(((D-Date.UTC(D.getUTCFullYear(),0,1))/864e5/365.25+(lat<0?.5:0))%1+1)%1,up=(a,b,c,d,x)=>ss(a,b,x)*(1-ss(c,d,x)),k=ss(22,33,Math.abs(lat));return[up(.71,.78,.87,.92,y)*k,up(.23,.28,.35,.40,y)*k,Math.max(ss(.88,.95,y),1-ss(.15,.22,y))*k]}
 const HOUR={morning:6.75,noon:12.6,evening:17.45,night:22.5}
 const load=()=>{try{return JSON.parse(localStorage.whooshSky||'{}')}catch(e){return{}}}
 export function makeSky({noFlash,onLive,onBolt}){
-  const sv=load(),s={time:TIMES[sv.time]?sv.time:'auto',weather:WNAMES[sv.weather]?sv.weather:'auto',hour:9.6,now:'clear',next:75,live:null,liveAt:null,liveT:-1e9,
+  const sv=load(),s={time:TIMES[sv.time]?sv.time:'auto',weather:WNAMES[sv.weather]?sv.weather:'auto',season:SEASONS[sv.season]?sv.season:'summer',hour:9.6,now:'clear',next:75,live:null,liveAt:null,liveT:-1e9,
     w:{...WEATHER.clear},wet:0,cover:0,bow:0,flash:0,boltIn:4,first:1}
-  s.save=()=>{try{localStorage.whooshSky=JSON.stringify({time:s.time,weather:s.weather})}catch(e){}}
+  s.save=()=>{try{localStorage.whooshSky=JSON.stringify({time:s.time,weather:s.weather,season:s.season})}catch(e){}}
   s.set=(k,v)=>{s[k]=v;if(k==='weather'){s.next=v==='auto'?20:0;s.liveT=-1e9;if(v==='real')s.live=null;if(v!=='auto'&&v!=='real')s.now=v}s.save()}
   const pick=(lat,high)=>{const m=new Date().getMonth(),win=lat>=0?m>10||m<2:m>4&&m<8,cold=Math.abs(lat)>62||high>1500||win&&Math.abs(lat)>38,l=[['clear',46],['cloudy',17],['rain',cold?5:15],['storm',cold?2:7],['fog',5],['snow',cold?16:0]].filter(q=>q[0]!==s.now)
     let r=Math.random()*l.reduce((a,b)=>a+b[1],0);for(const[k,v]of l)if((r-=v)<=0)return k;return'clear'}

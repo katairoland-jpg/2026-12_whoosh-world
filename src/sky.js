@@ -47,7 +47,7 @@ export function makeSky({noFlash,onLive,onBolt}){
     s.amb=mix(c[3].map((v,j)=>v*(1-W.dark*[.62,.5,.36][j])),[.70,.70,.70],sp);s.amb=s.amb.map(v=>v*(1+.09*W.snow+.10*g*(1-W.dark*2)));s.key=mix(c[4].map(v=>v*(1-.86*g)),[1,1,1],sp);s.glow=c[5].map(v=>v*(1-g*.8)*(1-sp))
     s.nite=Math.max(1-ss(-.13,.05,u),W.dark>.25?.55:0)*(1-sp);s.stars=(1-ss(-.24,-.05,u))*(1-g)
     s.sun=[e,n,u];s.moon=[-e,n,-u*.42+.10];const lit=u>-.05?[e,n,Math.max(u,.24)]:[-e,n,Math.max(-u,.35)],l=Math.hypot(...lit);s.light=lit.map(v=>v/l)
-    s.sunV=(1-g*.97);s.vis=Math.exp(-3.3*W.fog);s.cloud=mix(mix([1,1,1],[.80,.85,.93],g),[.62,.66,.78],W.dark*1.6>1?1:W.dark*1.6).map((v,j)=>v*cl(s.amb[j]+s.key[j]*.3,0,1.12));s.W=W
+    s.sunV=(1-g*.97);s.vis=Math.exp(-3.3*W.fog);s.tint=mix(mix([1,1,1],[1.06,1.09,1.14],g),[.52,.56,.66],Math.min(1,W.dark*2.2));s.grey=g;s.cloud=mix(mix([1,1,1],[.80,.85,.93],g),[.62,.66,.78],W.dark*1.6>1?1:W.dark*1.6).map((v,j)=>v*cl(s.amb[j]+s.key[j]*.3,0,1.12));s.W=W
     // lightning: one soft flash at a time, never close together
     s.flash=s.flash>.01?s.flash*Math.exp(-dt*5.5):0;if(W.storm>.8){s.boltIn-=dt;if(s.boltIn<0){s.boltIn=6+Math.random()*9;const d=900+Math.random()*3200;if(!noFlash)s.flash=.55*(1-d/7000);onBolt?.(d)}}
     if(s.flash){s.amb=s.amb.map(v=>v+s.flash*.5);s.mid=s.mid.map(v=>v+s.flash*.35)}

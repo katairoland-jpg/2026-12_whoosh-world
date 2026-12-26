@@ -287,7 +287,8 @@ const ROOF=['#ee5230','#f2683a','#e0452f','#f57f45','#d8503c','#e95b52','#3f8fd0
 const TALL=['#4fc3f7','#7fd8ff','#5ce0d0','#ffe27a','#ff9d7a','#b7c4ff','#f4f8ff','#6fb6ff'].map(hex)
 const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
-async function detail({x,y,maxTrees}){
+async function detail({x,y,maxTrees,tall}){
+  let tallN=0;const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
   const z=14,n=2**z,[T,H]=await Promise.all([vectorTile(z,x,y),heights(z,x,y)])
   const c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
@@ -329,11 +330,11 @@ async function detail({x,y,maxTrees}){
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
     const known=p.render_height&&Math.abs(p.render_height-5)>.01 // 5 m is the map's "height unknown": guess from the shape instead
     const guess=A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
-    const ht=Math.max(2.6,known?p.render_height:guess)+rn2*.35,mn=p.render_min_height||0,base=mn>0?gc+mn:gl-1.5,total=ht
+    const h1=Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||0);if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
-    const slim=ht>20&&A<190;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
+    const slim=h1>20&&h1<62&&mn===0&&A<190;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
     if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
     // roof type
@@ -461,7 +462,7 @@ async function detail({x,y,maxTrees}){
     else if(la>57)ty=q<.78?1:q<.93?0:5
     else{const pine=w?.10+.85*ss(500,1050,hr)+(la>50?.18:0):.05+.4*ss(500,1000,hr);ty=q<pine?1:v===170&&q>.80||med&&q>.76?3:q>.93&&!w?5:0}
     const my=(y+py/4096)/n,mx=(x+px/4096)/n,d=dirOf(latOf(my),lonOf(mx)),r=R+gz-.15
-    const s0=ty===5?v===222?2.1:2.2+a*2:ty===6?3.2+a*2.5:ty===3?11+a*7:ty===4?6+a*3.5:v===215?4.6:(5.5+a*5)*(w?Math.max(1.25,big):T.vil&&v===200?.66:Math.min(big,1.2))
+    const s0=ty===5?v===222?2.1:2.2+a*2:ty===6?3.2+a*2.5:ty===3?15+a*9:ty===4?8+a*4:v===215?5:(5.5+a*5)*(w?Math.max(1.25,big)*(ty===1?1.95:1.72):T.vil&&v===200?.85:Math.min(big,1.2)*(ty===1?1.6:1.42))
     out[ty].push(d[0]*r-cen[0],d[1]*r-cen[1],d[2]*r-cen[2],s0)
     const bloom=(v===200||v===215||v===130||v===150)&&b>.93
     const c=ty===1?mix([44,100,62],[74,134,84],b):ty===2?mix([84,142,66],[126,170,78],b):ty===3?med?mix([44,88,56],[66,108,66],b):mix([88,140,64],[124,166,78],b):ty===4?mix([116,138,66],[148,160,80],b):ty===5?v===222?mix([98,146,62],[124,164,74],b):mix([98,134,72],[136,160,86],b):ty===6?mix([88,138,86],[112,158,98],b):med?mix([110,136,84],[142,160,104],b):la<24?mix([44,122,56],[88,156,70],b):bloom?mix([240,206,216],[248,240,238],a):b>.955?[196,168,78]:b<.10?[142,170,96]:mix([66,126,56],[128,172,80],b)
@@ -476,7 +477,7 @@ async function detail({x,y,maxTrees}){
   const sol={span,GR,rf:sf,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
   // join the lists, remember where each block starts and how far it reaches
   const lists=[...big9,...fine],total=lists.reduce((s,l)=>s+l.length,0),ix=new Uint32Array(total),parts=[];let at0=0;lists.forEach((l,i)=>{if(!l.length)return;ix.set(l,at0);let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const v of l)for(let k=0;k<3;k++){const p=pos[v*3+k];if(p<a[k])a[k]=p;if(p>b[k])b[k]=p}const c=a.map((v,k)=>(v+b[k])/2);parts.push([at0,l.length,...c,Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]),i>=BB*BB?1:0]);at0+=l.length})
-  const res={lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
+  const res={tallN,lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
   return[res,[res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 onmessage=async({data:d})=>{

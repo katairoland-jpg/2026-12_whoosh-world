@@ -56,3 +56,7 @@ Hungarian rinks are built in (`data/hungary-rinks.json`) and become ice halls yo
 
 ## Data and credits
 Map data (c) OpenStreetMap contributors (ODbL), served by OpenFreeMap in the OpenMapTiles schema. Heights: Terrain Tiles on AWS (Mapzen and others). Address search: Photon by Komoot. Outlines: Natural Earth. Keep the credit line in the game visible. The public servers are free and come with no guarantee, so host your own tiles if this gets popular.
+
+## Languages
+
+English and Hungarian. The switch is in the main menu. The first visit follows the browser language, `?lang=hu` or `?lang=en` in the address wins over everything. All texts live in `src/i18n.js`. In Hungarian the map names, the cards and the articles are Hungarian too, with English as fallback.

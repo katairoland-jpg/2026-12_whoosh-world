@@ -257,9 +257,9 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   if(z>=16)for(const f of T.transportation_name||[]){if(!vis(f)||f.t!==2||!f.p.name)continue;for(const r of f.g){const q=r[r.length>>1],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue;labels.push([f.p['name:latin']||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'street',9])}}
   for(const f of T.place||[]){const c=f.p.class;if(!/city|town|village|suburb|island/.test(c))continue
     const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue
-    labels.push([f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
+    labels.push([cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
   if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele||!(f.p.name||f.p['name:latin']))continue
-    labels.push([(f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
+    labels.push([(cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
   const bm=cv.transferToImageBitmap();return{bm,labels,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
@@ -542,11 +542,11 @@ async function roads({x,y}){
   return[res,[res.pos,res.rd,res.rj,res.idx,res.q.pos,res.q.nor,res.q.col,res.q.aux,res.q.idx,res.rp,res.ro,res.rm,res.cars,res.wp,res.wr,res.wf].map(a=>a.buffer)]}
 
 // names around you with their exact place: towns, peaks, lakes, rivers
-async function info({z,x,y}){const T=await vectorTile(z,x,y),n=2**z,c0=performance.now(),items=[],nm=p=>p['name:en']||p.name_en||p['name:latin']||p.name,P=q=>({la:latOf((y+q.y/4096)/n),lo:lonOf((x+q.x/4096)/n)}),ins=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096
-  for(const f of T.place||[])if(/^(city|town|village)$/.test(f.p.class)&&nm(f.p)&&ins(f.g[0][0]))items.push({kind:'town',name:nm(f.p),rank:f.p.rank,...P(f.g[0][0])})
-  for(const f of T.mountain_peak||[])if(/peak|volcano/.test(f.p.class)&&f.p.ele&&nm(f.p)&&ins(f.g[0][0]))items.push({kind:'peak',name:nm(f.p),ele:+f.p.ele,...P(f.g[0][0])})
-  for(const f of T.water_name||[]){if(!nm(f.p)||/ocean|sea/.test(f.p.class))continue;const g=f.g[0],q=g[g.length>>1];if(ins(q))items.push({kind:'lake',name:nm(f.p),...P(q)})}
-  if(z>=11){const by={};for(const f of T.waterway||[]){if(f.t!==2||!nm(f.p)||!/river|stream|canal/.test(f.p.class))continue;const o=by[nm(f.p)]??={c:f.p.class,l:[]};for(const g of f.g)for(let i=0;i<g.length;i+=3)if(ins(g[i]))o.l.push(g[i])}for(const k in by){const l=by[k].l;if(l.length)items.push({kind:'river',name:k,sort:by[k].c,pts:l.filter((_,i)=>i%Math.ceil(l.length/24)===0).map(P),...P(l[l.length>>1])})}}
+async function info({z,x,y}){const T=await vectorTile(z,x,y),n=2**z,c0=performance.now(),items=[],en=p=>p['name:en']||p.name_en||p['name:latin']||p.name,nm=p=>cfg.hu?p['name:hu']||p['name:latin']||en(p):en(p),P=q=>({la:latOf((y+q.y/4096)/n),lo:lonOf((x+q.x/4096)/n)}),ins=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096
+  for(const f of T.place||[])if(/^(city|town|village)$/.test(f.p.class)&&nm(f.p)&&ins(f.g[0][0]))items.push({kind:'town',name:nm(f.p),en:en(f.p),rank:f.p.rank,...P(f.g[0][0])})
+  for(const f of T.mountain_peak||[])if(/peak|volcano/.test(f.p.class)&&f.p.ele&&nm(f.p)&&ins(f.g[0][0]))items.push({kind:'peak',name:nm(f.p),en:en(f.p),ele:+f.p.ele,...P(f.g[0][0])})
+  for(const f of T.water_name||[]){if(!nm(f.p)||/ocean|sea/.test(f.p.class))continue;const g=f.g[0],q=g[g.length>>1];if(ins(q))items.push({kind:'lake',name:nm(f.p),en:en(f.p),...P(q)})}
+  if(z>=11){const by={};for(const f of T.waterway||[]){if(f.t!==2||!nm(f.p)||!/river|stream|canal/.test(f.p.class))continue;const o=by[nm(f.p)]??={c:f.p.class,e:en(f.p),l:[]};for(const g of f.g)for(let i=0;i<g.length;i+=3)if(ins(g[i]))o.l.push(g[i])}for(const k in by){const l=by[k].l;if(l.length)items.push({kind:'river',name:k,en:by[k].e,sort:by[k].c,pts:l.filter((_,i)=>i%Math.ceil(l.length/24)===0).map(P),...P(l[l.length>>1])})}}
   return[{items,cpu:performance.now()-c0},[]]}
 
 onmessage=async({data:d})=>{

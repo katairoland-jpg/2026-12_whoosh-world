@@ -15,6 +15,12 @@ Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over t
 ## Driving
 Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. The world changes to a natural look while you drive and back to the bright cartoon when you get out. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 
+## Handling
+Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. It gets dents, scratches, broken lamps and smoke, never stops driving, and "Repair" (R) fixes it. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
+
+## Stop and look around
+Stop anywhere, in the air, on foot, as a bird or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
+
 ## Controls
 | Key | What it does |
 |---|---|

@@ -34,21 +34,30 @@ function wheel(lod){const seg=lod?18:48,l=[],prof=[[.205,-.118],[.30,-.132],[.33
 function label(){const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');g.translate(512,0);g.scale(-1,1);g.fillStyle='#000';g.fillRect(0,0,512,256);g.fillStyle='#f3f3ee';g.beginPath();g.roundRect(4,4,504,112,14);g.fill();g.strokeStyle='#111';g.lineWidth=4;g.beginPath();g.roundRect(10,10,492,100,10);g.stroke();g.fillStyle='#143c9c';g.beginPath();g.roundRect(12,12,44,96,8);g.fill();g.fillStyle='#ffd23c';for(let i=0;i<12;i++){g.beginPath();g.arc(34+Math.cos(i*.5236)*13,42+Math.sin(i*.5236)*13,2.3,0,7);g.fill()}g.fillStyle='#fff';g.font='900 24px Arial,sans-serif';g.textAlign='center';g.fillText('W',34,96);g.fillStyle='#14151a';g.font='900 84px Arial Narrow,Arial,sans-serif';g.fillText('WHO·05H',284,91,420)
   g.fillStyle='#fff';g.font='900 74px Arial,sans-serif';g.letterSpacing='26px';g.fillText('WHOOSH',270,216,480);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.NoColorSpace;t.anisotropy=8;return t}
 export function makeCarKit({U,FOG,CSH}){
-  const map={value:null},HEAD=`uniform vec3 uUp,uP;uniform float uNite,uWet,uCov,uT;uniform vec4 uK;varying vec3 vN,vP,vL,vM;varying float vD;${FOG}${CSH}${REAL}${ENV}
+  const map={value:null},HEAD=`uniform vec3 uUp,uP;uniform float uNite,uWet,uCov,uT;uniform vec4 uK;uniform vec3 uMu;varying vec3 vN,vP,vL,vM;varying float vD,vQ;${FOG}${CSH}${REAL}${ENV}
     float H1(float p){return fract(sin(p*127.1)*43758.5);}float V1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(H1(i),H1(i+1.),f);}
     // the world in the paint: sky and clouds above, a tree line that streams past, the road below
     vec3 env(vec3 r,float ro){float e=dot(r,uUp);vec3 k=skyl(normalize(r+uUp*max(0.,.04-e)));float x=dot(r,uAx),z=dot(r,uAz),az=atan(z,x)*6.+uK.w*.13*x+uK.w*.13*z,h=.05+.15*V1(az)+.07*V1(az*2.7),t=1.-smoothstep(h-.02-ro*.3,h+.02+ro*.3,e);k=mix(k,vec3(.035,.050,.022)*(uRA*1.1+uRS*.16),t*.92);k=mix(k,vec3(.085,.083,.080)*(uRB*2.+uRA*.7+uRS*.42),smoothstep(.02+ro*.4,-.10-ro*.4,e));return k;}
     vec3 paint(vec3 al,vec3 n,vec3 v,float metal,float coat,float ro,float ao,float sh){vec3 r=reflect(-v,n);float nv=max(dot(n,v),0.),F=.042+.95*pow(1.-nv,4.4);vec3 h=normalize(v+uRL);float nh=max(dot(n,h),0.),nl=max(dot(n,uRL),0.);
       vec3 o=lit(al*(1.-metal),n,vP,sh,ao);float g1=mix(9.,60.,1.-ro);o+=al*metal*(uRS*sh*nl*pow(nh,g1)*(g1+2.)*.075+env(normalize(mix(r,n,.45)),.6)*ao*(.35+.5*nv));
       o+=coat*(env(r,ro)*F*1.35*mix(.35,1.,ao)+uRS*sh*step(.001,nl)*(pow(nh,mix(900.,60.,ro))*mix(16.,1.2,ro)*(.25+F*3.)));return o;}`
-  const VS=`attribute float mt;varying vec3 vN,vP,vL,vM;varying float vD;void main(){vL=position;vM=vec3(uv,mt);vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*normal;vP=w.xyz;vec4 m=viewMatrix*w;vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
+  // damage: every dent has a place, a depth, a direction and a size. The skin is pushed in there and crumples
+  const VS=`attribute float mt;uniform vec4 uDp[8],uDq[8];varying vec3 vN,vP,vL,vM;varying float vD,vQ;void main(){vL=position;vM=vec3(uv,mt);vec3 p=position;vQ=0.;
+    #ifndef WHOLE
+    for(int i=0;i<8;i++){float d=uDp[i].w;if(d<=0.)continue;vec3 e=position-uDp[i].xyz;float k=exp(-dot(e,e)/(uDq[i].w*uDq[i].w)*1.8);p+=uDq[i].xyz*d*k;vQ+=k*min(1.,d*5.);}
+    vQ=min(vQ,1.);p+=.024*vQ*vec3(sin(p.y*41.+p.z*23.),sin(p.x*37.+p.z*31.),sin(p.y*29.+p.x*43.));
+    #endif
+    vec4 w=modelMatrix*vec4(p,1.);vN=mat3(modelMatrix)*normal;vP=w.xyz;vec4 m=viewMatrix*w;vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
   // uK: brake, reverse, lights on, metres driven
-  const mats=col=>{const own={uP:{value:new THREE.Color(col)},uK:{value:new THREE.Vector4()},map}
+  const mats=col=>{const own={uDp:{value:Array.from({length:8},()=>new THREE.Vector4())},uDq:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,1,1))},uMu:{value:new THREE.Vector3()},uP:{value:new THREE.Color(col)},uK:{value:new THREE.Vector4()},map}
     const body=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,fragmentShader:`uniform sampler2D map;${HEAD}
     float bar(float v,float a,float b){float w=fwidth(v)+1e-5;return clamp((v-a)/w+.5,0.,1.)*clamp((b-v)/w+.5,0.,1.);}
     float sbox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
     float in0(float d){float w=fwidth(d)+1e-5;return clamp(.5-d/w,0.,1.);}
-    void main(){vec3 p=vL;float t=vM.x,ax=abs(p.x),back=smoothstep(-2.185,-2.205,p.z);vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;
+    void main(){vec3 p=vL;if(uMu.z>.5&&p.z<1.04)discard;float t=vM.x,ax=abs(p.x),back=smoothstep(-2.185,-2.205,p.z);vec3 n=normalize(vN),v=normalize(-vP);
+      // bent metal has facets, bare spots and dead lamps
+      float dq=smoothstep(.06,.55,vQ),live=1.-smoothstep(.25,.5,vQ);if(dq>0.){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(fn,n)<0.)fn=-fn;n=normalize(mix(n,fn,dq*.85));}
+      vec2 sc=ax>.6?p.zy:p.xy;float s1=texture2D(uNz,sc*vec2(.35,1.9)).r,s2=texture2D(uNz,sc*vec2(.9,.7)+.3).g,bare=max(smoothstep(.50,.62,s1+dq*.30-.06)*smoothstep(.1,.5,vQ),smoothstep(.66,.70,s1+uMu.y*.10)*uMu.y*step(p.y,.95)),mud=uMu.x*smoothstep(.95,.10,p.y+(s2-.5)*.9)*smoothstep(.25,.75,s2+.35);if(dot(n,v)<0.)n=-n;
       // wheel openings
       float dR=length(vec2(p.z-(${AXR}),p.y-.352)),dF=length(vec2(p.z-${AXF},p.y-.352)),da=min(dR,dF);if(ax>.52&&da<.402&&p.y<.80)discard;
       float glass=0.,dark=0.,seam=0.,ao=smoothstep(.10,.55,p.y)*.55+.45;
@@ -74,9 +83,10 @@ export function makeCarKit({U,FOG,CSH}){
       float sh=shade(vP,n);vec3 pc=pow(uP,vec3(2.2)),o;
       if(glass>.5){vec3 r=reflect(-v,n);float F=.06+.94*pow(1.-max(dot(n,v),0.),5.);vec3 ins=vec3(.012,.013,.015)*(uRA+uRS*.5);if(p.z<-.7&&t>9.)ins+=vec3(.02)*uRA*step(.5,fract(p.y*34.))*0.12;vec3 hv=normalize(v+uRL);o=ins+env(r,0.)*F*1.05+uRS*sh*pow(max(dot(n,hv),0.),1400.)*14.*(F*3.+.2);}
       else{float fl=H1(floor(p.x*900.)+floor(p.y*900.)*57.+floor(p.z*900.)*131.),sp=(1.-smoothstep(2.5,7.,vD));vec3 nf=normalize(n+(vec3(fl,fract(fl*7.),fract(fl*13.))-.5)*.035*sp);
-        vec3 al=mix(pc,vec3(.013),dark);float bdk=min(1.,dark);al*=1.-.80*seam;ao*=1.-.45*seam;ao*=1.-.5*lip;ao*=mix(.62,1.,smoothstep(-.35,.6,dot(n,uUp)));o=paint(al,mix(nf,n,bdk),v,mix(.55,.0,bdk),mix(1.,.45,bdk)*(1.-.7*seam),mix(.0,.45,bdk),ao,sh);
+        vec3 al=mix(pc,vec3(.013),dark);al=mix(al,vec3(.24,.24,.25)*(.5+s2),bare);al=mix(al,vec3(.15,.105,.06)*(.7+.6*s2),mud);dark=max(dark,mud);al*=1.-.35*dq;float bdk=min(1.,dark);al*=1.-.80*seam;ao*=1.-.45*seam;ao*=1.-.5*lip;ao*=mix(.62,1.,smoothstep(-.35,.6,dot(n,uUp)));o=paint(al,mix(nf,n,bdk),v,mix(.55,.0,bdk),mix(1.,.45,bdk)*(1.-.7*seam),mix(.0,.45,bdk),ao,sh);
         if(uCov>.01)o=mix(o,lit(vec3(.8,.84,.9),n,vP,sh,1.),uCov*smoothstep(.62,.9,dot(n,uUp))*.35);}
-      o+=em;gl_FragColor=vec4(fog(tone(o),vD),1.);}`})
+      if(glass>.5&&vQ>.12){float c1=abs(texture2D(uNz,sc*.8).r-.5),c2=abs(texture2D(uNz,sc*1.7+.4).g-.5);o+=vec3(.55)*(uRA+uRS*.3)*(1.-smoothstep(.0,.012,min(c1,c2)))*smoothstep(.12,.4,vQ);}
+      em*=live;o+=em;gl_FragColor=vec4(fog(tone(o),vD),1.);}`})
     const part=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,fragmentShader:`${HEAD}
     void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float m=floor(vM.z+.5),sh=shade(vP,n);vec3 o;
       if(m<1.5)o=paint(vec3(.016),n,v,0.,.40,.5,.75,sh);
@@ -89,10 +99,10 @@ export function makeCarKit({U,FOG,CSH}){
       else if(m<8.5)o=paint(pow(uP,vec3(2.2)),n,v,.42,1.,0.,.9,sh);
       else o=env(reflect(-v,n),0.)*.85;
       gl_FragColor=vec4(fog(tone(o),vD),1.);}`})
-    return{body,part,own}}
+    const wh=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:part.uniforms,vertexShader:VS,fragmentShader:part.fragmentShader,defines:{WHOLE:1}});return{body,part,wh,own}}
   let G=null;const forms=()=>G??=(()=>{map.value=label();const ex=lod=>{const l=[];for(const s of[-1,1]){for(const z of[AXR,AXF]){l.push([new THREE.CylinderGeometry(.405,.405,.40,lod?10:22,1,true,-.35,Math.PI+.7).rotateY(-Math.PI/2).rotateZ(Math.PI/2).translate(s*.70,.352,z),6]);l.push([new THREE.CircleGeometry(.41,20,-.3,Math.PI+.6).rotateY(Math.PI/2).translate(s*.50,.352,z),6])}
           // mirrors
-          l.push([new THREE.SphereGeometry(1,lod?8:18,lod?6:12).scale(.105,.062,.065).translate(s*.955,.945,.55),8]);l.push([bx(.17,.022,.05,s*.83,.91,.56,0,0,s*.12),1]);l.push([new THREE.CircleGeometry(1,20).scale(.085,.046,1).rotateY(Math.PI).translate(s*.955,.945,.487),9])
+          l.push([new THREE.SphereGeometry(1,lod?8:18,lod?6:12).scale(.105,.062,.065).translate(s*.955,.945,.55),8]);l.push([bx(.17,.022,.05,s*.83,.91,.56,0,0,s*.12),1]);l.push([new THREE.CircleGeometry(1,20).scale(.085,.046,1).rotateY(Math.PI).translate(s*.955,.945,.480),9])
           if(lod)continue
           // exhaust: two pipes on each side
           for(const q of[.50,.625]){l.push([new THREE.CylinderGeometry(.052,.052,.16,26,1,true).rotateX(Math.PI/2).translate(s*q,.300,-2.225),4]);l.push([new THREE.TorusGeometry(.052,.006,8,28).translate(s*q,.300,-2.305),4]);l.push([new THREE.CircleGeometry(.050,24).rotateY(Math.PI).translate(s*q,.300,-2.215),6])}}
@@ -104,5 +114,37 @@ export function makeCarKit({U,FOG,CSH}){
       const cal=join([[bx(.05,.20,.085,0,0,-.150,0,0,0),5]]);return{hi:skin(110,60),lo:skin(26,20),exHi:ex(0),exLo:ex(1),wHi:wheel(0),cal}})()
   // a car: the detailed one you drive, or a simple parked one
   return function makeCar(col,lod=0){const g=forms(),m=mats(col),root=new THREE.Group(),tilt=new THREE.Group(),add=(geo,mt,to)=>{const o=new THREE.Mesh(geo,mt);o.so=2.6;o.frustumCulled=!!lod;to.add(o);return o};root.add(tilt);const b=add(lod?g.lo:g.hi,m.body,tilt);add(lod?g.exLo:g.exHi,m.part,tilt)
-    const wheels=[];if(!lod)for(const[z,f]of[[AXF,1],[AXR,0]])for(const s of[-1,1]){const h=new THREE.Group(),sp=new THREE.Group();h.position.set(s*TRACK,WR,z);h.rotation.y=s<0?Math.PI:0;add(g.wHi,m.part,sp);h.add(sp);add(g.cal,m.part,h);root.add(h);wheels.push({h,sp,f,s})}
-    const meshes=[];root.traverse(o=>o.isMesh&&meshes.push(o));return{root,tilt,wheels,meshes,K:m.own.uK.value,paint:c=>m.own.uP.value.set(c),free(){m.body.dispose();m.part.dispose()}}}}
+    const wheels=[];if(!lod)for(const[z,f]of[[AXF,1],[AXR,0]])for(const s of[-1,1]){const h=new THREE.Group(),sp=new THREE.Group();h.position.set(s*TRACK,WR,z);h.rotation.y=s<0?Math.PI:0;add(g.wHi,m.wh,sp);h.add(sp);add(g.cal,m.wh,h);root.add(h);wheels.push({h,sp,f,s})}
+    const meshes=[];root.traverse(o=>o.isMesh&&meshes.push(o));return{root,tilt,wheels,meshes,K:m.own.uK.value,paint:c=>m.own.uP.value.set(c),mu:m.own.uMu.value,dents(l=[]){for(let i=0;i<8;i++){const d=l[i];if(d){m.own.uDp.value[i].set(...d.p,d.d);m.own.uDq.value[i].set(...d.w,d.r)}else m.own.uDp.value[i].w=0}},free(){m.body.dispose();m.part.dispose();m.wh.dispose()}}}}
+
+/* ---------- the seat inside: drawn on its own over the finished picture, so it can sit right in front of the eye ---------- */
+export const EYE=[.36,1.085,-.16]
+export function makeCabin({U,FOG,CSH}){
+  const uD={value:0},uP={value:new THREE.Color()},uG={value:new THREE.Vector4()},root=new THREE.Group()
+  const mat=(frag,o={})=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,uD,uP,uG},vertexShader:`attribute float mt;varying vec3 vN,vP,vL;varying vec2 q;varying float m;void main(){vL=position;m=mt;q=uv;vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*normal;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`uniform vec3 uUp,uP;uniform float uD,uNite;uniform vec4 uG;varying vec3 vN,vP,vL;varying vec2 q;varying float m;${FOG}${CSH}${REAL}`+frag,...o})
+  const soft=mat(`void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float g=texture2D(uNz,(vL.xy+vL.zx)*3.1).r,g2=texture2D(uNz,(vL.xz+vL.yy)*9.).g;vec3 al=m<1.5?vec3(.030,.031,.034):m<2.5?vec3(.055,.038,.028):m<3.5?vec3(.42,.43,.45):m<4.5?vec3(.42,.025,.015):m<5.5?vec3(.62,.50,.04):m<6.5?vec3(.16,.16,.165):pow(uP,vec3(2.2));al*=.70+.35*g+.25*g2;
+      float up=dot(n,uUp)*.5+.5;vec3 o=al*(uRA*mix(.16,.85,up)+uRB*.25+uRS*(.05+.32*max(dot(n,uRL),0.)*smoothstep(.2,.9,vL.z)))+al*uNite*vec3(.25,.10,.06);vec3 h=normalize(v+uRL);float sp=m>2.5&&m<3.5?1.:.10;o+=sp*(uRA*.35*pow(1.-max(dot(n,v),0.),3.)+uRS*.4*pow(max(dot(n,h),0.),40.)*smoothstep(.2,.9,vL.z));gl_FragColor=vec4(tone(o),1.);}`)
+  // two round dials: speed and revs. uG: speed in km/h, revs 0..1, brake, gear
+  const face=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');g.fillStyle='#07080a';g.fillRect(0,0,1024,512);g.textAlign='center';g.textBaseline='middle';for(const[cx,n,st,lab]of[[256,12,20,'km/h'],[768,8,1,'x1000']]){const gr=g.createRadialGradient(cx,256,60,cx,256,240);gr.addColorStop(0,'#15171c');gr.addColorStop(1,'#050608');g.fillStyle=gr;g.beginPath();g.arc(cx,256,240,0,7);g.fill();g.strokeStyle='#8d9199';g.lineWidth=8;g.stroke();for(let i=0;i<=n*2;i++){const a=(-225+270*i/(n*2))*Math.PI/180,b=i%2===0,hot=n===8&&i>13;g.strokeStyle=hot?'#ff3b24':'#f4f4f0';g.lineWidth=b?9:4;g.beginPath();g.moveTo(cx+Math.cos(a)*226,256+Math.sin(a)*226);g.lineTo(cx+Math.cos(a)*(b?190:206),256+Math.sin(a)*(b?190:206));g.stroke();if(b){g.fillStyle=hot?'#ff3b24':'#fff';g.font=`900 ${n===8?48:36}px Arial`;g.fillText(i/2*st,cx+Math.cos(a)*152,256+Math.sin(a)*152)}}g.fillStyle='#aeb3bb';g.font='700 28px Arial';g.fillText(lab,cx,330)}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.NoColorSpace;t.anisotropy=8;return t})()
+  const dial=mat(`uniform sampler2D fc;void main(){vec2 u=q;vec3 c=texture2D(fc,u).rgb;float r=step(.5,u.x),t=r>.5?uG.y:min(uG.x/240.,1.);vec2 p=(vec2(fract(u.x*2.),u.y)-.5)*vec2(1.,1.);float a=radians(225.-270.*t);vec2 d=vec2(cos(a),sin(a));float l=dot(p,d),s=abs(dot(p,vec2(-d.y,d.x)));float w=fwidth(p.y);c=mix(c,vec3(1.,.22,.08)*1.1,(1.-smoothstep(.013,.013+w,s))*step(-.06,l)*step(l,.41));c=mix(c,vec3(.12),1.-smoothstep(.055,.055+w,length(p)));gl_FragColor=vec4(c*mix(.95,.80,uNite),1.);}`);dial.uniforms.fc={value:face}
+  // cracks in the windscreen, more with every hard hit
+  const glassM=mat(`float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float cr(vec2 p,vec2 c,float s,float k){vec2 d=p-c;float r=length(d),a=atan(d.y,d.x)/6.2832*s,i=floor(a+.5),w=fwidth(r)*1.1,o=0.;float an=(i+(H(vec2(i,s))-.5)*.7)/s*6.2832+.05*sin(r*34.+i)+.03*sin(r*71.+i*3.);float len=k*(.35+.9*H(vec2(i,s+3.)));vec2 e=vec2(cos(an),sin(an));o=(1.-smoothstep(w*.4,w*1.4,abs(dot(d,vec2(-e.y,e.x)))))*step(r,len)*step(0.,dot(d,e));float ri=abs(fract(r*13.+H(vec2(i,9.))*.8)-.5)/13.;o=max(o,(1.-smoothstep(w*.4,w*1.3,ri))*step(r,k*.38)*step(.35,H(vec2(i,floor(r*13.)))));return max(o,(1.-smoothstep(.010,.018,r)));}
+    void main(){vec2 p=vec2(vL.x,vL.y*1.6);float a=0.;if(uD>.22)a=cr(p,vec2(-.32,1.66),13.,(uD-.18)*.8);if(uD>.5)a=max(a,cr(p,vec2(.16,1.86),11.,(uD-.46)*.9));if(uD>.75)a=max(a,cr(p,vec2(.52,1.62),12.,(uD-.7)*1.2));float gl=.035*smoothstep(1.,1.2,vL.y);gl_FragColor=vec4(tone((uRA+uRS*.25)*.9),a*.62+gl);}`,{transparent:true,depthWrite:false})
+  const l=[],prof=(p,w,x=0)=>{const g=new THREE.ExtrudeGeometry(new THREE.Shape(p.map(v=>new THREE.Vector2(v[0],v[1]))),{depth:w,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:3}).translate(0,0,-w/2).rotateY(-Math.PI/2).translate(x,0,0);g.computeVertexNormals();return g}
+  const bar=(a,b,w,h,m)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length(),g=new THREE.CapsuleGeometry(1,2,4,12).scale(w,1,h);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)/2*L);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(...A.add(B).multiplyScalar(.5).toArray());g.computeVertexNormals();l.push([g,m])}
+  l.push([prof([[1.12,.845],[.72,.872],[.56,.868],[.505,.835],[.515,.74],[.60,.60],[.78,.40],[1.12,.40]],1.50),1]);l.push([prof([[.506,.800],[.500,.800],[.498,.785],[.504,.785]],1.44),4])
+  // hood over the dials, the screen in the middle, vents
+  l.push([prof([[.70,.885],[.54,.952],[.475,.955],[.465,.944],[.53,.935],[.66,.86]],.40,.36),1]);l.push([bx(.30,.150,.022,-.02,.895,.545,.20),1]);for(const x of[-.62,-.44,.68]){l.push([new THREE.TorusGeometry(.036,.007,8,24).translate(x,.805,.500),3]);for(let i=-1;i<2;i++)l.push([bx(.066,.004,.012,x,.805+i*.016,.500),6])}
+  for(const s of[-1,1]){bar([s*.745,.84,1.05],[s*.600,1.335,.255],.021,.032,1);bar([s*.600,1.335,.255],[s*.57,1.36,-.9],.020,.018,6);bar([s*.775,.835,1.0],[s*.79,.850,-1.0],.040,.030,1);l.push([bx(.05,.50,2.0,s*.80,.57,.0),1]);l.push([bx(.012,.018,.9,s*.768,.775,.10),4])}
+  bar([-.60,1.335,.255],[.60,1.335,.255],.016,.020,6);l.push([bx(1.20,.014,1.3,0,1.362,-.38),6]);l.push([bx(.26,.012,.09,.36,1.325,.20,-.35),6])
+  l.push([bx(1.5,.03,1.6,0,.30,.1),1]);l.push([bx(.24,.22,.95,0,.50,.02),1]);bar([-.0,.60,.12],[-.0,.735,.10],.012,.012,3);l.push([new THREE.SphereGeometry(.030,16,12).translate(0,.755,.10),4])
+  bar([0,1.325,.270],[0,1.250,.285],.007,.007,1);l.push([new THREE.SphereGeometry(1,24,12).scale(.125,.036,.016).translate(0,1.235,.275),1])
+  const fixed=new THREE.Mesh(join(l),soft);const dm=new THREE.Mesh(new THREE.PlaneGeometry(.31,.150).rotateY(Math.PI).rotateX(.20).translate(.36,.880,.532),dial),gm=new THREE.Mesh(new THREE.PlaneGeometry(1.40,.74,1,1).rotateX(1.10-Math.PI/2+.0).translate(0,1.09,.65),glassM);gm.renderOrder=3
+  // the screen shows the car's health in five bars
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(.27,.125).rotateY(Math.PI).rotateX(.20).translate(-.02,.897,.532),mat(`void main(){vec2 u=q;vec3 c=mix(vec3(.02,.035,.06),vec3(.03,.07,.11),u.y);vec2 b=vec2(u.x*5.6-.3,u.y);float i=floor(b.x),on=step(i,4.99-uD*4.6)*step(0.,b.x)*step(b.x,5.);float h=.22+.11*i;vec2 f=vec2(fract(b.x),b.y);float k=step(.12,f.x)*step(f.x,.88)*step(.14,f.y)*step(f.y,.14+h)*step(0.,b.x)*step(b.x,5.);c=mix(c,mix(vec3(.12,.15,.19),mix(vec3(1.,.25,.15),vec3(.2,.95,.65),smoothstep(.95,.35,uD)),on),k);gl_FragColor=vec4(c*mix(.95,.75,uNite),1.);}`))
+  // back of the mirror glass: sky and road, soft
+  const mir=new THREE.Mesh(new THREE.CircleGeometry(1,28).scale(.112,.029,1).rotateY(Math.PI).translate(0,1.235,.257),mat(`void main(){float y=smoothstep(1.225,1.243,vL.y);gl_FragColor=vec4(mix(tone(vec3(.09)*(uRA+uRS*.4)),mix(uFog,vec3(.45,.62,.80)*(1.-.8*uNite),smoothstep(1.24,1.265,vL.y)),y)*.9,1.);}`))
+  const wl=[],W0=new THREE.Group(),W1=new THREE.Group();wl.push([new THREE.TorusGeometry(.172,.0165,14,56),2]);for(const a of[0,Math.PI,-Math.PI/2])wl.push([bx(.135,.030,.010,.095,0,.012,0,.10).rotateZ(a),3]);wl.push([new THREE.CylinderGeometry(.052,.060,.034,28).rotateX(Math.PI/2),1]);wl.push([new THREE.CylinderGeometry(.020,.020,.042,20).rotateX(Math.PI/2),4]);wl.push([new THREE.TorusGeometry(.172,.0175,14,6,.16).rotateZ(Math.PI/2-.08),5])
+  for(const s of[-1,1]){const h=new THREE.CapsuleGeometry(.027,.050,6,12).translate(s*.176,.015,-.004);wl.push([h,1]);for(let i=0;i<4;i++)wl.push([new THREE.CapsuleGeometry(.0098,.026,4,8).rotateZ(Math.PI/2).translate(s*.172,-.018+i*.021,-.022),1]);wl.push([new THREE.CapsuleGeometry(.0105,.030,4,8).rotateZ(s*-.5).translate(s*.152,.048,-.018),1]);wl.push([new THREE.CylinderGeometry(.026,.031,.034,14).rotateX(1.2).translate(s*.190,-.022,-.036),4])}
+  const wm=new THREE.Mesh(join(wl),soft);W1.add(wm);W0.add(W1);W0.position.set(.36,.868,.335);W0.rotation.x=.38;root.add(fixed,dm,gm,scr,mir,W0);root.traverse(o=>{o.frustumCulled=false})
+  return{root,wheel:W1,uD,uG,paint:c=>uP.value.set(c)}}

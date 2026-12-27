@@ -50,7 +50,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
   if(!r)return{none:1}
   const b=await r.arrayBuffer();if(!b.byteLength)return{none:1}
   const t=new VectorTile(new PbfReader(new Uint8Array(b))),out={}
-  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary','poi','transportation_name']){
+  for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary','poi','transportation_name','water_name']){
     const l=t.layers[n];if(!l)continue
     const a=out[n]=[],s=4096/l.extent
     for(let i=0;i<l.length;i++){const f=l.feature(i),g=f.loadGeometry();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9
@@ -541,7 +541,15 @@ async function roads({x,y}){
   const idx=Uint32Array.from([...shoulder,...asphalt.flat()]),res={cen,B,span:4096*mk,pos:Float32Array.from(P),rd:Float32Array.from(A),rj:Float32Array.from(J),idx,q:{pos:Float32Array.from(qP),nor:Int8Array.from(qN),col:Uint8Array.from(qC),aux:Float32Array.from(qA),idx:Uint32Array.from(qI)},rp:Float32Array.from(RP),ro:Uint32Array.from(RO),rm:Float32Array.from(RM),cars:cr,wp:Float32Array.from(wp),wr:Uint32Array.from(wr),wf:Uint32Array.from(wf),cpu:performance.now()-c0}
   return[res,[res.pos,res.rd,res.rj,res.idx,res.q.pos,res.q.nor,res.q.col,res.q.aux,res.q.idx,res.rp,res.ro,res.rm,res.cars,res.wp,res.wr,res.wf].map(a=>a.buffer)]}
 
+// names around you with their exact place: towns, peaks, lakes, rivers
+async function info({z,x,y}){const T=await vectorTile(z,x,y),n=2**z,c0=performance.now(),items=[],nm=p=>p['name:en']||p.name_en||p['name:latin']||p.name,P=q=>({la:latOf((y+q.y/4096)/n),lo:lonOf((x+q.x/4096)/n)}),ins=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096
+  for(const f of T.place||[])if(/^(city|town|village)$/.test(f.p.class)&&nm(f.p)&&ins(f.g[0][0]))items.push({kind:'town',name:nm(f.p),rank:f.p.rank,...P(f.g[0][0])})
+  for(const f of T.mountain_peak||[])if(/peak|volcano/.test(f.p.class)&&f.p.ele&&nm(f.p)&&ins(f.g[0][0]))items.push({kind:'peak',name:nm(f.p),ele:+f.p.ele,...P(f.g[0][0])})
+  for(const f of T.water_name||[]){if(!nm(f.p)||/ocean|sea/.test(f.p.class))continue;const g=f.g[0],q=g[g.length>>1];if(ins(q))items.push({kind:'lake',name:nm(f.p),...P(q)})}
+  if(z>=11){const by={};for(const f of T.waterway||[]){if(f.t!==2||!nm(f.p)||!/river|stream|canal/.test(f.p.class))continue;const o=by[nm(f.p)]??={c:f.p.class,l:[]};for(const g of f.g)for(let i=0;i<g.length;i+=3)if(ins(g[i]))o.l.push(g[i])}for(const k in by){const l=by[k].l;if(l.length)items.push({kind:'river',name:k,sort:by[k].c,pts:l.filter((_,i)=>i%Math.ceil(l.length/24)===0).map(P),...P(l[l.length>>1])})}}
+  return[{items,cpu:performance.now()-c0},[]]}
+
 onmessage=async({data:d})=>{
   if(d.init){({cfg,world,marks,shapes}=d);return}
-  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='roads'?roads(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1,d.pol).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
+  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='roads'?roads(d):d.kind==='info'?info(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1,d.pol).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
   catch(e){postMessage({id:d.id,err:String(e&&e.stack||e)})}}

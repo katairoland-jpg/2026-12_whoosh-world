@@ -15,6 +15,7 @@ import {at as countryAt,Rinks,loadRinks,near as rinksNear,visit as markSeen,visi
 import world from '../data/world.json'
 import {RU,REAL,SKYL,ENV} from './real.js'
 import {makeDrive} from './drive.js'
+import {makeDiscover} from './discover.js'
 import workerSrc from 'worker-src'
 
 // shapes that cross the date line are unrolled and drawn on both sides, otherwise they smear across the whole map
@@ -303,9 +304,11 @@ const BK=5;function blocks(d,o){const[a,c]=o.src,n=a.length/4,e=d.B.e,u=d.B.n,sp
   const A=[...cnt].map(k=>new Float32Array(k*4)),Cc=[...cnt].map(k=>new Uint8Array(k*4)),w=new Uint32Array(BK*BK);for(let i=0;i<n;i++){const p=id[i],j=w[p]++;A[p].set(a.subarray(i*4,i*4+4),j*4);Cc[p].set(c.subarray(i*4,i*4+4),j*4)}
   o.bl=[];for(let p=0;p<BK*BK;p++){if(!cnt[p])continue;const q=new THREE.InstancedBufferGeometry(),b=TREES_FAR[o.nearIx];q.index=b.index;for(const s of['position','normal','part'])q.setAttribute(s,b.attributes[s]);q.setAttribute('ip',new THREE.InstancedBufferAttribute(A[p],4));q.setAttribute('ic',new THREE.InstancedBufferAttribute(Cc[p],4,true));const x=((p%BK+.5)/BK-.5)*sp,y=((Math.floor(p/BK)+.5)/BK-.5)*sp,mid=add(mul(e,x),u,y);let hz=0;for(let i=0;i<Math.min(cnt[p],20);i++)hz+=dot([A[p][i*4],A[p][i*4+1],A[p][i*4+2]],d.B.u)/Math.min(cnt[p],20);const c3=add(mid,d.B.u,hz);q.boundingSphere=new THREE.Sphere(V3(c3),sp/BK*.95+90)
     const mt=treeMat(d.B,d.grow),m=new THREE.Mesh(q,mt);m.so=1;m.mid=c3;m.total=cnt[p];m.far1=true;world3.add(m);o.bl.push(m)}}
-const dropBlocks=o=>{for(const m of o.bl||[]){world3.remove(m);free(m.geometry,['ip','ic']);m.material.dispose()}o.bl=null}
+// the detailed trees seen from afar, only while driving
+const leafy=(o,d,k)=>{o.far1=2;o.tm??=o.material;d.imp??={};o.material=d.imp[k]??=DR.far.mat(d.B,k);const b=DR.far.quad,g=o.geometry;g.index=b.index;g.setAttribute('position',b.attributes.position);g.deleteAttribute('normal');g.deleteAttribute('part')}
+const dropBlocks=o=>{for(const m of o.bl||[]){world3.remove(m);if(m.tm)m.material=m.tm;free(m.geometry,['ip','ic']);m.material.dispose()}o.bl=null}
 let budget=0
-const clearDetail=d=>{for(const o of d.obj||[])dropBlocks(o);for(const o of d.obj||[]){world3.remove(o);if(o.life){free(o.geometry,['position','part','ip']);continue}if(o.isTree)free(o.geometry,['ip','ic']);else o.geometry.dispose();o.material.dispose()}d.obj=null},dropDetail=(k,d)=>{clearDetail(d);det.delete(k)}
+const clearDetail=d=>{for(const o of d.obj||[])dropBlocks(o);for(const k in d.imp||{})d.imp[k].dispose();d.imp=null;for(const o of d.obj||[]){world3.remove(o);if(o.tm)o.material=o.tm;if(o.life){free(o.geometry,['position','part','ip']);continue}if(o.isTree)free(o.geometry,['ip','ic']);else o.geometry.dispose();o.material.dispose()}d.obj=null},dropDetail=(k,d)=>{clearDetail(d);det.delete(k)}
 const dinbox=[];let detWant=0
 function details(now){const h=camAlt-S.gnd,on=h<5200&&S.speed<1700&&CFG.tiles&&Math.abs(S.lat)<1.47,[la,lo]=[S.lat,S.lon],rad=on?G.detail*QL.det*(1+Math.min(.5,h/3000)):0,n=16384,ts=C*Math.cos(la)/n,ah=Math.min(1100,S.speed*1.6),Bv=basisOf(la,lo),sv=S.speed>5?norm(S.v):[0,0,0],mx=mxOf(lo)*n+dot(sv,Bv.e)*ah/ts,my=myOf(la)*n-dot(sv,Bv.n)*ah/ts,k=Math.ceil(rad/ts);const w=[]
   if(on)for(let j=-k;j<=k;j++)for(let i=-k;i<=k;i++){const x=((Math.floor(mx)+i)%n+n)%n,y=Math.floor(my)+j;if(y<0||y>=n)continue
@@ -370,6 +373,8 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)&&mode!=='menu')e.preventDefault();if(e.repeat)return;K[e.code]=1
   if(mode==='menu')return
   if((e.code==='KeyE'||e.code==='Enter')&&mode==='fly'){if(DR.on){DR.leave();return}if(DR.near){e.preventDefault();DR.enter(DR.near);return}}
+  if(e.code==='KeyI'&&DS.show){DS.aim?DS.openCard(DS.aim.q):0;return}if(e.code==='Escape'&&DS.open){DS.close();return}
+  if(DR.on&&(e.code==='KeyC'||e.code==='KeyB')){DR.sit();return}if(DR.on&&e.code==='KeyR'){DR.repair();return}
   if(DR.on&&!/^(KeyM|KeyT|KeyY|KeyH|Tab|Escape)$/.test(e.code))return
   if(e.code==='Space')In.jump=true
   if(/^Digit[1-4]$/.test(e.code)){setGear(+e.code[5]-1)}
@@ -530,7 +535,7 @@ function camera(dt){let look,upv,pos
 /* ===== time of day, weather and the small living things ===== */
 const life=makeLife({U,FOG,TOON,LOW});scene.add(life.drops,life.bolt,life.birds)
 const SKY=makeSky({noFlash:CALM,onLive:ok=>toast(ok?`${WNAMES[SKY.live]} there now, ${Math.round(SKY.temp)} °C`:'No live weather right now, so the sun shines'),onBolt:d=>{const a=Math.random()*6.28,B=basisOf(...camLL),f=norm(add(camLook,B.u,-dot(camLook,B.u))),q=rot(f,B.u,(Math.random()-.5)*1.5);life.strike(q,B.u,cross(q,B.u),d,S.gnd-camAlt);thunder(d)}})
-const DR=makeDrive({S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,groundAt,solidsAt,geo,moveBy,det,marks,TOUCH,CALM,inSolid,SKY,cam,skip:()=>frame.skip,toast:(t,m)=>toast(t,m),ready:()=>!!CFG.tiles,mode:()=>mode,busy:()=>detWant>0,dragging:()=>!!drag,tall:()=>VW<VH,audio:()=>au,noise:()=>wind.src,sound:()=>sound,onEnter(){setAim(null);closePanels();carBtn()},onLeave(){In.fx=In.fy=0;carBtn()}})
+const DR=makeDrive({S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,groundAt,solidsAt,geo,moveBy,det,marks,TOUCH,CALM,inSolid,SKY,cam,eye:()=>camPos,skip:()=>frame.skip,toast:(t,m)=>toast(t,m),ready:()=>!!CFG.tiles,mode:()=>mode,busy:()=>detWant>0,dragging:()=>!!drag,tall:()=>VW<VH,audio:()=>au,noise:()=>wind.src,sound:()=>sound,onEnter(){setAim(null);closePanels();carBtn()},onLeave(){In.fx=In.fy=0;carBtn()}})
 const lit=i=>Math.min(1,U.uAmb.value.getComponent(i)+U.uKey.value.getComponent(i)*.3);let lastDt=.016
 function skyTick(dt,c,B,up){lastDt=dt;const inn=hall&&hall.mesh&&insideHall(hall),W3=(o,a)=>o.value.set(a[0],a[1],a[2]),w3=a=>add(add(mul(B.e,a[0]),B.n,a[1]),B.u,a[2]),sp=smooth(18000,90000,camAlt)
   SKY.step(dt,{lat:camLL[0]/DEG,lon:camLL[1]/DEG,alt:camAlt,ground:S.gnd,space:sp,calm:mode==='show'||inn||RC.on});const W=SKY.W
@@ -556,9 +561,9 @@ function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>
   const sp=smooth(18000,170000,camAlt);U.uSpace.value=sp;U.uDip.value=Math.acos(R/(R+Math.max(0,camAlt)));U.uFogV.value=((LOW?20000:27000)+camAlt*11)*SKY.vis*(1-.5*RU.uReal.value)
   core.material.color.setRGB(.11*lit(0),.706*lit(1),.96*lit(2));caps[0].material.color.setRGB(.94*lit(0),.975*lit(1),lit(2));caps[1].material.color.copy(caps[0].material.color)
   budget=1;const gOn=life.GU.uG.value>.02&&camAlt-S.gnd<60;for(const n of shown){rel(n.mesh,n.cen);n.mesh.sk=n.mesh.position.length();if(n.z>=20&&n.N===4){if(gOn&&!n.grass)n.grass=life.grass(n,n.gp);if(n.grass)n.grass.visible=gOn&&n.mesh.position.length()<62}}for(const o of pieces){rel(o.mesh,o.cen);o.mesh.sk=o.mesh.position.length()}
-  for(const d of det.values())if(d.st===2){const t=(now-d.t0)/900;d.grow.value=t>=1?1:1-Math.pow(1-t,3)*Math.cos(t*7);const di=len(add(d.cen,c,-1));for(const o of d.obj){rel(o,d.cen);if(o.life){o.visible=di<o.life&&d.grow.value===1&&(!o.isLamp||SKY.nite>.03);continue}if(o.isTree)o.sk=di;else if(o.mid){o.sk=len(add(add(d.cen,o.mid),c,-1))-o.rad;if(o.small)o.visible=o.sk<G.small*QL.det}if(o.isTree){o.visible=di<(LOW?2400:4400);const f=di>(LOW?900:1500);if(o.far1!==f){o.far1=f;const b=(f?TREES_FAR:TREES)[o.nearIx],g=o.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const near=di<(LOW?1050:1750)&&o.total>250;if(near&&!o.bl&&budget>0){budget--;blocks(d,o)}if(o.bl&&di>2300)dropBlocks(o)
-      if(o.bl){o.visible=false;for(const m of o.bl){rel(m,d.cen);const q=m.sk=len(add(add(d.cen,m.mid),c,-1)),fl=q>(LOW?DR.on?40:170:250);if(m.far1!==fl){m.far1=fl;const b=(fl?TREES_FAR:TREES)[o.nearIx],g=m.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const k=treeQ*(1-.5*smooth(330,700,q)-.3*smooth(700,1300,q));m.geometry.instanceCount=Math.ceil(m.total*k);m.material.uniforms.fat.value=1+.75*(1-Math.min(1,k))}}
-      else{const n=Math.min(o.total,G.far)*treeQ*(1-.3*smooth(1500,3000,di));o.geometry.instanceCount=Math.ceil(n);o.material.uniforms.fat.value=1+.95*(1-Math.min(1,n/o.total))}}}}
+  const RT=RU.uReal.value>.5&&DR.far;for(const d of det.values())if(d.st===2){const t=(now-d.t0)/900;d.grow.value=t>=1?1:1-Math.pow(1-t,3)*Math.cos(t*7);const di=len(add(d.cen,c,-1));for(const o of d.obj){rel(o,d.cen);if(o.life){o.visible=di<o.life&&d.grow.value===1&&(!o.isLamp||SKY.nite>.03);continue}if(o.isTree)o.sk=di;else if(o.mid){o.sk=len(add(add(d.cen,o.mid),c,-1))-o.rad;if(o.small)o.visible=o.sk<G.small*QL.det}if(o.isTree){o.visible=di<(LOW?2400:4400);const f=RT?2:di>(LOW?900:1500);if(o.far1!==f)if(f===2)leafy(o,d,o.nearIx);else{if(o.tm)o.material=o.tm;o.far1=f;const b=(f?TREES_FAR:TREES)[o.nearIx],g=o.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const near=di<(LOW?1050:1750)&&o.total>250;if(near&&!o.bl&&budget>0){budget--;blocks(d,o)}if(o.bl&&di>2300)dropBlocks(o)
+      if(o.bl){o.visible=false;for(const m of o.bl){rel(m,d.cen);const q=m.sk=len(add(add(d.cen,m.mid),c,-1)),fl=RT?2:q>(LOW?170:250);if(m.far1!==fl)if(fl===2)leafy(m,d,o.nearIx);else{if(m.tm)m.material=m.tm;m.far1=fl;const b=(fl?TREES_FAR:TREES)[o.nearIx],g=m.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const k=RT?Math.max(.7,treeQ):treeQ*(1-.5*smooth(330,700,q)-.3*smooth(700,1300,q));m.geometry.instanceCount=Math.ceil(m.total*k);m.material.uniforms.fat.value=1+.75*(1-Math.min(1,k))}}
+      else if(RT)o.geometry.instanceCount=o.total;else{const n=Math.min(o.total,G.far)*treeQ*(1-.3*smooth(1500,3000,di));o.geometry.instanceCount=Math.ceil(n);o.material.uniforms.fat.value=1+.95*(1-Math.min(1,n/o.total))}}}}
   for(const m of marks)if(m.mesh&&m.cen){const t=(now-m.t0)/900;m.grow.value=t>=1?1:1-Math.pow(1-t,3);const vs=isBird()&&!m.ends&&!m.arena?1+.42*smooth(24,110,m.hgt):1;m.vs+=(vs-m.vs)*(1-Math.exp(-dt*3));if(Math.abs(vs-m.vs)<.002)m.vs=vs;m.mesh.matrix.copy(m.rot).scale(VSC.set(1,m.vs,1)).setPosition(m.cen[0]-c[0],m.cen[1]-c[1],m.cen[2]-c[2]);m.mesh.matrixWorldNeedsUpdate=true}
   DR.place(now,dt,c,basisOf(S.lat,S.lon));life.dense(RU.uReal.value>.5&&QL.det>.6);
   const ca=1-smooth(14000,30000,camAlt);clouds.visible=ca>0;let puffy=0
@@ -586,7 +591,7 @@ function labels(){const on=labelsOn&&mode==='fly'&&!S.auto;const out=[];if(on){c
     if(camAlt-S.gnd<45);else if(camAlt>45000){const m=camAlt>150000?3:6;for(const c of capCities){if(c[3]>m)break;push(c[0],c[1]*DEG,c[2]*DEG,c[3])}}
     else for(const n of shown)if(n.labels)for(const[nm,la,lo,cl,rk]of n.labels){const r=cl==='street'?9:cl==='city'?1:cl==='town'?4:cl==='peak'?5:cl==='suburb'?8:7,mx=r===1?120000:r===4?32000:cl==='peak'?(camAlt>3000?30000:14000):cl==='street'?(camAlt-S.gnd<120?230:0):cl==='suburb'?4500:9000;const d=Math.hypot((la-camLL[0])*R,(lo-camLL[1])*R*Math.cos(la));if(nm&&d<mx&&d>(cl==='street'?9:250)&&(camAlt-S.gnd<9000||r<7))push(nm,la,lo,r+(rk||9)*.05,cl)}
     if(camAlt<16000&&camAlt-S.gnd>(inView()?25:0))for(const r of RK.close)if(r.d<9000)push(r.n+(r.v?' ✓':''),r.la*DEG,r.lo*DEG,3+r.d/3000,'rink')
-    if(!DR.on&&!RC.on&&camAlt-S.gnd<900)DR.cars.filter(c=>c.d<1100&&c.d>26).sort((a,b)=>a.d-b.d).slice(0,4).forEach((c,i)=>push('Car'+'\u2009'.repeat(i+1)+Math.round(c.d/10)*10+' m',c.la,c.lo,.5+i*.1,'car'))
+    if(DS.show)out.length=0;if(!DR.on&&!RC.on&&camAlt-S.gnd<900)DR.cars.filter(c=>c.d<1100&&c.d>26).sort((a,b)=>a.d-b.d).slice(0,4).forEach((c,i)=>push('Car'+'\u2009'.repeat(i+1)+Math.round(c.d/10)*10+' m',c.la,c.lo,.5+i*.1,'car'))
     out.sort((a,b)=>a.rk-b.rk||a.l-b.l)}
   const used=[];let i=0;for(const o of out){if(i>=pool.length)break;const w=o.n.length*5+14;if(TOUCH&&o.y>VH-165&&Math.abs(o.x-VW/2)>VW/2-165-w||o.y<150&&(o.x-w<(TOUCH?200:250)||o.x+w>VW-(TOUCH?190:300)))continue;if(used.some(u=>Math.abs(u.x-o.x)<u.w+w&&Math.abs(u.y-o.y)<24))continue;used.push({x:o.x,y:o.y,w});const e=pool[i++];if(e.t!==o.n)e.textContent=e.t=o.n;e.className=o.city?'big':o.cl==='peak'?'peak':o.cl==='car'?'car':o.cl==='rink'?'rink':o.cl==='street'?'street':'';e.style.transform=`translate(${o.x|0}px,${o.y|0}px) translate(-50%,-100%)`;e.style.display='block'}for(;i<pool.length;i++)pool[i].style.display='none'}
 const groundLab=(a,b)=>groundAt(a,b)+(camAlt<6000?90:0)
@@ -764,7 +769,7 @@ const toast=(t,ms=2600)=>{const e=$('#toast');e.textContent=t;e.classList.add('o
 const begin=f=>{closePanels();fullscreen();startSound();f()}
 $('#mFly').onclick=()=>begin(()=>{setMode('fly');if(!seenHelp())help()});document.querySelectorAll('[data-race]').forEach(b=>b.onclick=()=>begin(()=>startRace(b.dataset.race)));document.querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>begin(()=>startGame(b.dataset.region)))
 const seenHelp=()=>{try{const s=localStorage.whooshHelp;localStorage.whooshHelp=1;return s}catch(e){return false}}
-const closePanels=()=>{gearBar(false);$('#pop').hidden=$('#clue').hidden=true;$('#skyP').hidden=true;$('#help').hidden=true;$('#find').hidden=true;$('#rinks').hidden=true}
+const closePanels=()=>{gearBar(false);$('#pop').hidden=$('#clue').hidden=true;$('#skyP').hidden=true;$('#help').hidden=true;$('#find').hidden=true;$('#rinks').hidden=true;$('#finds').hidden=true}
 const chips=()=>{for(const[id,k,l]of[['#cT','time',TIMES],['#cW','weather',WNAMES],['#cS','season',SEASONS]])$(id).replaceChildren(...Object.entries(l).map(([v,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',SKY[k]===v);b.onclick=()=>{SKY.set(k,v);chips()};return b}))}
 function cycle(k,l){if(mode==='show')return;const a=Object.keys(l),v=a[(a.indexOf(SKY[k])+1)%a.length];SKY.set(k,v);toast(l[v]);if(!$('#skyP').hidden)chips()}
 function ways(){for(const id of['#fWay','#rWay'])$(id).replaceChildren(...[[1,'Fly me there'],[2,'Show me the arrow']].map(([v,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-pressed',AIM.way===v);b.onclick=()=>{AIM.way=v;saveAim();ways()};return b}))}
@@ -787,10 +792,19 @@ function gust(k=1){if(!au||!sound||mode==='menu')return;const t=au.currentTime,s
 function hum(){if(!au)return;const low=1-smooth(4,60,S.alt-(S.floor||S.gnd)),v=S.ground||DR.on?0:clamp(smooth(5,900,S.speed)*(1+low*.7),0,1.3),t=au.currentTime;wind.gain.setTargetAtTime(sound&&mode!=='menu'&&mode!=='show'&&!document.hidden?.05+v*.9:0,t,.2);bpf.frequency.setTargetAtTime(170+v*820+low*S.speed*1.2+Math.abs(bank)*260,t,.12)}
 
 /* ===== cars ===== */
-const carBtn=()=>{const b=$('#bCar'),t=mode!=='fly'?'':DR.on?'Get out':DR.near?'Drive':'';if(b.t!==t){b.t=t;b.hidden=!t;b.textContent=t;b.classList.toggle('out',DR.on);document.body.classList.toggle('near',t==='Drive')}}
+const carBtn=()=>{const b=$('#bCar'),t=mode!=='fly'?'':DR.on?'Get out':DR.near?'Drive':'';if(b.t!==t){b.t=t;b.hidden=!t;b.textContent=t;b.classList.toggle('out',DR.on);document.body.classList.toggle('near',t==='Drive')}const on=mode==='fly'&&DR.on,s=$('#bSeat'),f=$('#bFix');s.hidden=!on;f.hidden=!on||DR.dmg<.12;const l=DR.inside?'Outside':'Sit inside';if(s.textContent!==l)s.textContent=l}
+$('#bSeat').onclick=e=>{e.currentTarget.blur();DR.sit();carBtn()};$('#bFix').onclick=e=>{e.currentTarget.blur();DR.repair();carBtn()}
 $('#bCar').onclick=e=>{e.currentTarget.blur();startSound();DR.on?DR.leave():DR.near&&DR.enter(DR.near)}
 $('#bNear').onclick=()=>{closePanels();if(mode!=='fly')return;if(DR.on){DR.rescue();return}const go=()=>{const c=[...DR.cars].sort((a,b)=>(a.d||1e9)-(b.d||1e9))[0];if(!c)return false;flyTo(c.la/DEG,c.lo/DEG,()=>{const o=DR.cars.find(k=>k.id===c.id)||c,B=basisOf(o.la,o.lo),f=add(mul(B.n,Math.cos(o.an)),B.e,Math.sin(o.an)),g=groundAt(o.la,o.lo),q=add(add(mul(B.u,R+g),f,-10),cross(f,B.u),-4.5),l=len(q);S.p=mul(q,1/l);[S.lat,S.lon]=geo(S.p);S.f=norm(add(f,S.p,-dot(f,S.p)));S.alt=g+5;S.v=[0,0,0];S.speed=0;S.pitch=-.3;S.fresh=true;toast(TOUCH?'Tap Drive to get in':'Press E to get in',3200)});return true}
   if(!go()){toast('Looking for a car. Fly lower, over a town or a road',2600);let n=0;const t=setInterval(()=>{if(mode!=='fly'||DR.on||S.auto||go()||++n>10)clearInterval(t)},600)}}
+
+/* ===== stop and look around ===== */
+const tone2=(l,v=.09)=>{if(!au||!sound)return;l.forEach(([f,at])=>{const t=au.currentTime+at,o=au.createOscillator(),g=au.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(au.destination);o.start(t);o.stop(t+.4)})}
+const DS=makeDiscover({S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,locked:()=>!!document.pointerLockElement,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
+  project:(la,lo,h)=>{const d=add(mul(dirOf(la,lo),R+h),camPos,-1);if(dot(d,camLook)<=0||camAlt>8000&&len(d)>Math.sqrt(2*R*camAlt)*.97)return null;const v=V3(d).project(cam);return{x:(v.x+1)/2*VW,y:(1-v.y)/2*VH}}})
+const lookFree=()=>mode==='fly'&&!RC.on&&!S.auto&&!S.globe&&!MP.big&&ready&&['#help','#find','#rinks','#skyP','#pop','#clue','#finds'].every(q=>$(q).hidden)
+$('#bFinds').onclick=()=>{openPanel('#finds');DS.album()};$('#fClose').onclick=()=>closePanels();$('#bReal').onclick=()=>DS.unlock?.()
+cv.addEventListener('pointerdown',()=>{if(document.pointerLockElement&&DS.aim)DS.openCard(DS.aim.q)})
 
 /* ===== HUD ===== */
 const fmtSpeed=v=>{const k=v*3.6;return k<1000?Math.round(k)+' km/h':k<36000?(Math.round(k/10)*10).toLocaleString('en')+' km/h':(v/1000).toFixed(v>1e5?0:1)+' km/s'}
@@ -810,7 +824,7 @@ function adapt(f){const now=performance.now();if(want.length>12||now<6000)return
 ren.autoClear=false
 // the night extras: 2 glow and mirror, 1 glow only, 0 none. Slow devices step down by themselves
 let NQ=2;const night=makeNight(ren,U,LOW)
-function draw(){ren.clear();ren.render(scene,cam);if(mode==='show'){night.off();return}
+function draw(){ren.clear();ren.render(scene,cam);DR.post();if(mode==='show'){night.off();return}
   const nk=SKY.nite*(1-smooth(20000,45000,camAlt)),wm2=DR.on?smooth(.15,.6,U.uWet.value):0,ng=NQ>0&&(nk>.06||wm2>.05);if(ng)night.grab(cam,NQ>1?Math.max(nk,wm2):0);else if(night.ready())night.off();drawFront();if(ng)night.lay(nk*.72)}
 function drawFront(){
   if(cam.near>.9||inView()){const n=cam.near,f=cam.far;cam.near=inView()?.12:.6;cam.far=400;cam.updateProjectionMatrix();ren.clearDepth();ren.render(front,cam);cam.near=n;cam.far=f;cam.updateProjectionMatrix()}else ren.render(front,cam)}
@@ -822,8 +836,8 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   step(dt);S.gnd=groundAt(S.lat,S.lon);if(mode==='show'){[S.lat,S.lon]=geo(S.p)}camera(dt)
   if(frames%3===0){stream(now)}if(frames%12===1){details(now)}if(frames%9===2)landmarks(now);if(now-RK.at>420){RK.at=now;rinkScan(now)}
   place(now,dt);aimDraw(now);rinkDraw();hallTick(now);if(!frame.skip)draw()
-  if(frames%2)labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);if(mode==='show')photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'){minimap();if(frames%4<2)mapInfo()}aimCard();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3)&&!MP.big;document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
+  DS.tick(now,dt,lookFree());if(frames%2)labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);if(mode==='show')photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'){minimap();if(frames%4<2)mapInfo()}aimCard();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3)&&!MP.big;document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
   if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);setMode('menu');document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={DR,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView,setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,PLACES,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+if(Q.has('debug')||Q.has('manual'))window.W={DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView,setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,PLACES,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,startGame,goSeek,guess,nextRound,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

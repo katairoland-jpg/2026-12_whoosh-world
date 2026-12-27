@@ -7,6 +7,13 @@ const KEYS=[
   [ .02,[1.,.66,.52],[.62,.52,.84],[.24,.34,.76],[.62,.54,.66],[1.0,.60,.40],[1.,.45,.22]],
   [ .16,[1.,.84,.66],[.52,.72,.98],[.18,.50,.94],[.70,.64,.66],[1.36,1.02,.68],[.9,.5,.2]],
   [ .42,[.77,.93,1.],[.30,.74,1.],[.10,.55,.98],[.70,.70,.70],[1,1,1],[0,0,0]]]
+// natural colours for driving, the same columns
+const KREAL=[
+  [-.30,[.085,.11,.19],[.045,.065,.14],[.014,.024,.07],[.25,.29,.41],[.33,.41,.58],[0,0,0]],
+  [-.12,[.36,.30,.42],[.17,.20,.40],[.06,.10,.26],[.40,.40,.54],[.26,.23,.36],[.62,.25,.20]],
+  [ .02,[.94,.64,.44],[.56,.51,.62],[.20,.30,.53],[.55,.52,.62],[1.10,.60,.30],[1.,.42,.15]],
+  [ .16,[.94,.84,.71],[.55,.68,.83],[.19,.38,.68],[.64,.65,.70],[1.34,1.02,.68],[.75,.42,.16]],
+  [ .42,[.79,.87,.93],[.40,.61,.86],[.12,.31,.64],[.70,.72,.76],[1.16,1.10,1.0],[0,0,0]]]
 export const WEATHER={
   clear:{cov:.40,grey:0,rain:0,snow:0,fog:0,dark:0,storm:0},
   cloudy:{cov:.86,grey:.55,rain:0,snow:0,fog:.05,dark:.06,storm:0},
@@ -44,7 +51,7 @@ export function makeSky({noFlash,onLive,onBolt}){
     s.wet+=((w.rain>.4?1:0)-s.wet)*(1-Math.exp(-dt/(w.rain>.4?9:26)));s.cover+=((w.snow>.6||s.weather==='real'&&s.lying?1:0)-s.cover)*(s.first?1:1-Math.exp(-dt/(w.snow>.6?13:20)))
     s.bow+=((s.wet>.35&&w.rain<.35&&u>.1?1:0)-s.bow)*(1-Math.exp(-dt/4))
     // colours for this sun height
-    let i=0;while(i<KEYS.length-2&&u>KEYS[i+1][0])i++;const a=KEYS[i],b=KEYS[i+1],t=cl((u-a[0])/(b[0]-a[0])),c=[1,2,3,4,5,6].map(k=>mix(a[k],b[k],t))
+    let i=0;while(i<KEYS.length-2&&u>KEYS[i+1][0])i++;const a=KEYS[i],b=KEYS[i+1],t=cl((u-a[0])/(b[0]-a[0])),c=[1,2,3,4,5,6].map(k=>s.real>0?mix(mix(a[k],b[k],t),mix(KREAL[i][k],KREAL[i+1][k],t),s.real):mix(a[k],b[k],t))
     const lum=(c[0][0]*.3+c[0][1]*.5+c[0][2]*.2)*(1-W.dark),g=W.grey,sp=space
     s.fog=mix(mix(c[0].map(v=>v*(1-W.dark)),[.80*lum,.89*lum,.97*lum],g*.9),[.50,.82,1.],sp)
     s.mid=mix(c[1],[.66*lum,.76*lum,.87*lum],g*.88);s.top=mix(c[2],[.54*lum,.65*lum,.79*lum],g*.88)

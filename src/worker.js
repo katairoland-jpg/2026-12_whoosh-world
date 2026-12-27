@@ -72,12 +72,16 @@ const elevTile=(z,x,y)=>elevs.get(z+'/'+x+'/'+y,()=>keep(url(cfg.elev,z,x,y)).th
   return h}).catch(e=>{if(!okE&&++badE>5)return null;elevs.m.delete(z+'/'+x+'/'+y);throw e})) // no network: fail, the game asks again later. Heights blocked from the start: fly over flat land
 
 async function heights(z,x,y){ // sampler in world mercator 0..1
-  const ez=Math.min(ELEV_MAX,Math.max(0,z-2)),k=2**(z-ez),ex=Math.floor(x/k),ey=Math.floor(y/k),h=await elevTile(ez,ex,ey),n=2**ez
-  if(!h)return()=>0
+  const ez=Math.min(ELEV_MAX,Math.max(0,z-2)),k=2**(z-ez),ex=Math.floor(x/k),ey=Math.floor(y/k),n=2**ez
+  // tiles at the rim of a height picture also need its neighbours, otherwise the ground has a step there
+  const L=x%k===0?-1:0,Rt=(x+1)%k===0?1:0,Tp=y%k===0?-1:0,Bt=(y+1)%k===0?1:0,nb=Array(9).fill(null),load=[];for(let b=Tp;b<=Bt;b++)for(let a=L;a<=Rt;a++){if(ey+b<0||ey+b>=n)continue;load.push(elevTile(ez,((ex+a)%n+n)%n,ey+b).then(h=>{nb[(b+1)*3+a+1]=h},e=>{if(!a&&!b)throw e}))}
+  await Promise.all(load);const h=nb[4];if(!h)return()=>0
+  const px=(i,j)=>{const a=i<0?-1:i>255?1:0,b=j<0?-1:j>255?1:0;if(a||b){const q=nb[(b+1)*3+a+1];if(q)return q[(j-b*256)*256+i-a*256];i=i<0?0:i>255?255:i;j=j<0?0:j>255?255:j}return h[j*256+i]}
   return(mx,my)=>{let u=(mx*n-ex)*256-.5,v=(my*n-ey)*256-.5
-    u=u<0?0:u>254.999?254.999:u;v=v<0?0:v>254.999?254.999:v
-    const i=u|0,j=v|0,a=u-i,b=v-j,o=j*256+i
-    return(h[o]*(1-a)+h[o+1]*a)*(1-b)+(h[o+256]*(1-a)+h[o+257]*a)*b}}
+    u=u<-1?-1:u>255.999?255.999:u;v=v<-1?-1:v>255.999?255.999:v
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
+    if(i<0||j<0||i>254||j>254)return(px(i,j)*(1-a)+px(i+1,j)*a)*(1-b)+(px(i,j+1)*(1-a)+px(i+1,j+1)*a)*b
+    const o=j*256+i;return(h[o]*(1-a)+h[o+1]*a)*(1-b)+(h[o+256]*(1-a)+h[o+257]*a)*b}}
 
 /* ---------- climate colours: what the ground looks like before the map is drawn on it ---------- */
 const DRY=[[23,5,11,24],[22,46,11,13],[31,60,7,13],[41,62,6,11],[42,100,6,16],[27,71,5,5],[-25,134,9,16],[-23,15,8,5],[-24,-69,9,3],[34,-114,7,8],[28,-105,6,5],[-42,-69,8,4],[-23,22,5,6],[39,-113,4,5],[9,46,5,4]]
@@ -487,7 +491,57 @@ async function detail({x,y,maxTrees,tall}){
   const res={tallN,lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
   return[res,[res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
+/* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
+const RANK={track:0,service:1,minor:2,raceway:2,busway:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7}
+async function roads({x,y}){
+  const z=14,n=2**z,[T,H]=await Promise.all([vectorTile(z,x,y),heights(z,x,y)]),c0=performance.now()
+  const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096,h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
+  const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX,ex=p=>(p-2048)*mk,ny=p=>(2048-p)*mk
+  const P=[],A=[],J=[],shoulder=[],asphalt=Array.from({length:8},()=>[]),qP=[],qN=[],qC=[],qA=[],qI=[]
+  const xyz=(px,py,h)=>{const la=latOf((y+py/4096)/n),lo=lonOf((x+px/4096)/n),cl=Math.cos(la),r=R+h;return[cl*Math.cos(lo)*r-cen[0],Math.sin(la)*r-cen[1],-cl*Math.sin(lo)*r-cen[2]]}
+  const V=(px,py,h,u,s,half,kind,e,c,rk,ln)=>{P.push(...xyz(px,py,h));A.push(u,s,half,kind);J.push(e,c,rk,ln);return P.length/3-1}
+  // small things beside the road use the house shader: normal in east/north/up, m: 0 plain, .4 metal
+  const quad=(q,nE,nN,nU,c,m)=>{const o=qP.length/3;for(const[a,b,h]of q){qP.push(...xyz(a,b,h));for(let k=0;k<3;k++)qN.push(127*(B.e[k]*nE+B.n[k]*nN+B.u[k]*nU));qN.push(0);qC.push(...c,255);qA.push(0,8,m)}qI.push(o,o+1,o+2,o,o+2,o+3)}
+  const box=(px,py,h,w,t,c,ux,uy,m=0)=>{const a=w/2/mk,q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[px+(ux*i-uy*j)*a,py+(uy*i+ux*j)*a]);for(let i=0;i<4;i++){const d=q[i],e=q[(i+1)%4],l=Math.hypot(e[0]-d[0],e[1]-d[1])||1;quad([[...d,h],[...e,h],[...e,h+t],[...d,h+t]],-(e[1]-d[1])/l*-1,-(e[0]-d[0])/l*-1,0,c,m)}quad(q.map(v=>[...v,h+t]),0,0,1,c,m)}
+  // how built-up each corner of the tile is
+  const TG=20,town=new Float32Array(TG*TG);for(const f of T.building||[]){const i=Math.floor((f.x0+f.x1)/8192*TG),j=Math.floor((f.y0+f.y1)/8192*TG);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(i+a>=0&&j+b>=0&&i+a<TG&&j+b<TG)town[(j+b)*TG+i+a]+=1}
+  const townAt=(px,py)=>town[Math.max(0,Math.min(TG-1,Math.floor(py/4096*TG)))*TG+Math.max(0,Math.min(TG-1,Math.floor(px/4096*TG)))]
+  const use=[];for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c];if(f.t!==2||k===undefined||f.p.brunnel==='tunnel')continue;for(const g of f.g)if(g.length>1)use.push({f,g,c,k,half:ROAD[c][0]*.55,deck:f.L*mk>=14})}
+  // junctions: points where more than two road ends meet. The markings stop there
+  const deg=new Map();for(const o of use)if(o.k>1)o.g.forEach((q,i)=>{const id=Math.round(q.x)*9000+Math.round(q.y);let a=deg.get(id);if(!a)deg.set(id,a=[]);a.push([o.k,o.half,i&&i<o.g.length-1?2:1])})
+  const RP=[],RO=[0],RM=[],spots=[]
+  for(const o of use){const{g,half,k,deck}=o,cut=[];let L=0;const ds=[0];for(let i=1;i<g.length;i++)ds.push(L+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y)*mk);if(L<1)continue
+    if(k>1)g.forEach((q,i)=>{const a=deg.get(Math.round(q.x)*9000+Math.round(q.y));if(!a||a.reduce((s,v)=>s+v[2],0)<3)return;let w=0,big=0;for(const v of a){if(v[1]>w)w=v[1];if(v[0]>=k)big+=v[2]}cut.push([ds[i],w+2.5,big>2?w+3:0])})
+    const e0=deck&&gh(g[0].x,g[0].y),e1=deck&&gh(g[g.length-1].x,g[g.length-1].y),ins=q=>q.x>0&&q.y>0&&q.x<4096&&q.y<4096,i0=ins(g[0]),i1=ins(g[g.length-1]),arch=Math.min(6,L*.045)
+    // the same arch as the bridge deck in detail()
+    const top=(px,py,s)=>deck?Math.max(i0&&i1?e0+(e1-e0)*s/L+arch*Math.sin(Math.PI*s/L):i0?e0+6*ss(0,60,s):i1?e1+6*ss(0,60,L-s):gh(px,py)+7,gh(px,py)+.35)+.28:gh(px,py)
+    const at=[];for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],l=ds[i+1]-ds[i];if(l<.02)continue;const m=Math.max(1,Math.ceil(l/9));for(let q=0;q<m;q++)at.push([a.x+(b.x-a.x)*q/m,a.y+(b.y-a.y)*q/m,ds[i]+l*q/m])}at.push([g[g.length-1].x,g[g.length-1].y,L])
+    let prev=null,run=[],rail=[null,null];const flush=()=>{if(run.length>1){for(const q of run)RP.push(ex(q[0]),ny(q[1]),q[2]);RO.push(RP.length/3);RM.push(half,k,deck?1:0,o.f.p.oneway?1:0)}run=[]}
+    for(let i=0;i<at.length;i++){const[px,py,s]=at[i];if(px<-24||py<-24||px>4120||py>4120){prev=null;rail=[null,null];flush();continue}
+      const a=at[Math.max(0,i-1)],b=at[Math.min(at.length-1,i+1)],d1=[px-a[0],py-a[1]],d2=[b[0]-px,b[1]-py],l1=Math.hypot(...d1)||1,l2=Math.hypot(...d2)||1;let dx=(i?d1[0]/l1:0)+(i<at.length-1?d2[0]/l2:0),dy=(i?d1[1]/l1:0)+(i<at.length-1?d2[1]/l2:0);const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
+      const mt=i&&i<at.length-1?Math.min(1.35,1/Math.max(.5,Math.abs(d1[0]/l1*dx+d1[1]/l1*dy))):1 // wider in a bend, so the ribbon keeps its width
+      let e=1,c=1;for(const q of cut){const d=Math.abs(s-q[0]);e=Math.min(e,ss(q[1],q[1]+1.2,d));if(q[2])c=Math.min(c,ss(q[2],q[2]+1.2,d))}
+      const W=half/mk*mt,X=(half+1.5)/mk*mt,pt=o=>[px-dy*o,py+dx*o],h=top(px,py,s),hh=q=>deck?h:gh(q[0],q[1]),r=pt(W),q=pt(-W),r2=pt(X),q2=pt(-X),ln=o.f.p.oneway?k>5?3:k>3?2:1:0
+      const v=[V(...q2,hh(q2),-half-1.5,s,half,0,e,c,k,ln),V(...q,hh(q),-half,s,half,0,e,c,k,ln),V(...r,hh(r),half,s,half,0,e,c,k,ln),V(...r2,hh(r2),half+1.5,s,half,0,e,c,k,ln),V(...q,hh(q),-half,s,half,1,e,c,k,ln),V(px,py,h,0,s,half,1,e,c,k,ln),V(...r,hh(r),half,s,half,1,e,c,k,ln)]
+      if(prev){const p=prev;if(!deck)shoulder.push(p[0],p[1],v[1],p[0],v[1],v[0],p[2],p[3],v[3],p[2],v[3],v[2]);asphalt[k].push(p[4],p[5],v[5],p[4],v[5],v[4],p[5],p[6],v[6],p[5],v[6],v[5])}prev=v;run.push([px,py,h])
+      if(px<0||py<0||px>4096||py>4096)continue
+      const tw=townAt(px,py)
+      // guard rails where the land drops away beside the road, guide posts on open country roads
+      if(k>1&&!deck)for(const sd of[0,1]){const sg=sd?1:-1,o1=pt(sg*(half+.75)/mk),o2=pt(sg*(half+8)/mk),g1=gh(...o1),need=tw<6&&e>.9&&g1-gh(...o2)>2.1;if(need){box(...o1,g1-.2,.11,.92,[150,152,154],dx,dy,.4);const p=rail[sd];if(p&&s-p[3]<14){const nE=dy*sg,nN=dx*sg;for(const[a0,a1,t]of[[.46,.56,.5],[.56,.66,-.5],[.66,.78,.5]])quad([[p[0],p[1],p[2]+a0],[...o1,g1+a0],[...o1,g1+a1],[p[0],p[1],p[2]+a1]],nE*.8,nN*.8,t,[176,180,184],.4)}rail[sd]=[...o1,g1,s]}else rail[sd]=null
+        if(!need&&k>2&&k<7&&tw<3&&e>.9&&Math.floor(s/45)!==Math.floor((at[Math.max(0,i-1)][2])/45)){const o3=pt(sg*(half+.95)/mk),g3=gh(...o3);box(...o3,g3-.2,.12,.98,[238,238,234],dx,dy);box(...o3,g3+.78,.135,.17,[26,26,28],dx,dy);box(...o3,g3+.985,.12,.07,[238,238,234],dx,dy)}}
+      if(!deck&&k>1&&k<6&&e>.99&&s>14&&L-s>14)spots.push([px,py,dx,dy,half,k,tw,hash(Math.round(px),Math.round(py))])}
+    flush()}
+  // parked cars: beside the road, far from each other, never in a house
+  spots.sort((a,b)=>a[7]-b[7]);const cars=[],inB=(px,py)=>(T.building||[]).some(f=>f.t===3&&px>f.x0-3/mk&&px<f.x1+3/mk&&py>f.y0-3/mk&&py<f.y1+3/mk),inW=(px,py)=>(T.water||[]).some(f=>f.t===3&&px>f.x0&&px<f.x1&&py>f.y0&&py<f.y1&&f.g.reduce((c,r)=>c!==inRing(r,px,py),false))
+  for(const[px,py,dx,dy,half,k,tw,h]of spots){if(cars.length>=14)break;const gap=tw>4?230:430;if(cars.some(c=>Math.hypot(c[0]-px,c[1]-py)*mk<gap))continue
+    const o=(half+(tw>4?-.75:.35))/mk,qx=px-dy*o,qy=py+dx*o,g0=gh(qx,qy);if(qx<30||qy<30||qx>4066||qy>4066||inB(qx,qy)||inW(qx,qy)||Math.abs(gh(qx+dx*2/mk,qy+dy*2/mk)-gh(qx-dx*2/mk,qy-dy*2/mk))>.42||Math.abs(gh(qx-dy*2/mk,qy+dx*2/mk)-gh(qx+dy*2/mk,qy-dx*2/mk))>.42)continue
+    cars.push([qx,qy,g0,Math.atan2(dx,-dy),h])}
+  const cr=Float64Array.from(cars.flatMap(([a,b,h,an,q],i)=>[latOf((y+b/4096)/n),lonOf((x+a/4096)/n),h,an,hash(Math.round(a),Math.round(b)+i)]))
+  const wp=[],wr=[0],wf=[0];for(const f of T.water||[]){if(f.t!==3||f.p.brunnel==='tunnel')continue;for(const r of f.g){for(const q of r)wp.push(ex(q.x),ny(q.y));wr.push(wp.length)}wf.push(wr.length-1)}
+  const idx=Uint32Array.from([...shoulder,...asphalt.flat()]),res={cen,B,span:4096*mk,pos:Float32Array.from(P),rd:Float32Array.from(A),rj:Float32Array.from(J),idx,q:{pos:Float32Array.from(qP),nor:Int8Array.from(qN),col:Uint8Array.from(qC),aux:Float32Array.from(qA),idx:Uint32Array.from(qI)},rp:Float32Array.from(RP),ro:Uint32Array.from(RO),rm:Float32Array.from(RM),cars:cr,wp:Float32Array.from(wp),wr:Uint32Array.from(wr),wf:Uint32Array.from(wf),cpu:performance.now()-c0}
+  return[res,[res.pos,res.rd,res.rj,res.idx,res.q.pos,res.q.nor,res.q.col,res.q.aux,res.q.idx,res.rp,res.ro,res.rm,res.cars,res.wp,res.wr,res.wf].map(a=>a.buffer)]}
+
 onmessage=async({data:d})=>{
   if(d.init){({cfg,world,marks,shapes}=d);return}
-  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1,d.pol).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
+  const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='roads'?roads(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1,d.pol).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
   catch(e){postMessage({id:d.id,err:String(e&&e.stack||e)})}}

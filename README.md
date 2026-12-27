@@ -12,6 +12,9 @@ The day goes by on its own (a full day takes about 12 minutes) and the weather c
 ## Games
 Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over ten towns, cities or countries one after the other, best times are kept in the browser. The ground turns into a coloured country map for it (Natural Earth, internationally recognised borders).
 
+## Driving
+Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. The world changes to a natural look while you drive and back to the bright cartoon when you get out. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
+
 ## Controls
 | Key | What it does |
 |---|---|
@@ -22,6 +25,7 @@ Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over t
 | 1 to 4, wheel | Stroll, Cruise, Jet, Rocket |
 | G | Globe speed, one lap in 3 minutes |
 | R, N | Hockey rinks, fly to the next one. Land on the ice to tick it off |
+| E | Into a parked car and out. W gas, S brake, A D steer, Shift fast, Space handbrake |
 | F, L, M, H | Go to, names, sound, help |
 
 **Phone:** upright or sideways, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.

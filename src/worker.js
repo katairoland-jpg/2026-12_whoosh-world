@@ -2,6 +2,7 @@ import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
 import {PMTiles} from 'pmtiles'
+import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
 import {region,isMuslimStyle,MAT,tagColour,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
 import village from '../data/szentkiralyszabadja.json'
 import plotData from '../data/szentkiralyszabadja-plots.json'
@@ -72,6 +73,10 @@ const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ov.includes(
     for(const f of Bu)if(f.properties.has_parts)par[f.properties.id]=f.properties.class
     for(const f of P){parted.add(f.properties.building_id);add(f,ps,1)}for(const f of Bu)if(!(f.properties.has_parts&&parted.has(f.properties.id)))add(f,bs,0)
     return out})().catch(e=>{ovs.m.delete(x+'/'+y);return null}))
+// the picture of a whole detail tile, read as numbers: roof colours, and where trees stand
+const eyes=new LRU(6),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{const s=photoOf(land,z,x,y)||EOX,sat=s===EOX,up=sat?0:low?1:2,n=2**up,N=n*256,c=new OffscreenCanvas(N,N),g=c.getContext('2d',{willReadFrequently:true}),one=async(i,j)=>{const r=await fetch(cfg.sat?url(cfg.sat,z+up,x*n+i,y*n+j):picUrl(s,z+up,x*n+i,y*n+j));if(!r.ok)throw Error(r.status);const b=await createImageBitmap(await r.blob());g.drawImage(b,i*256,j*256,256,256);b.close()}
+    const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;return{d,N,sat,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
+const leafy=(c,sat)=>{const l=(c[0]*.3+c[1]*.6+c[2]*.1);return sat?l<54&&c[1]>=c[0]&&c[1]>c[2]+4:l<104&&l>18&&c[1]>=c[0]+2&&c[1]>c[2]+7},blank=c=>c[0]>250&&c[1]>250&&c[2]>250||c[0]+c[1]+c[2]<6
 const inTime=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(()=>s(null),ms))])
 
 let store=null,puts=0,okE=0,badE=0;try{store=caches.open('whoosh-heights-1')}catch(e){}
@@ -322,9 +327,9 @@ const ROOF=['#ee5230','#f2683a','#e0452f','#f57f45','#d8503c','#e95b52','#3f8fd0
 const TALL=['#4fc3f7','#7fd8ff','#5ce0d0','#ffe27a','#ff9d7a','#b7c4ff','#f4f8ff','#6fb6ff'].map(hex)
 const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
-async function detail({x,y,maxTrees,tall,ov,land}){
+async function detail({x,y,maxTrees,tall,ov,land,low}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
-  const z=14,n=2**z,[T0,H,OV]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&cfg.ov?inTime(overture(z,x,y),9000):null])
+  const z=14,n=2**z,[T0,H,OV,EY]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&cfg.ov?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null])
   const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
@@ -371,6 +376,9 @@ async function detail({x,y,maxTrees,tall,ov,land}){
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
     if(REG&&!p.own){if(ht<=38)wc=REG.w[rn*REG.w.length|0];if(rc!==FLAT[rn2*5|0])rc=REG.r[rn2*REG.r.length|0]}
     if(p.ov){if(p.wc)wc=p.wc;if(p.rc)rc=p.rc;else if(p.part&&p.wc&&(!p.rs||p.rs==='flat'))rc=p.wc.map(v=>v*.92)}
+    // the roof has the colour it has in the picture
+    if(EY&&!p.own&&!p.syn&&!p.rc&&A>(EY.sat?800:35)){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}const S=[];for(let j=0;j<6;j++)for(let i=0;i<6;i++){const X=x0+(x1-x0)*(i+.5)/6,Y=y0+(y1-y0)*(j+.5)/6;if(!inRing(o,X,Y))continue;const c=EY.at(X,Y);if(!blank(c)&&!leafy(c,EY.sat))S.push(c)}
+      if(S.length>4){S.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const m=S.slice(S.length*.4|0,Math.ceil(S.length*.85)),c=[0,1,2].map(i=>m.reduce((s,v)=>s+v[i],0)/m.length),k=EY.sat?.4:.8,l=(c[0]+c[1]+c[2])/3;rc=rc.map((v,i)=>Math.max(30,Math.min(245,v*(1-k)+((l+(c[i]-l)*1.25)*1.08+6)*k)))}}
     const slim=!p.ov&&h1>20&&h1<62&&mn===0&&A<95;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
     if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
@@ -511,6 +519,8 @@ async function detail({x,y,maxTrees,tall,ov,land}){
   for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);const wp=pick('water');line(wp,0,4);fill(wp,0)
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
   const md=g.getImageData(0,0,MS,MS).data,la=Math.abs(cla*57.3),cl=climate(cla*57.3,clo*57.3),dry=cl[0]>212&&cl[1]>170&&cl[2]>112&&cl[2]<150
+  // trees where the picture shows trees
+  if(EY)for(let j=0;j<MS;j++)for(let i=0;i<MS;i++){const o=(j*MS+i)*4,v=md[o];if(!v||T.vil&&v===200||v===215||v===222)continue;const c=EY.at((i+.5)*8,(j+.5)*8);if(blank(c))continue;const t=leafy(c,EY.sat);if(EY.sat){if(t&&v<230)md[o]=236;else if(!t&&v<=95)md[o]=v*.55}else md[o]=t?(v>250?255:240):v>250?110:Math.min(v,v===170?22:5)}
   const G=Math.round(4096*mk/6.6),cand=[]
   for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=hash(x*G+i,y*G+j),b=hash(y*G+j+99,x*G+i),px=(i+.15+a*.7)/G,py=(j+.15+b*.7)/G,v=md[((py*MS|0)*MS+(px*MS|0))*4]
     if(hash(i*7+x,j*13+y)*(dry&&v<200?1400:v>250?300:T.vil&&v===200?1150:v>150?480:900)<v&&!near(px*4096,py*4096))cand.push([px*4096,py*4096,a,b,v])}

@@ -1,3 +1,4 @@
+import {PD} from './store.js'
 // Stop and look around: the things you see become little marks you can tap. Peaks, rivers, lakes, towns, sights, animals and plants, all real and all of this place.
 // Names and heights come from the map, stories from Wikipedia, numbers from Wikidata, animals and plants from people's sightings on iNaturalist. Every source may fail, the rest still works.
 import {HU,L,T,dec} from './i18n.js'
@@ -27,7 +28,7 @@ export function facts(ent){const o={},c=ent?.claims||{},best=(p,unit)=>{const l=
 
 export function makeDiscover(X){const{S,$,TOUCH,dirOf,groundAt,run,countryAt,world}=X
   const D={items:[],show:false,on:true,aim:null,open:null,still:0,at:null,busy:0},chips=[],layer=$('#disc'),cache=new Map()
-  let found={};try{found=JSON.parse(localStorage.whooshFinds||'{}')}catch(_){}const save=()=>{try{localStorage.whooshFinds=JSON.stringify(found)}catch(_){}}
+  let found={};try{found=JSON.parse(PD.Finds||'{}')}catch(_){}const save=()=>{try{PD.Finds=JSON.stringify(found)}catch(_){}}
   const key=q=>q.kind+':'+(q.sci||q.en||q.name)+(q.kind==='animal'||q.kind==='plant'?'':':'+(q.la/DEG).toFixed(1)+','+(q.lo/DEG).toFixed(1)),count=()=>Object.keys(found).length
 
   /* ---------- what is around here ---------- */

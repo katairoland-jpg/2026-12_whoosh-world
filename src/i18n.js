@@ -10,9 +10,9 @@ if(HU){
 /* ---------- buttons, panels, help ---------- */
 put(`
 Discover the world=Fedezd fel a világot
-Fly and drive through the real-looking Earth=Repülj és vezess a valósághű Földön
+Fly anywhere. What you have earned looks real=Repülj bárhová. Amit megszereztél, valósághű
 Learn and play=Tanulj és játssz
-Find places, animals and countries in a cartoon world=Keress helyeket, állatokat és országokat a rajzfilmvilágban
+Pass tests and play games to earn new areas=Tesztekkel és játékokkal új területeket szerzel
 Level=Szint
 Challenges=Kihívások
 All games=Összes játék
@@ -35,7 +35,21 @@ Not now=Most nem
 Rivers=Folyók
 Mountains=Hegyek
 is for travelling: fly, walk and drive where you like.=az utazásé: repülj, sétálj és vezess, ahol csak akarsz.
-has the games. The purple marks on the map are challenges: tap one, play it in the cartoon world, then your trip goes on.=alatt vannak a játékok. A lila jelek a térképen kihívások: koppints egyre, játszd le a rajzfilmvilágban, aztán folytatódik az utad.
+has the tests and games. Every area of the world has four badges: geography, nature, famous places, geology. The first one opens the real look there, all four open driving. The purple marks on the map are challenges.=alatt vannak a tesztek és a játékok. A világ minden területének négy jelvénye van: földrajz, élővilág, híres helyek, geológia. Az első a valósághű képet nyitja meg ott, mind a négy a vezetést. A lila jelek a térképen kihívások.
+Players=Játékosok
+Name=Név
+Picture=Kép
+A nickname, not your full name=Becenév, ne a teljes neved
+Home area, open from the start=Otthon, már az elején nyitva
+County, province or country=Vármegye, tartomány vagy ország
+Start=Rajt
+Saved in this browser only. Nothing is sent anywhere.=Csak ebben a böngészőben mentjük. Sehová nem küldünk semmit.
+Delete this player=Játékos törlése
+Areas=Területek
+Other areas=Más területek
+Badges=Jelvények
+Badges here=Jelvények itt
+Badges of this area=A terület jelvényei
 Forward, back and sideways. Push it far past its edge for a boost=Előre, hátra és oldalra. Told jóval a szélén túlra, és gyorsítasz
 Go to a place, challenges nearby=Ugrás egy helyre, kihívások a közelben
 Direction arrow, names, sound=Iránynyíl, nevek, hang

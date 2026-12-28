@@ -2,9 +2,30 @@
 
 The real globe in the browser: real streets, buildings, rivers and hills, streamed live while you fly.
 
-Two modes:
-- **Discover the world:** real-looking. Fly, walk and drive where you like. You only see the view, nobody in front of you. Purple marks on the map are challenges.
-- **Learn and play:** a bright cartoon world with four games, three levels and stars.
+Education is the goal, the game is what you earn.
+
+- **Learn and play:** tests, games and stars in a bright cartoon world.
+- **Discover the world:** fly anywhere. What you have earned looks real, the rest stays a cartoon.
+
+## Earn the world
+The world is cut into about 3,500 areas: counties, provinces, states (`src/areas.js`, `data/areas.json`, built by `tools/areas.mjs` from Natural Earth). Each area has four badges: geography, nature, famous places, geology. A badge is a test of 5 questions about that area, 4 must be right.
+- first badge: the real look opens there
+- all four: driving opens there
+- the home area of a player is open from the start
+
+Where the questions come from (`src/unlock.js`):
+- geography: neighbours, outlines, towns, rivers, lakes, sizes, all from `data/areas.json`, works without other servers
+- nature: real sightings from iNaturalist, plus `src/learn-data.js` and `src/bank.js`
+- famous places: Wikipedia articles inside the area, plus `src/places.js`
+- geology: rock maps from Macrostrat (CC BY 4.0), peaks and landscapes, plus `src/bank.js`
+- Hungarian counties: own list of places, nature and rocks in `src/bank.js`
+
+If a server does not answer, the test uses the built-in questions.
+
+## Players and saving
+Several players can share a device, each with a nickname, a picture, a home area, a level and own settings. Points, badges, visited areas, finds, stars and records belong to the player. Everything is in the browser (`src/store.js`), nothing is sent anywhere.
+
+Ready for an online login: a player is one plain object with a version and a time, `merge()` joins two copies without losing anything, and `CLOUD` in `src/store.js` is the one place to connect a server (`pull`, `push`). Before that: only nicknames, no e-mail or birthday for children, and consent of a parent where the law asks for it (GDPR). Badges are checked in the browser, so a server must check them again if they ever count for more than fun.
 
 ## Run it
 - **Computer:** double-click `docs/index.html`. Needs internet.
@@ -44,7 +65,7 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 | 1 to 4, wheel | Stroll, Cruise, Jet, Rocket |
 | G | Globe speed, one lap in 3 minutes |
 | R, N | Hockey rinks, fly to the next one. Land on the ice to tick it off |
-| E | Into a parked car and out. W gas, S brake, A D steer, Shift fast, Space handbrake |
+| E | Into a parked car and out, where you have all four badges. W gas, S brake, A D steer, Shift fast, Space handbrake |
 | F, J | Go to a place, challenges |
 | L, M, H | Names, sound, help |
 

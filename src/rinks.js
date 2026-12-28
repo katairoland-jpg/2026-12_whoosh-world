@@ -1,3 +1,4 @@
+import {PD} from './store.js'
 import {countries} from './countries.js'
 import hungary from '../data/hungary-rinks.json'
 // Ice rinks of the world, straight from OpenStreetMap. Each region is asked for once and then kept in the browser for 60 days.
@@ -23,8 +24,8 @@ export function digest(els){const R=[]
 export const Rinks={list:[],grid:new Map(),total:0,done:0,of:Object.keys(BOX).length,now:'',failed:0,version:0,countries:new Map()}
 const cell=(la,lo)=>Math.floor(la*2)*1000+Math.floor(lo*2),id=(la,lo)=>Math.round(la*1e4)+','+Math.round(lo*1e4)
 export const near=(la,lo,span=1)=>{const o=[];for(let j=-span;j<=span;j++)for(let i=-span;i<=span;i++){const g=Rinks.grid.get(cell(la+j/2,lo+i/2));if(g)o.push(...g)}return o}
-let seen=new Set();try{seen=new Set(JSON.parse(localStorage.whooshRinks||'[]'))}catch(e){}
-export const visit=r=>{r.v=1;seen.add(r.id);try{localStorage.whooshRinks=JSON.stringify([...seen])}catch(e){}Rinks.version++}
+let seen=new Set();try{seen=new Set(JSON.parse(PD.Rinks||'[]'))}catch(e){}
+export const visit=r=>{r.v=1;seen.add(r.id);try{PD.Rinks=JSON.stringify([...seen])}catch(e){}Rinks.version++}
 export const visited=()=>Rinks.list.reduce((s,r)=>s+(r.v?1:0),0)
 function take(rows){for(const[n,la,lo,f,br,L,W]of rows){const c=Math.cos(la*D);let hit=null;for(const q of near(la,lo))if(Math.hypot((q.la-la)*111320,(q.lo-lo)*111320*c)<(q.arena?170:90)){hit=q;break}
     if(hit){hit.f|=f;if(L&&!hit.L&&!hit.arena)Object.assign(hit,{br,L,W,la,lo});continue} // several sheets in one venue count once

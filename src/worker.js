@@ -520,7 +520,9 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
   const md=g.getImageData(0,0,MS,MS).data,la=Math.abs(cla*57.3),cl=climate(cla*57.3,clo*57.3),dry=cl[0]>212&&cl[1]>170&&cl[2]>112&&cl[2]<150
   // trees where the picture shows trees
-  if(EY)for(let j=0;j<MS;j++)for(let i=0;i<MS;i++){const o=(j*MS+i)*4,v=md[o];if(!v||T.vil&&v===200||v===215||v===222)continue;const c=EY.at((i+.5)*8,(j+.5)*8);if(blank(c))continue;const t=leafy(c,EY.sat);if(EY.sat){if(t&&v<230)md[o]=236;else if(!t&&v<=95)md[o]=v*.55}else md[o]=t?(v>250?255:240):v>250?110:Math.min(v,v===170?22:5)}
+  // tinted or leafless pictures show no green at all: then the map decides alone
+  let gr=0;if(EY)for(let j=4;j<4096;j+=32)for(let i=4;i<4096;i+=32)gr+=leafy(EY.at(i,j),EY.sat)?1:0
+  if(EY&&(EY.sat||gr>650))for(let j=0;j<MS;j++)for(let i=0;i<MS;i++){const o=(j*MS+i)*4,v=md[o];if(!v||T.vil&&v===200||v===215||v===222)continue;const c=EY.at((i+.5)*8,(j+.5)*8);if(blank(c))continue;const t=leafy(c,EY.sat);if(EY.sat){if(t&&v<230)md[o]=236;else if(!t&&v<=95)md[o]=v*.55}else md[o]=t?(v>250?255:240):v>250?110:Math.min(v,v===170?22:5)}
   const G=Math.round(4096*mk/6.6),cand=[]
   for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=hash(x*G+i,y*G+j),b=hash(y*G+j+99,x*G+i),px=(i+.15+a*.7)/G,py=(j+.15+b*.7)/G,v=md[((py*MS|0)*MS+(px*MS|0))*4]
     if(hash(i*7+x,j*13+y)*(dry&&v<200?1400:v>250?300:T.vil&&v===200?1150:v>150?480:900)<v&&!near(px*4096,py*4096))cand.push([px*4096,py*4096,a,b,v])}

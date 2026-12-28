@@ -46,6 +46,9 @@ Levels: easy (6 and up), medium (10 and up), expert. Up to 3 stars for each topi
 
 Code: `src/play.js` games, hub, challenges. `src/learn-data.js` what there is to learn. `tools/courses.mjs` finds the river courses on the world map and writes `data/courses.json`. Country sizes are computed from the outlines (Natural Earth), so they differ a little from official numbers.
 
+## Flower meadows
+In the real look, meadows bloom: 16 real species, by region (Central Europe, Mediterranean, high mountains, North America, Asia, Australia). Stop next to them and they become cards to guess. Code: `src/flowers.js`. All flowers are one draw call of 6 triangles each (65,000 on a computer, 13,000 on a phone). The grid walks with you and every flower comes from a hash of its place, so nothing is stored. Far away they are fewer but bigger. A small picture of the ground from above says how high it is and where it is green. None in winter, few in autumn.
+
 ## Driving
 Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 

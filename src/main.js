@@ -21,6 +21,7 @@ import {makeDrive} from './drive.js'
 import {makeDiscover} from './discover.js'
 import {makeMirror} from './mirror.js'
 import {makeFalls} from './falls.js'
+import {makeFlowers} from './flowers.js'
 import workerSrc from 'worker-src'
 
 // shapes that cross the date line are unrolled and drawn on both sides, otherwise they smear across the whole map
@@ -369,6 +370,7 @@ function landmarks(now){for(const m of marks){const d=len(add(mul(m.dir,R+S.gnd)
 /* ===== waterfalls, and the shore in the water ===== */
 const FL=makeFalls({U,FOG,TOON,CSH,REAL,LOW,world3,groundAt}),MIR=makeMirror({ren,scene,cam,U,LOW,keep:[world3]})
 /* ===== clouds, balloons, sky ===== */
+const FLW=makeFlowers({ren,U,FOG,LOW,S,groundAt});scene.add(FLW.mesh)
 const CLD=makeClouds({U,FOG,max:Math.round(G.clouds*2.4)}),clouds=CLD.mesh;scene.add(clouds)
 let cloudList=[],cloudAt=0
 function cloudCells(){const dl=.045,la0=Math.floor(S.lat/DEG/dl),span=LOW?7:10,a=[];for(let j=-span;j<=span;j++){const r=la0+j,cl=Math.max(.05,Math.cos(r*dl*DEG)),dn=dl/cl,c0=Math.floor(S.lon/DEG/dn);for(let i=-span;i<=span;i++){const c=c0+i,h=hash(r,c),cv=SKY.W?SKY.W.cov:.42;if(h>cv)continue;const puff=Math.min(1,(cv-h)/.05)*(1+.35*smooth(.6,1,cv));const h2=hash(c,r+7),h3=hash(r*3+1,c*5),la=(r+h2)*dl*DEG,lo=(c+h3)*dn*DEG,al=2100+h2*1500+(la0>60?-300:0),d=dirOf(la,lo);a.push({c:mul(d,R+al),s:(520+(h%.5)*1700)*puff,r:h3*6.28,al})}}
@@ -600,6 +602,7 @@ function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>
       if(o.bl){o.visible=false;for(const m of o.bl){rel(m,d.cen);const q=m.sk=len(add(add(d.cen,m.mid),c,-1)),fl=RT?2:q>(LOW?170:250);if(m.far1!==fl)if(fl===2)leafy(m,d,o.nearIx);else{if(m.tm)m.material=m.tm;m.far1=fl;const b=(fl?TREES_FAR:TREES)[o.nearIx],g=m.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const k=RT?Math.max(.7,treeQ):treeQ*(1-.5*smooth(330,700,q)-.3*smooth(700,1300,q));m.geometry.instanceCount=Math.ceil(m.total*k);m.material.uniforms.fat.value=1+.75*(1-Math.min(1,k))}}
       else if(RT)o.geometry.instanceCount=o.total;else{const n=Math.min(o.total,G.far)*treeQ*(1-.3*smooth(1500,3000,di));o.geometry.instanceCount=Math.ceil(n);o.material.uniforms.fat.value=1+.95*(1-Math.min(1,n/o.total))}}}}
   for(const m of marks)if(m.mesh&&m.cen){const t=(now-m.t0)/900;m.grow.value=t>=1?1:1-Math.pow(1-t,3);const vs=isBird()&&!m.ends&&!m.arena?1+.42*smooth(24,110,m.hgt):1;m.vs+=(vs-m.vs)*(1-Math.exp(-dt*3));if(Math.abs(vs-m.vs)<.002)m.vs=vs;m.mesh.matrix.copy(m.rot).scale(VSC.set(1,m.vs,1)).setPosition(m.cen[0]-c[0],m.cen[1]-c[1],m.cen[2]-c[2]);m.mesh.matrixWorldNeedsUpdate=true}
+  if(FLW){const q=U.uSea.value;FLW.step(now,c,shown.map(n=>n.mesh).concat(pieces.map(o=>o.mesh)),RU.uReal.value>.5&&mode==='fly'&&!S.globe&&camAlt-S.gnd<90&&S.speed<75&&QL.det>.5,DR.on,1-.75*q.x-q.z)}
   FL.place(c);DR.place(now,dt,c,basisOf(S.lat,S.lon));life.dense(RU.uReal.value>.5&&QL.det>.6);
   const ca=1-smooth(14000,30000,camAlt);clouds.visible=ca>0;let puffy=0
   if(ca>0){if(now-cloudAt>400){cloudAt=now;cloudCells()}CLD.CU.uCt.value.set(...SKY.tint);if(frames%2||!clouds.geometry.instanceCount)CLD.fill(cloudList,c,up,ca*(1-.9*smooth(.15,.8,SKY.W.fog*(1-SKY.W.rain)*(1-SKY.W.snow))),SKY.grey);for(const q of cloudList){const x=q.c[0]-c[0],y=q.c[1]-c[1],z=q.c[2]-c[2],d=Math.hypot(x,y,z);if(d>q.s)break;const v=x*up[0]+y*up[1]+z*up[2],hd=Math.sqrt(Math.max(0,d*d-v*v));puffy=Math.max(puffy,1-Math.hypot(hd/(q.s*.60),v/(q.s*.30)))}}
@@ -841,8 +844,9 @@ $('#bNear').onclick=()=>{closePanels();if(mode!=='fly')return;if(DR.on){DR.rescu
 
 /* ===== stop and look around ===== */
 const tone2=(l,v=.09)=>{if(!au||!sound)return;l.forEach(([f,at])=>{const t=au.currentTime+at,o=au.createOscillator(),g=au.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(au.destination);o.start(t);o.stop(t+.4)})}
-const DS=makeDiscover({falls:FL.list,goFall:n=>{const f=FL.list.find(q=>q.name===n);f&&goFall(f);return!!f},S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,locked:()=>!!document.pointerLockElement,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
+const DS=makeDiscover({flowers:()=>FLW.near(DS_head()),falls:FL.list,goFall:n=>{const f=FL.list.find(q=>q.name===n);f&&goFall(f);return!!f},S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,locked:()=>!!document.pointerLockElement,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
   project:(la,lo,h)=>{const d=add(mul(dirOf(la,lo),R+h),camPos,-1);if(dot(d,camLook)<=0||camAlt>8000&&len(d)>Math.sqrt(2*R*camAlt)*.97)return null;const v=V3(d).project(cam);return{x:(v.x+1)/2*VW,y:(1-v.y)/2*VH}}})
+const DS_head=()=>{const B=basisOf(S.lat,S.lon),f=DR.on?DR.F||S.f:S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))}
 const lookFree=()=>mode==='fly'&&!RC.on&&!S.auto&&!S.globe&&!MP.big&&ready&&PANELS.every(q=>$(q).hidden)&&realm==='world'
 $('#bFinds').onclick=()=>{openPanel('#finds');DS.album()};$('#fClose').onclick=()=>closePanels();$('#bReal').onclick=()=>DS.unlock?.()
 cv.addEventListener('pointerdown',()=>{if(document.pointerLockElement&&DS.aim)DS.openCard(DS.aim.q)})
@@ -887,4 +891,4 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={toHub,home,get realm(){return realm},set realm(v){realm=v},FL,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},get trip(){return trip},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+if(Q.has('debug')||Q.has('manual'))window.W={toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},get trip(){return trip},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

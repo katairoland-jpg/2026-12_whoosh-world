@@ -1,6 +1,8 @@
 import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
+import {PMTiles} from 'pmtiles'
+import {region,isMuslimStyle,MAT,tagColour,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
 import village from '../data/szentkiralyszabadja.json'
 import plotData from '../data/szentkiralyszabadja-plots.json'
 import {R,C,EX,latOf,lonOf,mxOf,myOf,dirOf,basisOf,hash} from './geo.js'
@@ -60,6 +62,17 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       a.push(o)}}
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
+
+// Overture Maps: the same buildings with their real roof forms, colours, materials and parts. If it does not answer, the simple ones stay
+const ovs=new LRU(10);let ovP=null
+const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ov.includes('{z}')){const r=await get(url(cfg.ov,z,x,y));b=r&&await r.arrayBuffer()}else{ovP??=new PMTiles(cfg.ov);b=(await ovP.getZxy(z,x,y))?.data}
+    if(!b||!b.byteLength)return[];const t=new VectorTile(new PbfReader(new Uint8Array(b))),out=[],parted=new Set(),par={},L=n=>{const l=t.layers[n],o=[];if(l)for(let i=0;i<l.length;i++)o.push(l.feature(i));return[o,l?4096/l.extent:1]}
+    const[P,ps]=L('building_part'),[Bu,bs]=L('building');const add=(f,s,part)=>{const q=f.properties;if(q.is_underground||f.type!==3||q.level<0)return;const g=f.loadGeometry();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of g)for(const p of r){p.x*=s;p.y*=s;if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
+      out.push({p:{ov:1,part,render_height:q.height||(q.num_floors?q.num_floors*3.15+(q.roof_height||1):0),render_min_height:q.min_height||(q.min_floor?q.min_floor*3.15:0),floors:q.num_floors,rs:q.roof_shape||(!part&&/^(church|chapel|cathedral|barn|farm|house|detached)$/.test(q.class||'')&&!q.is_underground&&/^(church|chapel|cathedral)$/.test(q.class)?'gabled':undefined),rhh:q.roof_height,rd:q.roof_direction,ro:q.roof_orientation,rc:tagColour(q.roof_color)||MAT[q.roof_material],rm:q.roof_material,wc:tagColour(q.facade_color)||MAT[q.facade_material],wm:q.facade_material,cls:q.class||par[q.building_id],shape:q.roof_shape,sub:q.subtype},t:3,g,x0,y0,x1,y1})}
+    for(const f of Bu)if(f.properties.has_parts)par[f.properties.id]=f.properties.class
+    for(const f of P){parted.add(f.properties.building_id);add(f,ps,1)}for(const f of Bu)if(!(f.properties.has_parts&&parted.has(f.properties.id)))add(f,bs,0)
+    return out})().catch(e=>{ovs.m.delete(x+'/'+y);return null}))
+const inTime=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(()=>s(null),ms))])
 
 let store=null,puts=0,okE=0,badE=0;try{store=caches.open('whoosh-heights-1')}catch(e){}
 async function keep(u){const c=store&&await store.catch(()=>null);if(!c)return get(u);const h=await c.match(u).catch(()=>null);if(h)return h;const r=await get(u);if(r){c.put(u,r.clone()).catch(()=>{});if(++puts%60===0)c.keys().then(k=>{for(let i=0;i<k.length-1200;i++)c.delete(k[i])}).catch(()=>{})}return r}
@@ -309,10 +322,10 @@ const ROOF=['#ee5230','#f2683a','#e0452f','#f57f45','#d8503c','#e95b52','#3f8fd0
 const TALL=['#4fc3f7','#7fd8ff','#5ce0d0','#ffe27a','#ff9d7a','#b7c4ff','#f4f8ff','#6fb6ff'].map(hex)
 const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
-async function detail({x,y,maxTrees,tall}){
+async function detail({x,y,maxTrees,tall,ov,land}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
-  const z=14,n=2**z,[T,H]=await Promise.all([vectorTile(z,x,y),heights(z,x,y)])
-  const c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
+  const z=14,n=2**z,[T0,H,OV]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&cfg.ov?inTime(overture(z,x,y),9000):null])
+  const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
   let cap=1<<15,pos=new Float32Array(cap*3),nor=new Int8Array(cap*4),col=new Uint8Array(cap*4),aux=new Float32Array(cap*3),vn=0,idx=null
@@ -341,7 +354,7 @@ async function detail({x,y,maxTrees,tall}){
       if(r.length>=3)clean.push(r);else if(!clean.length)return}
     const area=r=>{let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=ex(r[j].x)*ny(r[i].y)-ex(r[i].x)*ny(r[j].y);return s/2}
     let A=0;clean.forEach((r,i)=>{const a=area(r);if((a>0)!==(i===0))r.reverse();A+=i?-Math.abs(a):Math.abs(a)})
-    if(A<7)return
+    if(A<(p.part?.6:7))return
     const o=clean[0];let cx=0,cy=0;for(const q of o){cx+=q.x;cy+=q.y}cx/=o.length;cy/=o.length
     if(cx<0||cy<0||cx>=4096||cy>=4096){if(o.every(q=>q.x<=0||q.y<=0||q.x>=4096||q.y>=4096))return}
     if(near(cx,cy)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
@@ -351,17 +364,24 @@ async function detail({x,y,maxTrees,tall}){
     const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=hash(seed,sd2),rn2=hash(sd2,seed)
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
     const known=p.render_height&&Math.abs(p.render_height-5)>.01 // 5 m is the map's "height unknown": guess from the shape instead
-    const guess=A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
-    const h1=Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||0);if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
+    const guess=p.cls==='roof'?5:/garage|shed/.test(p.cls||'')?2.9:A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
+    const h1=Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||(p.cls==='roof'?Math.max(2.4,h1-.7):0));if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
-    const slim=h1>20&&h1<62&&mn===0&&A<95;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
+    if(REG&&!p.own){if(ht<=38)wc=REG.w[rn*REG.w.length|0];if(rc!==FLAT[rn2*5|0])rc=REG.r[rn2*REG.r.length|0]}
+    if(p.ov){if(p.wc)wc=p.wc;if(p.rc)rc=p.rc;else if(p.part&&p.wc&&(!p.rs||p.rs==='flat'))rc=p.wc.map(v=>v*.92)}
+    const slim=!p.ov&&h1>20&&h1<62&&mn===0&&A<95;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
     if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
     // roof type
     let kind='flat',rh=0,ins=null,E0=0
-    if(ht<34&&mn===0){
+    let PL=null,fan=null,OB=null,M=null;const RS=p.ov&&({gable:'gabled','side_hipped':'hipped','quadruple_saltbox':'gabled','double_saltbox':'gabled',spherical:'dome',cone:'cone',conical:'cone'}[p.rs]||p.rs),FLT=RS==='flat'||p.cls==='roof'||!RS&&(p.part||REG&&rn2<REG.flat&&A<2600)
+    if(RS&&RS!=='flat'&&p.cls!=='roof'){M=clean.map(r=>r.map(q=>[ex(q.x),ny(q.y)]));OB=obox(M[0]);const sh=OB?Math.min(OB.W,OB.L)*2:0,fill=OB?A/(4*OB.W*OB.L):0,room=Math.max(1,ht-mn)
+      if(OB){const def={gabled:sh*.42,hipped:sh*.36,half_hipped:sh*.42,pyramidal:p.part?sh*.8:sh*.45,skillion:Math.min(sh*.25,2.5),gambrel:sh*.5,mansard:Math.min(4,sh*.4),saltbox:sh*.4,round:sh*.4,dome:sh*.5,onion:sh*1.15,cone:sh*.9}[RS]
+        if(def){rh=Math.min(p.rhh||Math.min(def,ht*.55+1),room);if(/dome|onion|cone/.test(RS)||RS==='pyramidal'&&(o.length!==4||fill<.93)){kind='fan';fan=PROFILE[RS]||PROFILE.cone}else if(/hipped|mansard/.test(RS)&&fill<.86&&!p.part)rh=0;else{PL=planes(RS,OB,rh,p.rd,p.ro==='across');kind=PL?'planes':'flat'}}}
+      if(kind==='flat')rh=0}
+    if(kind==='flat'&&!FLT&&ht<34&&mn===0){
       if(o.length===4&&clean.length===1){const L=o.map((a,i)=>{const b=o[(i+1)%4];return[ex(b.x)-ex(a.x),ny(b.y)-ny(a.y)]}),l=L.map(v=>Math.hypot(...v))
         if(Math.abs(L[0][0]*L[1][0]+L[0][1]*L[1][1])<.25*l[0]*l[1]&&Math.abs(l[0]-l[2])<.25*l[0]+1){E0=l[0]>=l[1]?0:1;const sh=Math.min(l[0],l[1]);if(sh<19&&A<900){kind='gable';rh=Math.min(sh*.42,ht*.62,6.5)}}}
       if(kind==='flat'&&(A<9000||clean.length>1)&&!(A>2600&&ht<9))for(const d of[3.6,2,1.1]){
@@ -370,11 +390,11 @@ async function detail({x,y,maxTrees,tall}){
           let mx=-uy-vy,my=ux+vx;const q=1+ux*vx+uy*vy;if(q<.25)return null;return{x:b.x+mx*d/q/mk,y:b.y-my*d/q/mk}}))
         const ok=ins.every((r,k)=>r.every((b,i)=>{const c=r[(i+1)%r.length],a0=clean[k][i],c0=clean[k][(i+1)%r.length];return b&&c&&((c.x-b.x)*(c0.x-a0.x)+(c.y-b.y)*(c0.y-a0.y))>0}))
         if(ok){kind='mansard';rh=d*.95;break}}}
-    const top=gc+Math.max(ht-rh,2.2),wh=top-(mn>0?base:gc)
+    const top=mn>0||p.part?gc+Math.max(ht-rh,mn+.05):gc+Math.max(ht-rh,2.2),wh=top-(mn>0?base:gc)
     // walls
     idx=big9[blk(cx,cy)]
     for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<.05)continue
-      const ne=dy/l,nn=-dx/l,cols=l<2.2||slim?0:Math.max(1,Math.round(l/3.3)),off=(mn>0?0:base-gc),t=cols?wh:0
+      const ne=dy/l,nn=-dx/l,holy=/^(church|chapel|cathedral|monastery|mosque|temple|castle)$/.test(p.cls||''),cols=l<2.2||slim||p.cls==='roof'||p.part&&(wh<2.4||A<14)||/shed|garage/.test(p.cls||'')?0:Math.max(1,Math.round(l/(holy?4.6:3.3))),off=(mn>0?0:base-gc),t=cols?holy?-wh:wh:p.wm==='metal'?.4:p.wm==='glass'?.48:p.wm==='stone'&&p.part?.3:0
       const v0=V(a.x,a.y,base,ne,nn,0,wc,0,off,t);V(b.x,b.y,base,ne,nn,0,wc,cols,off,t);V(b.x,b.y,top,ne,nn,0,wc,cols,wh,t);V(a.x,a.y,top,ne,nn,0,wc,0,wh,t)
       idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
     // shop signs that only light up at night: boards over the windows and narrow ones that stick out. The letters are invented shapes
@@ -393,15 +413,30 @@ async function detail({x,y,maxTrees,tall}){
       side(q[0],q[1],r1,r0);side(q[2],q[3],r0,r1)
       const end=(a,b,c)=>{const dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,v=[dy/l,-dx/l,0],v0=V(a.x,a.y,top,...v,wc,0,wh,0);V(b.x,b.y,top,...v,wc,0,wh,0);V(c.x,c.y,top+rh,...v,wc,0,wh+rh,0);idx.push(v0,v0+1,v0+2)}
       end(q[1],q[2],r1);end(q[3],q[0],r0)}
+    else if(kind==='planes'){const rt=p.rm==='metal'||p.rm==='copper'?0:p.rm==='glass'?.48:p.rm==='concrete'?0:.1,W1=(X,Y,h,n,c,u,a,t)=>V(X/mk+2048,2048-Y/mk,h,n[0],n[1],n[2],c,u,a,t)
+      for(const[q,Rr]of pieces(PL,M)){const g=Math.hypot(q[0],q[1]),k=Math.hypot(g,1),nn=[-q[0]/k,-q[1]/k,1/k],flat=[],hs=[];Rr.forEach((r,i)=>{if(i)hs.push(flat.length/2);for(const a of r)flat.push(a[0],a[1])});const tr=earcut(flat,hs),v0=vn;for(let i=0;i<flat.length;i+=2){const X=flat[i],Y=flat[i+1],h=Math.max(0,q[0]*X+q[1]*Y+q[2]);W1(X,Y,top+h,nn,rc,g>.01?(X*-q[1]+Y*q[0])/g:X,wh+h,rt)}
+        for(let i=0;i<tr.length;i+=3){const[a,b,c]=[tr[i],tr[i+1],tr[i+2]],w=(flat[b*2]-flat[a*2])*(flat[c*2+1]-flat[a*2+1])-(flat[b*2+1]-flat[a*2+1])*(flat[c*2]-flat[a*2]);w>0?idx.push(v0+a,v0+b,v0+c):idx.push(v0+a,v0+c,v0+b)}}
+      for(const r of M)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const nn=[(b[1]-a[1])/l,-(b[0]-a[0])/l,0],B2=breaks(PL,a,b);for(let j=1;j<B2.length;j++){const P1=[a[0]+(b[0]-a[0])*B2[j-1],a[1]+(b[1]-a[1])*B2[j-1]],P2=[a[0]+(b[0]-a[0])*B2[j],a[1]+(b[1]-a[1])*B2[j]],h1=roofAt(PL,...P1),h2=roofAt(PL,...P2);if(h1<.03&&h2<.03||B2[j]-B2[j-1]<1e-5)continue
+          const v0=W1(...P1,top,nn,wc,0,wh,0);W1(...P2,top,nn,wc,0,wh,0);W1(...P2,top+h2,nn,wc,0,wh+h2,0);W1(...P1,top+h1,nn,wc,0,wh+h1,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}}}
+    else if(kind==='fan'){const r=M[0],n0=r.length;let gx=0,gy=0,ga=0;for(let i=0;i<n0;i++){const a=r[i],b=r[(i+1)%n0],k=a[0]*b[1]-b[0]*a[1];ga+=k;gx+=(a[0]+b[0])*k;gy+=(a[1]+b[1])*k}gx/=3*ga;gy/=3*ga;const rt=p.rm==='glass'?.48:rc[0]>200&&rc[2]<110?.4:p.rm==='roof_tiles'||fan===PROFILE.cone&&p.rm!=='metal'&&p.rm!=='copper'?.1:0,sm=fan!==PROFILE.cone||n0>9
+      for(let k=1;k<fan.length;k++){const[r0,z0]=fan[k-1],[r1,z1]=fan[k];for(let i=0;i<n0;i++){const a=r[i],b=r[(i+1)%n0],P=(q,f)=>[gx+(q[0]-gx)*f,gy+(q[1]-gy)*f],NN=(q)=>{let e=q[0]-gx,m=q[1]-gy;const l=Math.hypot(e,m)||1,dz=(z1-z0)*rh,dr=(r0-r1)*l,k2=Math.hypot(dz,dr)||1;return[e/l*dz/k2,m/l*dz/k2,dr/k2]},mid2=[(a[0]+b[0])/2,(a[1]+b[1])/2],na=sm?NN(a):NN(mid2),nb2=sm?NN(b):NN(mid2),l=Math.hypot(b[0]-a[0],b[1]-a[1])
+          const Q=(q,z,nn,u)=>V(q[0]/mk+2048,2048-q[1]/mk,top+z*rh,nn[0],nn[1],nn[2],rc,u,wh+z*rh,rt),v0=Q(P(a,r0),z0,na,0);Q(P(b,r0),z0,nb2,l);Q(P(b,r1),z1,nb2,l);Q(P(a,r1),z1,na,0);idx.push(v0,v0+1,v0+2);if(r1>0)idx.push(v0,v0+2,v0+3)}}
+      if(fan[0][0]<1)capAt(clean,top,rc)}
     else if(kind==='mansard'){clean.forEach((r,k)=>r.forEach((a,i)=>{const b=r[(i+1)%r.length],c=ins[k][(i+1)%r.length],d=ins[k][i],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,v=[.69*dy/l,-.69*dx/l,.72]
         const al=q=>((ex(q.x)-ex(a.x))*dx+(ny(q.y)-ny(a.y))*dy)/l,v0=V(a.x,a.y,top,...v,rc,0,wh,.1);V(b.x,b.y,top,...v,rc,l,wh,.1);V(c.x,c.y,top+rh,...v,rc,al(c),wh+rh,.1);V(d.x,d.y,top+rh,...v,rc,al(d),wh+rh,.1);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}));capAt(ins,top+rh,rc.map(v=>v*.93+12))}
     else capAt(clean,top,rc)
-    if(!dead&&ht<12&&A>38&&A<340&&(kind==='gable'||kind==='mansard')&&rn2>.12){let ax=cx,ay=cy,ah=top+rh*.7;if(kind==='gable'){const m=(a,b)=>[(a.x+b.x)/2,(a.y+b.y)/2],e0=m(o[(1+E0)%4],o[(2+E0)%4]),e1=m(o[(3+E0)%4],o[E0]),t=.28+.2*rn;ax=e0[0]+(e1[0]-e0[0])*t;ay=e0[1]+(e1[1]-e0[1])*t;ah=top+rh-.35}else{const q=ins[0],j=(rn*q.length)|0;ax=q[j].x*.7+cx*.3;ay=q[j].y*.7+cy*.3;ah=top+rh-.5}crate(ax,ay,ah,.62,.62,1.35,rn>.5?[222,120,86]:[240,228,214],rn*3)}
+    if(!dead&&!p.part&&!p.syn&&ht<12&&A>38&&A<340&&(kind==='gable'||kind==='mansard')&&rn2>.12){let ax=cx,ay=cy,ah=top+rh*.7;if(kind==='gable'){const m=(a,b)=>[(a.x+b.x)/2,(a.y+b.y)/2],e0=m(o[(1+E0)%4],o[(2+E0)%4]),e1=m(o[(3+E0)%4],o[E0]),t=.28+.2*rn;ax=e0[0]+(e1[0]-e0[0])*t;ay=e0[1]+(e1[1]-e0[1])*t;ah=top+rh-.35}else{const q=ins[0],j=(rn*q.length)|0;ax=q[j].x*.7+cx*.3;ay=q[j].y*.7+cy*.3;ah=top+rh-.5}crate(ax,ay,ah,.62,.62,1.35,rn>.5?[222,120,86]:[240,228,214],rn*3)}
     if(p.own&&A>38){let bi=-1,bl=0,bd=1e9;o.forEach((a,i)=>{const b=o[(i+1)%o.length],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<3)return;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;let d=1e9;for(const s of PLOTS.built)if(s.gate){const dx=(s.gate[0]-x)*4096-mx,dy=(s.gate[1]-y)*4096-my;d=Math.min(d,dx*dx+dy*dy)}if(d<bd){bd=d;bi=i;bl=l}})
       if(bi>=0){const a=o[bi],b=o[(bi+1)%o.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy),ne=dy/l,nn=-dx/l,t=.5,w=.62/l,P=(u,off)=>[a.x+(b.x-a.x)*u+ne*off/mk,a.y+(b.y-a.y)*u-nn*off/mk],c=[[140,84,52],[60,120,96],[176,64,56],[80,90,140]][rn*4|0],gq=gh(cx,cy);idx=fine[blk(cx,cy)];for(const[ww,h2,off,cc]of[[1.45,2.5,.05,[255,252,244]],[1,2.15,.09,c]]){const q=[P(t-w*ww,off),P(t+w*ww,off)],v0=V(...q[0],gq-.3,ne,nn,0,cc,0,8,0);V(...q[1],gq-.3,ne,nn,0,cc,0,8,0);V(...q[1],gq+h2,ne,nn,0,cc,0,8,0);V(...q[0],gq+h2,ne,nn,0,cc,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}}}
     // the exact roof, so you can stand on it: 1 gable (a point on the ridge, the direction across it, half the width), 2 sloped rim (its width)
-    let rf=null;if(kind==='gable'){const q=[0,1,2,3].map(i=>o[(i+E0)%4]),M=(a,b)=>[(ex(a.x)+ex(b.x))/2,(ny(a.y)+ny(b.y))/2],r1=M(q[1],q[2]),r0=M(q[3],q[0]),l=Math.hypot(r1[0]-r0[0],r1[1]-r0[1])||1,nx=-(r1[1]-r0[1])/l,nn=(r1[0]-r0[0])/l;rf=[1,top,rh,Math.max(.5,Math.abs((ex(q[0].x)-r0[0])*nx+(ny(q[0].y)-r0[1])*nn)),r0[0],r0[1],nx,nn]}else if(kind==='mansard')rf=[2,top,rh,rh/.95,0,0,0,0]
-    solids.push({r:clean.map(r=>r.flatMap(q=>[ex(q.x),ny(q.y)])),b:mn>0?base:-1e4,t:top+rh,rf})}
+    let rf=null;if(kind==='gable'){const q=[0,1,2,3].map(i=>o[(i+E0)%4]),M=(a,b)=>[(ex(a.x)+ex(b.x))/2,(ny(a.y)+ny(b.y))/2],r1=M(q[1],q[2]),r0=M(q[3],q[0]),l=Math.hypot(r1[0]-r0[0],r1[1]-r0[1])||1,nx=-(r1[1]-r0[1])/l,nn=(r1[0]-r0[0])/l;rf=[1,top,rh,Math.max(.5,Math.abs((ex(q[0].x)-r0[0])*nx+(ny(q[0].y)-r0[1])*nn)),r0[0],r0[1],nx,nn]}else if(kind==='mansard')rf=[2,top,rh,rh/.95,0,0,0,0];else if(kind==='planes'&&RS==='gabled'){const g=Math.hypot(PL[0][0],PL[0][1]);rf=[1,top,rh,rh/g,OB.c[0],OB.c[1],PL[0][0]/g,PL[0][1]/g]}
+    solids.push({r:clean.map(r=>r.flatMap(q=>[ex(q.x),ny(q.y)])),b:mn>0?base:-1e4,t:top+(kind==='planes'&&!rf?rh*.5:kind==='fan'?rh*.35:rh),rf})
+    // a church without mapped parts gets its tower, a mosque its dome and minaret: that is how you know a village from far away
+    if(p.ov&&!p.part&&!p.syn&&mn===0&&A>70&&A<4500&&/^(church|chapel|cathedral|mosque)$/.test(p.cls||'')&&!(known&&h1>24)){const Bx=obox(clean[0].map(q=>[ex(q.x),ny(q.y)]));if(Bx){const mos=p.cls==='mosque',W=Math.min(Bx.W*2,Bx.L*2),west=Bx.u[0]>0?-1:1,s=mos?1.5:Math.max(2.6,Math.min(W*.62,p.cls==='chapel'?3.4:7)),H1=ht*(p.cls==='chapel'?1.35:1.9)+(mos?8:5),e0=Bx.c[0]+Bx.u[0]*west*(Bx.L-s*.55)+(mos?Bx.v[0]*Bx.W*.9:0),n1=Bx.c[1]+Bx.u[1]*west*(Bx.L-s*.55)+(mos?Bx.v[1]*Bx.W*.9:0)
+      const ring=(cx2,cy2,r2,k,u)=>{const a0=Math.atan2(u[1],u[0])+(k===4?Math.PI/4:0),q=[];for(let i=0;i<=k;i++){const a=a0+(i%k)/k*Math.PI*2;q.push({x:(cx2+Math.cos(a)*r2)/mk+2048,y:2048-(cy2+Math.sin(a)*r2)/mk})}return q}
+      const sty=REG?.k,on=/central|east/.test(sty||'')&&rn>.35,cap=mos?'cone':on?'onion':'pyramidal',rh2=mos?s*2.2:on?s*1.6:/med|latin/.test(sty||'')?s*.45:s*(1.5+rn2)
+      building([ring(e0,n1,mos?s*.6:s*.707,mos?10:4,Bx.u)],{ov:1,syn:1,part:1,cls:p.cls,render_height:H1+rh2,rhh:rh2,rs:cap,wc,rc:mos?[120,140,150]:on?rn2>.5?[98,150,132]:[96,92,96]:rc,rm:on?'copper':null})
+      if(mos&&!p.rs)building([ring(Bx.c[0],Bx.c[1],Bx.W*.62,16,Bx.u)],{ov:1,syn:1,part:1,render_min_height:ht-.2,render_height:ht+1.2+Bx.W*.62,rhh:Bx.W*.62,rs:'dome',wc,rc:rn2>.5?[150,176,178]:wc,rm:'metal'})}}}
 
   for(const f of T.building||[]){if(f.t!==3||f.p.hide_3d)continue
     let cur=null,sg=0;const flush=()=>{if(cur)try{building(cur,f.p)}catch(e){}}

@@ -9,19 +9,27 @@ export const PHOTO={
   Netherlands:{u:'https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',max:19,by:'PDOK / Beeldmateriaal.nl',link:'https://www.pdok.nl'},
   Spain:{u:'https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}',max:19,by:'PNOA, IGN España',link:'https://pnoa.ign.es'},
   'United States of America':{u:'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',max:16,by:'USGS',link:'https://www.usgs.gov'},
+  Czechia:{u:'https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}',max:19,by:'ČÚZK',link:'https://geoportal.cuzk.cz'},
+  Slovenia:{u:'https://ipi.eprostor.gov.si/wms-si-gurs-dts/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=SI.GURS.ZPDZ:DOF025&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox}',max:18,by:'GURS',link:'https://www.e-prostor.gov.si'},
+  Taiwan:{u:'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}',max:18,by:'NLSC Taiwan',link:'https://maps.nlsc.gov.tw'},
   Japan:{u:'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',max:18,by:'GSI Japan',link:'https://maps.gsi.go.jp/development/ichiran.html'}}
+// some states and cities give their own: south, west, north, east
+export const LOCAL=[
+  {id:'by',b:[47.27,8.98,50.56,13.84],c:'Germany',u:'https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}',max:18,by:'Bayerische Vermessungsverwaltung',link:'https://geodaten.bayern.de'},
+  {id:'be',b:[52.34,13.09,52.67,13.76],c:'Germany',u:'https://gdi.berlin.de/services/wms/truedop_2024?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=truedop_2024&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox}',max:19,by:'Geoportal Berlin',link:'https://gdi.berlin.de'},
+  {id:'vl',b:[50.68,2.54,51.51,5.92],c:'Belgium',u:'https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=Ortho&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox}',max:19,by:'Digitaal Vlaanderen',link:'https://www.vlaanderen.be/digitaal-vlaanderen'}].map(o=>({...o,gain:.8}))
 for(const k in PHOTO)Object.assign(PHOTO[k],{id:k,gain:.8})
 export const SATGL=`uniform sampler2D uSat;uniform vec4 uSt;uniform vec2 uSr;`
 const none=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);none.needsUpdate=true
 export const satUniforms=()=>({uSat:{value:none},uSt:{value:new THREE.Vector4(0,0,1,0)},uSr:{value:new THREE.Vector2(10,1)}})
 export function makeSat({LOW,countryAt,aniso,test,off}){
-  if(test){EOX.u=test;for(const k in PHOTO)PHOTO[k].u=test}
+  if(test){EOX.u=test;for(const k in PHOTO)PHOTO[k].u=test;for(const o of LOCAL)o.u=test}
   const T=new Map(),MAX=LOW?64:190,X={T,by:'',loaded:0,failed:0};let busy=0,tick=0,queue=[]
   const px=document.createElement('canvas');px.width=px.height=6;const pg=px.getContext('2d',{willReadFrequently:true})
   const lonAt=(x,z)=>x/2**z*360-180,latAt=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*57.29578
   // an air photo is only used where the whole tile lies in its country: over the border the pictures are white
-  const source=n=>n.sat??=(()=>{if(n.z<13)return EOX;let c=null;for(const[a,b]of[[.5,.5],[.02,.02],[.98,.02],[.02,.98],[.98,.98]]){const k=countryAt(latAt(n.y+b,n.z),lonAt(n.x+a,n.z));if(!PHOTO[k]||c&&k!==c)return EOX;c=k}return PHOTO[c]})()
-  const get=async(s,z,x,y)=>{const r=await fetch(s.u.replace('{z}',z).replace('{x}',x).replace('{y}',y));if(!r.ok)throw Error(r.status);return createImageBitmap(await r.blob())}
+  const source=n=>n.sat??=(()=>{if(n.z<13)return EOX;let c=null;for(const[a,b]of[[.5,.5],[.02,.02],[.98,.02],[.02,.98],[.98,.98]]){const k=countryAt(latAt(n.y+b,n.z),lonAt(n.x+a,n.z));if(!k||c&&k!==c)return EOX;c=k}if(PHOTO[c])return PHOTO[c];const N=latAt(n.y,n.z),So=latAt(n.y+1,n.z),We=lonAt(n.x,n.z),E=lonAt(n.x+1,n.z);return LOCAL.find(o=>o.c===c&&So>o.b[0]&&We>o.b[1]&&N<o.b[2]&&E<o.b[3])||EOX})()
+  const get=async(s,z,x,y)=>{const w=40075016.686/2**z,r=await fetch(s.u.replace('{z}',z).replace('{x}',x).replace('{y}',y).replace('{bbox}',()=>[x*w-20037508.343,20037508.343-(y+1)*w,(x+1)*w-20037508.343,20037508.343-y*w].join(',')));if(!r.ok)throw Error(r.status);return createImageBitmap(await r.blob())}
   async function load(t){const{s,z,x,y}=t;busy++;try{const four=z<s.max,W=four?512:256,c=document.createElement('canvas');c.width=c.height=W;const g=c.getContext('2d',{alpha:false})
       const P=four?[0,1,2,3].map(k=>get(s,z+1,x*2+(k&1),y*2+(k>>1)).then(b=>{g.drawImage(b,(k&1)*256,(k>>1)*256,256,256);b.close()})):[get(s,z,x,y).then(b=>{g.drawImage(b,0,0,256,256);b.close()})];await Promise.all(P)
       // an empty picture (all white or all black) counts as missing

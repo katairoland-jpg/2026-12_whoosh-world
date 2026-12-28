@@ -14,6 +14,7 @@ import {R,C,EX,DEG,latOf,lonOf,mxOf,myOf,dirOf,basisOf,hash} from './geo.js'
 import {markInfo,buildMark} from './landmarks.js'
 import {makeHero} from './hero.js'
 import {ARENAS,FLOOR,dress} from './arenas.js'
+import {makeSat,satUniforms,SATGL} from './sat.js'
 import {at as countryAt,Rinks,loadRinks,near as rinksNear,visit as markSeen,visited} from './rinks.js'
 import world from '../data/world.json'
 import {RU,REAL,SKYL,ENV} from './real.js'
@@ -77,9 +78,9 @@ const FOG=`uniform vec3 uFog,uHzB,uHzX,uHzY;uniform vec4 uHzG;uniform float uFog
 const CSH=`uniform sampler2D uNz;uniform vec2 uCs;uniform vec3 uCv,uAx,uAz;float csh(vec3 w){vec2 q=vec2(dot(w,uAx),dot(w,uAz))+uCs;float v=textureLod(uNz,q/7000.,0.).r*.72+textureLod(uNz,q/1900.,0.).g*.28;return 1.-uCv.x*smoothstep(uCv.y,uCv.y+.09,v);}`
 const TOON=`uniform vec3 uSun,uAmb,uKey;vec3 toon(vec3 n){float d=dot(n,uSun);return uAmb+uKey*(.24*smoothstep(.02,.14,d)+.14*smoothstep(.55,.68,d));}`
 const noFlow=new THREE.DataTexture(new Uint8Array([128,128,0,0]),1,1);noFlow.needsUpdate=true
-const terrainMat=(map,n)=>{const m=C/2**n.z*.7;return new THREE.ShaderMaterial({uniforms:{...U,map:{value:map},uO:{value:new THREE.Vector2(n.x*m%512,n.y*m%512)},uM:{value:m},uFl:{value:n.fl||noFlow},uFlK:{value:n.fl?1:0}},
+const terrainMat=(map,n)=>{const m=C/2**n.z*.7;return new THREE.ShaderMaterial({uniforms:{...U,map:{value:map},uO:{value:new THREE.Vector2(n.x*m%512,n.y*m%512)},uM:{value:m},uFl:{value:n.fl||noFlow},uFlK:{value:n.fl?1:0},...satUniforms()},
   vertexShader:`attribute float hh;varying vec2 vUv;varying vec3 vN;varying float vD,vH;varying vec3 vP;void main(){vUv=uv;vN=normal;vH=hh;vec4 m=modelViewMatrix*vec4(position,1.);vD=length(m.xyz);vP=mat3(modelMatrix)*position+modelMatrix[3].xyz;gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform sampler2D map;uniform float uT,uSnow,uM,uCov,uWet,uRain;uniform vec2 uO;uniform vec3 uUp;varying vec2 vUv;varying vec3 vN,vP;varying float vD,vH;${FOG}${TOON}${CSH}uniform vec3 uSea;${REAL}${ENV}uniform sampler2D uRf;uniform mat4 uPV;uniform float uRfK,uNite;
+  fragmentShader:`uniform sampler2D map;uniform float uT,uSnow,uM,uCov,uWet,uRain;uniform vec2 uO;uniform vec3 uUp;varying vec2 vUv;varying vec3 vN,vP;varying float vD,vH;${FOG}${TOON}${CSH}uniform vec3 uSea;${SATGL}${REAL}${ENV}uniform sampler2D uRf;uniform mat4 uPV;uniform float uRfK,uNite;
   float H(vec2 i,float P){i=mod(i,P);vec3 q=fract(vec3(i.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float N(vec2 p,float P){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i,P),H(i+vec2(1.,0.),P),f.x),mix(H(i+vec2(0.,1.),P),H(i+vec2(1.,1.),P),f.x),f.y);}
   // when the picture is larger than its pixels, sample it along smooth curves (Catmull-Rom), so edges stay crisp without steps
@@ -148,9 +149,12 @@ const terrainMat=(map,n)=>{const m=C/2**n.z*.7;return new THREE.ShaderMaterial({
     al=mix(al,vec3(.075,.076,.080)*(.72+.35*b2+.30*f2)*mix(1.,1.6,smoothstep(.80,.88,c.g)),pave);al=mix(al,vec3(.55)*(.8+.3*f2),wh*land*step(vH,uSnow-400.));
     // from high up: woods, steppe and mountains tint the land in large soft patches, and flying the greens are calmer than close to the road
     if(uFly>0.){al=mix(al,al*vec3(.90,.80,.76),uFly*gn);float hi=smoothstep(12.,160.,px)*gn*uFly;if(hi>0.){vec3 d=normalize(uCamR+vP*1.5696e-7);float la=abs(d.y),q=texture2D(uNz,d.xz*2.3+d.y).r*.5+texture2D(uNz,d.xy*7.1-d.z).r*.3+texture2D(uNz,d.zy*19.).g*.2;vec3 t=mix(vec3(.030,.055,.020),vec3(.150,.135,.070),smoothstep(.43,.72,q));t=mix(t,vec3(.022,.048,.018),smoothstep(.16,.04,la)*.8);t=mix(t,vec3(.050,.062,.040),smoothstep(.76,.90,la)*.7);t=mix(t,vec3(.17,.145,.11),smoothstep(900.,2600.,vH)*.75);al=mix(al,t,hi*.86);}}
-    float rk=bare(c,land,up);if(rk>.01){vec4 r=rocky(c,p,n,up);al=mix(al,pow(r.rgb,vec3(2.2))*.52*(.8+.4*b3),rk);vec3 sx=dFdx(vP),sy=dFdy(vP),r1=cross(sy,n),r2=cross(n,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(r.w)*r1+dFdy(r.w)*r2);n=normalize(max(abs(dt),1e-6)*n-gd*rk*.75*(1.-smoothstep(90.,420.,vD)));}
-    float s=max(smoothstep(uSnow-180.,uSnow+320.,vH+up*350.-300.),0.)*land;al=mix(al,vec3(.82,.86,.92),s*smoothstep(.45,.75,up));float cov=uCov*land*smoothstep(.5,.8,up)*clamp(.75+(b2-.5)*.8,0.,1.);al=mix(al,vec3(.80,.84,.90),cov);
-    if(uSea.x>.01)al=mix(al,al*vec3(1.25,.95,.6),uSea.x*gn*.5);al*=1.-.35*uWet*land;
+    // the real colours of this very place: from far away the photo itself, near the ground it tints grass, soil and stone
+    float ph=0.;if(uSt.w>0.){vec2 sv=uSt.xy+vUv*uSt.z;ph=smoothstep(uSr.x*.10,uSr.x*.5,px)*uSt.w;vec3 q=pow(texture2D(uSat,sv).rgb,vec3(2.2));q=mix(vec3(dot(q,vec3(.25,.65,.10))),q,.94)*uSr.y;q/=1.+.25*q;
+      vec3 q2=q;if(ph<1.){q2=pow(textureLod(uSat,sv,1.5).rgb,vec3(2.2))*uSr.y;float D=(.62+.42*b2+.34*b3)*mix(1.,.55+.9*f1*.7+.35*f2,nr);al=mix(al,q2*D,.62*uSt.w*(1.-pave)*(1.-wh)*(1.-bei*.5));}al=mix(al,q,ph*(1.-.55*pave));}
+    float rk=bare(c,land,up)*(1.-ph*.9);if(rk>.01){vec4 r=rocky(c,p,n,up);al=mix(al,pow(r.rgb,vec3(2.2))*.52*(.8+.4*b3),rk);vec3 sx=dFdx(vP),sy=dFdy(vP),r1=cross(sy,n),r2=cross(n,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(r.w)*r1+dFdy(r.w)*r2);n=normalize(max(abs(dt),1e-6)*n-gd*rk*.75*(1.-smoothstep(90.,420.,vD)));}
+    float s=max(smoothstep(uSnow-180.,uSnow+320.,vH+up*350.-300.),0.)*land*(1.-ph*.85);al=mix(al,vec3(.82,.86,.92),s*smoothstep(.45,.75,up));float cov=uCov*land*smoothstep(.5,.8,up)*clamp(.75+(b2-.5)*.8,0.,1.);al=mix(al,vec3(.80,.84,.90),cov);
+    if(uSea.x>.01)al=mix(al,al*vec3(1.25,.95,.6),uSea.x*gn*(.5-.35*ph));al*=1.-.35*uWet*land;
     if(nr>0.){vec2 e=vec2(.09,0.);float k=N(p*5.,2560.);n=normalize(n+(uAx*(N((p+e.xy)*5.,2560.)-k)-uAz*(N((p+e.yx)*5.,2560.)-k))*nr*.55*(1.-pave)*land);}
     vec3 v=normalize(-vP);float sh=shade(vP,uUp)*(uCv.x>.01?csh(vP):1.);vec3 o=lit(al,n,vP,sh,1.);
     // grass against the light glows a little, water shows the sky
@@ -280,7 +284,7 @@ const idxCache={},idxG=N=>idxCache[N]??=(()=>{const M=N+1,a=[],uv=[];for(let j=0
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const o=j*M+i;a.push(o,o+M,o+1,o+1,o+M,o+M+1)}
   for(let s=0;s<4;s++)for(let i=0;i<N;i++){const p=e(s,i),q=e(s,i+1),r=M*M+s*M+i;(s===0||s===3)?a.push(p,q,r,q,r+1,r):a.push(p,r,q,q,r,r+1)}
   return{i:new THREE.BufferAttribute(new Uint16Array(a),1),uv:new THREE.BufferAttribute(new Float32Array(uv),2)}})()
-const aniso=Math.min(LOW?4:8,ren.capabilities.getMaxAnisotropy()),inbox=[];let tick=0,shown=[],want=[],covered=0
+const aniso=Math.min(LOW?4:8,ren.capabilities.getMaxAnisotropy()),inbox=[],SAT=makeSat({LOW,countryAt,aniso,test:Q.get('sat'),off:Q.has('nosat')});let tick=0,shown=[],want=[],covered=0
 function makeNode(n,r){n.N=Nz(n.z);const ig=idxG(n.N);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(r.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(r.nor,4,true));g.setAttribute('hh',new THREE.BufferAttribute(r.hh,1));g.setAttribute('uv',ig.uv);g.setIndex(ig.i);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),r.rad)
   const t=new THREE.Texture(r.bm);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=aniso;t.needsUpdate=true;t.onUpdate=()=>{r.bm.close();t.onUpdate=null}
   n.wl=r.wl;if(r.fl){const s=Math.sqrt(r.fl.length/4),f=n.fl=new THREE.DataTexture(r.fl,s,s);f.minFilter=f.magFilter=THREE.LinearFilter;f.needsUpdate=true}n.mesh=new THREE.Mesh(g,terrainMat(t,n));n.mesh.visible=false;n.mesh.matrixAutoUpdate=true;n.cen=r.cen;n.h=r.h;n.labels=r.labels;n.st=2;if(n.z>=20)n.gp=r.pos;world3.add(n.mesh)}
@@ -303,7 +307,7 @@ function visit(z,x,y,anc){const n2=2**z,cx=sel.mx,cy=sel.my,x0=x/n2,x1=(x+1)/n2,
 const cutCache=new Map(),kmax=N=>Math.log2(N)%1?3:Math.min(4,Math.log2(N))
 function cut(N,k,i,j){const id=N*65536+k*4096+j*64+i;let b=cutCache.get(id);if(b)return b;const M=N+1,s=N>>k,a=[];for(let v=j*s;v<(j+1)*s;v++)for(let u=i*s;u<(i+1)*s;u++){const o=v*M+u;a.push(o,o+M,o+1,o+1,o+M,o+M+1)}cutCache.set(id,b=new THREE.BufferAttribute(new Uint16Array(a),1));return b}
 function piece(n,z,x,y){const KMAX=kmax(n.N);let k=z-n.z;if(k>KMAX){const e=k-KMAX;k=KMAX;x>>=e;y>>=e}const m=2**k,i=x-n.x*m,j=y-n.y*m,id=k*4096+j*64+i;n.used=tick;n.cuts??=new Map();let o=n.cuts.get(id)
-  if(!o){const g=new THREE.BufferGeometry(),s=n.mesh.geometry;for(const a in s.attributes)g.setAttribute(a,s.attributes[a]);g.setIndex(cut(n.N,k,i,j));g.boundingSphere=s.boundingSphere;n.cuts.set(id,o={mesh:new THREE.Mesh(g,n.mesh.material),cen:n.cen,z:n.z});world3.add(o.mesh)}
+  if(!o){const g=new THREE.BufferGeometry(),s=n.mesh.geometry;for(const a in s.attributes)g.setAttribute(a,s.attributes[a]);g.setIndex(cut(n.N,k,i,j));g.boundingSphere=s.boundingSphere;n.cuts.set(id,o={n,mesh:new THREE.Mesh(g,n.mesh.material),cen:n.cen,z:n.z});world3.add(o.mesh)}
   if(o.t!==tick){o.t=tick;o.mesh.visible=true;pieces.push(o)}}
 let pieces=[]
 function stream(now){
@@ -313,7 +317,7 @@ function stream(now){
   for(const o of pieces)o.mesh.visible=false;pieces=[];visit(0,0,0,null);covered=want.length===0&&!pieces.length?covered+1:0
   for(const n of nodes.values())if(n.mesh)n.mesh.visible=false
   for(const n of shown)n.mesh.visible=true
-  want.sort((a,b)=>a.pr-b.pr)
+  SAT.step(shown,pieces,isReal());want.sort((a,b)=>a.pr-b.pr)
   for(const n of want){if(run('node',n.z,n.x,n.y,{N:Nz(n.z),S:G.S,pol:CM.on},r=>{if(nodes.get(n.key)===n)inbox.push([n,r])},()=>{n.st=0;n.retry=performance.now()+4000}))n.st=1}
   if(nodes.size>G.nodes){const a=[...nodes.values()].filter(n=>n.st!==1&&n.used<tick-12&&n.z>2).sort((a,b)=>a.used-b.used);for(let i=0;i<Math.min(a.length,nodes.size-G.nodes,40);i++)dropNode(a[i])}}
 function groundAt(la,lo){const mx=((mxOf(lo)%1)+1)%1,my=myOf(la);for(let z=G.zmax;z>=0;z--){const n2=2**z,x=Math.floor(mx*n2),y=Math.floor(my*n2),n=nodes.get(keyOf(z,x,y));if(!n||n.st!==2)continue
@@ -891,4 +895,4 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},get trip(){return trip},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+if(Q.has('debug')||Q.has('manual'))window.W={SAT,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},get trip(){return trip},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

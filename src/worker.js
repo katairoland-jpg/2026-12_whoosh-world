@@ -143,6 +143,19 @@ function countryMap(g,S,z,x,y,al){if(!geo){const A=shapes.a.map(d=>{const p=new 
   const b=new Path2D();for(const s of geo.B){if(!see(s.b))continue;for(let i=0;i<s.p.length;i+=2)i?b.lineTo((s.p[i]-sx)*k,(s.p[i+1]-sy)*k):b.moveTo((s.p[i]-sx)*k,(s.p[i+1]-sy)*k)}return b}
 const frontier=(g,b,z,S)=>{const u=S/512;g.lineJoin=g.lineCap='round';g.strokeStyle='#5a4a7a';g.lineWidth=(z<4?2:z<7?4.6:7)*u;g.globalAlpha=.55;g.stroke(b);g.globalAlpha=1;g.strokeStyle='#ffffff';g.lineWidth=(z<4?1.2:z<7?2.8:4.2)*u;g.stroke(b)}
 
+// which way the water runs: rivers on the map are drawn from the spring to the mouth, so every line knows it. A small picture per tile: direction, and where there is a river
+const FS=48;function flow(T,z,mpp,sc,ox,oy,S,vis,add){const seg=[],pad=Math.max(S*.6,700/mpp),c=new OffscreenCanvas(FS,FS),q=c.getContext('2d',{willReadFrequently:true}),k=FS/S;q.scale(k,k);q.strokeStyle=q.fillStyle='#fff';q.lineCap='round'
+  for(const f of T.waterway||[]){if(f.t!==2||f.p.brunnel==='tunnel'||f.p.class!=='river'&&(z<14||!vis(f)))continue;const p=new Path2D();add(p,f);q.lineWidth=Math.max(1.6/k,(f.p.class==='river'?70:14)/mpp);q.stroke(p)
+    for(const r of f.g)for(let i=1;i<r.length;i++){const ax=r[i-1].x*sc-ox,ay=r[i-1].y*sc-oy,dx=r[i].x*sc-ox-ax,dy=r[i].y*sc-oy-ay,l=Math.hypot(dx,dy);if(l<.5||Math.max(ax,ax+dx)<-pad||Math.min(ax,ax+dx)>S+pad||Math.max(ay,ay+dy)<-pad||Math.min(ay,ay+dy)>S+pad)continue;seg.push([ax,ay,dx,dy,l*l,dx/l,dy/l,f.p.class==='river'?3:1])}}
+  if(!seg.length)return null
+  for(const f of T.water||[])if(f.t===3&&f.p.class==='river'&&f.p.brunnel!=='tunnel'&&vis(f)){const p=new Path2D();add(p,f);q.fill(p)}
+  const im=q.getImageData(0,0,FS,FS).data,o=new Uint8Array(FS*FS*4),st=Math.ceil(seg.length/500);let any=0
+  for(let j=0;j<FS;j++)for(let i=0;i<FS;i++){const n=(j*FS+i)*4,a=im[n+3];if(!a)continue;any=1;const x=(i+.5)/k,y=(j+.5)/k;let X=0,Y=0
+    for(let s=0;s<seg.length;s+=st){const g=seg[s],t=Math.max(0,Math.min(1,((x-g[0])*g[2]+(y-g[1])*g[3])/g[4])),ex=x-g[0]-t*g[2],ey=y-g[1]-t*g[3],w=g[7]/(ex*ex+ey*ey+(8/k)**2)**1.5;X+=g[5]*w;Y+=g[6]*w}
+    const l=Math.hypot(X,Y)||1;o[n]=127.5+127*X/l;o[n+1]=127.5+127*Y/l;o[n+2]=a;o[n+3]=255}
+  // the empty pixels next to the river take its direction, so its edge does not shiver
+  if(any)for(let r=0;r<2;r++){const p=o.slice();for(let j=0;j<FS;j++)for(let i=0;i<FS;i++){const n=(j*FS+i)*4;if(p[n+3])continue;let X=0,Y=0,m=0;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+u,b=j+v;if(a<0||b<0||a>=FS||b>=FS)continue;const e=(b*FS+a)*4;if(p[e+3]){X+=p[e];Y+=p[e+1];m++}}if(m){o[n]=X/m;o[n+1]=Y/m;o[n+3]=255}}}
+  return any?o:null}
 async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2],re=c=>map?ROAD[c][3]:ROAD[c][3]&&'#9b95a8'
   const vt=z<5?null:await vectorTile(Math.min(z,14),x>>Math.max(0,z-14),y>>Math.max(0,z-14)),c0=performance.now()
   const cv=new OffscreenCanvas(S,S),g=cv.getContext('2d',{alpha:false}),labels=[]
@@ -198,6 +211,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const fr=pol?countryMap(g,S,z,x,y,pol<1?z<7?.8:pol:z<10?.92:.6):null
   // water
   const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
+  let fl=null;if(!map&&z>=12)fl=flow(T,z,mpp,sc,ox,oy,S,vis,add)
   g.strokeStyle=WATER;g.lineCap='round'
   for(const[c,p]of ww){g.lineWidth=c==='river'?Math.max(12/mpp,z<8?.8:1.6):c==='canal'?Math.max(8/mpp,1):Math.max(3/mpp,.7);if(c==='river'||z>11)g.stroke(p)}
   const wa=group('water',()=>1,f=>f.p.brunnel!=='tunnel').get(1)
@@ -260,7 +274,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
     labels.push([cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
   if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele||!(f.p.name||f.p['name:latin']))continue
     labels.push([(cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
-  const bm=cv.transferToImageBitmap();return{bm,labels,cpu:performance.now()-c0}}
+  const wet=wa&&z>=13&&!map?(u,v)=>g.isPointInPath(wa,u*S,v*S):null,bm=cv.transferToImageBitmap();return{bm,labels,fl,wet,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
 async function node({z,x,y,N,S,pol}){
@@ -279,10 +293,12 @@ async function node({z,x,y,N,S,pol}){
       const X=cl*co*r-cen[0],Y=sl*r-cen[1],Z=-cl*so*r-cen[2];pos[o*3]=X;pos[o*3+1]=Y;pos[o*3+2]=Z;rad=Math.max(rad,X*X+Y*Y+Z*Z)
       const ge=(at(i-1,j)-at(i+1,j))*EX*lift/d,gn=(at(i,j+1)-at(i,j-1))*EX*lift/d,q=127/Math.hypot(ge,gn,1)
       nor[o*4]=q*(-so*ge-sl*co*gn+cl*co);nor[o*4+1]=q*(cl*gn+sl);nor[o*4+2]=q*(-co*ge+sl*so*gn-cl*so);hh[o]=at(i,j)}}
+  // the level of the lake or river in this tile, for the mirror
+  let wl=null;if(tex.wet){const l=[];for(let j=0;j<9;j++)for(let i=0;i<9;i++){const u=(i+.5)/9,v=(j+.5)/9;if(tex.wet(u,v))l.push(H((x+u)/n,(y+v)/n)*EX)}if(l.length>2){l.sort((a,b)=>a-b);wl=[l[l.length>>1],l.length/81]}}
   const drop=Math.min(60000,C/n*.02+3) // skirts hide seams between detail levels
   for(let s=0;s<4;s++)for(let i=0;i<M;i++){const o=s===0?i:s===1?(M-1)*M+i:s===2?i*M:i*M+M-1,t=M*M+s*M+i
     for(let c=0;c<3;c++)pos[t*3+c]=pos[o*3+c]-cd[c]*drop;for(let c=0;c<4;c++)nor[t*4+c]=nor[o*4+c];hh[t]=hh[o]}
-  return[{cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,labels:tex.labels,lat:cla},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
+  return[{cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,labels:tex.labels,lat:cla,fl:tex.fl,wl},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
 
 /* ---------- 3D detail: buildings, bridges, trees ---------- */
 const hex=s=>[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]

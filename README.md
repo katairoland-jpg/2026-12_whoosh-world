@@ -60,3 +60,11 @@ Map data (c) OpenStreetMap contributors (ODbL), served by OpenFreeMap in the Ope
 ## Languages
 
 English and Hungarian. The switch is in the main menu. The first visit follows the browser language, `?lang=hu` or `?lang=en` in the address wins over everything. All texts live in `src/i18n.js`. In Hungarian the map names, the cards and the articles are Hungarian too, with English as fallback.
+
+## Rock, rivers, waterfalls, mirror
+
+- Rock: steep ground and rocky areas get layers, cracks and moss, computed in the ground shader.
+- Rivers: the worker makes a small direction picture per tile from the map's river lines (drawn from spring to mouth), the shader moves ripples and foam along it.
+- Waterfalls: `src/falls.js`, 13 famous ones. The map has none, so they are listed there with place, height and width. Each one looks for the real edge in the height data.
+- Mirror: `src/mirror.js` draws the shore a second time, small, from below the water. Only by day, low over water, every second picture on phones, and off when the game steps its quality down.
+

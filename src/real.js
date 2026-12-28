@@ -127,36 +127,68 @@ export function makeNearTrees({U,FOG,CSH,LOW,TREES}){
     fill(list,at,B){anchor=at;own.E.value.set(...B.e);own.Y.value.set(...B.u);own.Nn.value.set(...B.n);list.sort((a,b)=>a[0]-b[0]);const M=this.max,n=Math.min(list.length,cap);RU.uNr.value=Math.min(M,list.length>cap?Math.sqrt(list[cap][0]):M);for(const k of kinds)k.g.instanceCount=0;near.length=0;for(let i=0;i<n;i++){const t=list[i],k=kinds[t[1]===0&&(t[9]&1)?7:t[1]],j=k.g.instanceCount++;k.ip.array.set([t[2],t[3],t[4],t[5]],j*4);k.ic.array.set([t[6],t[7],t[8],t[9]],j*4);if(t[0]<900&&t[1]!==5)near.push([t[2],t[3],t[4],t[5]])}for(const k of kinds){k.ip.needsUpdate=k.ic.needsUpdate=true;k.m.visible=k.g.instanceCount>0}},
     place(cp){root.position.set(anchor[0]-cp[0],anchor[1]-cp[1],anchor[2]-cp[2]);RU.uNrP.value.copy(root.position);root.updateMatrixWorld(true)},get anchor(){return anchor}}}
 
-/* ---------- every other tree in view: pictures of the same leafy trees from four sides, with their own light, shade and seasons ---------- */
+/* ---------- every other tree in view: a flat card with pictures of the same leafy tree, taken from all around and from above (octahedral impostors).
+   The three pictures nearest to where you look from are mixed, so a tree stays right while you drive past, circle it or fly over it.
+   The card is an eight-sided shape that hugs the tree for every height you look from, and the light is worked out live from the stored shape ---------- */
 export function makeFarTrees({ren,U,FOG,CSH,LOW,near}){
-  const CW=LOW?160:256,NX=4,NY=8,rt=()=>new THREE.WebGLRenderTarget(CW*NX,CW*NY,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,colorSpace:THREE.NoColorSpace}),A=rt(),B=rt();A.texture.anisotropy=B.texture.anisotropy=4
-  const cam=new THREE.OrthographicCamera(-.66,.66,1.27,-.05,-3,3),sc=new THREE.Scene(),VS=`attribute vec2 pk;varying vec3 n;varying vec2 q,k;void main(){q=uv;k=pk;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`
+  const CW=LOW?96:128,N=LOW?5:6,KX=4,KY=2,F=CW*N,rt=()=>new THREE.WebGLRenderTarget(F*KX,F*KY,{generateMipmaps:false,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,colorSpace:THREE.NoColorSpace}),A=rt(),B=rt();A.texture.anisotropy=B.texture.anisotropy=1
+  const H=.80,CY=.60,cam=new THREE.OrthographicCamera(-H,H,H,-H,.1,6),sc=new THREE.Scene(),VS=`attribute vec2 pk;varying vec3 n;varying vec2 q,k;void main(){q=uv;k=pk;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
   const mk=f=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{map:near.map},vertexShader:VS,fragmentShader:`uniform sampler2D map;varying vec3 n;varying vec2 q,k;void main(){vec4 t=vec4(.6);if(k.x>.5){t=texture2D(map,q);if(t.a<.43)discard;}${f}}`}),ma=mk('gl_FragColor=vec4(t.r,k.y,k.x>.5?1.:0.,1.);'),mb=mk('gl_FragColor=vec4(normalize(n)*.5+.5,1.);')
-  const old=ren.getRenderTarget(),cc=new THREE.Color(),ca=ren.getClearAlpha();ren.getClearColor(cc);for(const[t,m,c]of[[A,ma,0x9999ff],[B,mb,0x80a0c0]]){t.scissorTest=false;ren.setRenderTarget(t);ren.setClearColor(c,0);ren.clear();for(let k=0;k<8;k++)for(let v=0;v<NX;v++){const g=near.meshes[k].geometry,b=new THREE.BufferGeometry();b.index=g.index;for(const a of['position','normal','uv','pk'])b.setAttribute(a,g.attributes[a]);const o=new THREE.Mesh(b,m);o.frustumCulled=false;o.rotation.y=v*Math.PI/2;sc.children.length=0;sc.add(o);t.viewport.set(v*CW,k*CW,CW,CW);ren.setRenderTarget(t);ren.render(sc,cam);sc.remove(o);for(const a of['position','normal','uv','pk'])b.deleteAttribute(a);b.index=null;b.dispose()}t.viewport.set(0,0,CW*NX,CW*NY)}
-  ren.setClearColor(cc,ca);ren.setRenderTarget(old);ma.dispose();mb.dispose()
-  const quad=new THREE.BufferGeometry();quad.setAttribute('position',new THREE.Float32BufferAttribute([-.66,-.05,0,.66,-.05,0,.66,1.27,0,-.66,1.27,0],3));quad.setIndex([0,1,2,0,2,3]);const tex={ma:{value:A.texture},mb:{value:B.texture}}
+  // picture (i, j) of the grid looks from here. The same sums as in the shader below
+  const dirAt=(i,j)=>{const u=i/(N-1)*2-1,v=j/(N-1)*2-1,x=(u+v)/2,z=(u-v)/2,y=1-Math.abs(x)-Math.abs(z);return new THREE.Vector3(x,Math.max(y,0),z).normalize()},axes=d=>{const r=new THREE.Vector3(d.z,0,-d.x);if(r.length()<.05)r.set(1,0,0);r.normalize();return[r,new THREE.Vector3().crossVectors(d,r)]}
+  const wrap=g=>{const b=new THREE.BufferGeometry();b.index=g.index;for(const a of['position','normal','uv','pk'])b.setAttribute(a,g.attributes[a]);return b},drop=b=>{for(const a of['position','normal','uv','pk'])b.deleteAttribute(a);b.index=null;b.dispose()}
+  // how far the tree reaches: from 5 heights (side to top) in 5 directions (right, up right, up, down right, down)
+  const EL=5,reach=k=>{const p=near.meshes[k].geometry.attributes.position,o=new Float32Array(EL*5),q=Math.SQRT1_2,step=p.count>4000?2:1;for(let e=0;e<EL;e++){const el=e/(EL-1)*Math.PI/2;for(let z=0;z<8;z++){const an=z/8*6.2832,d=new THREE.Vector3(Math.cos(el)*Math.sin(an),Math.sin(el),Math.cos(el)*Math.cos(an)),r=new THREE.Vector3(Math.cos(an),0,-Math.sin(an)),u=new THREE.Vector3().crossVectors(d,r);for(let i=0;i<p.count;i+=step){const x=p.getX(i),y=p.getY(i)-CY,w=p.getZ(i),a=Math.abs(x*r.x+w*r.z),b=x*u.x+y*u.y+w*u.z;if(a>o[e*5])o[e*5]=a;let t=(a+b)*q;if(t>o[e*5+1])o[e*5+1]=t;if(b>o[e*5+2])o[e*5+2]=b;t=(a-b)*q;if(t>o[e*5+3])o[e*5+3]=t;if(-b>o[e*5+4])o[e*5+4]=-b}}}return o.map(v=>v*1.02+.004)}
+  const Sp=[];let done=0
+  // one kind of tree at a time, so the game does not stop for it
+  function bake(){if(done>=8)return true;const k=done,old=ren.getRenderTarget(),cc=new THREE.Color(),ca=ren.getClearAlpha();ren.getClearColor(cc);ren.setClearColor(0,0);const b=wrap(near.meshes[k].geometry),o=new THREE.Mesh(b,ma);o.frustumCulled=false;sc.add(o);for(const[t,m]of[[A,ma],[B,mb]]){o.material=m;t.scissorTest=false;if(!k){t.viewport.set(0,0,F*KX,F*KY);ren.setRenderTarget(t);ren.clear()}t.scissorTest=true
+      for(let j=0;j<N;j++)for(let i=0;i<N;i++){const d=dirAt(i,j),[r,u]=axes(d);cam.matrixAutoUpdate=false;cam.matrix.makeBasis(r,u,d).setPosition(d.x*3,d.y*3+CY,d.z*3);cam.matrixWorldNeedsUpdate=true;const x=(k%KX)*F+i*CW,y=Math.floor(k/KX)*F+j*CW;t.viewport.set(x,y,CW,CW);t.scissor.set(x,y,CW,CW);ren.setRenderTarget(t);ren.clearDepth();ren.render(sc,cam)}
+      t.scissorTest=false;t.viewport.set(0,0,F*KX,F*KY)}
+    sc.remove(o);drop(b);Sp[k]=reach(k);done++;if(done===8){ma.dispose();mb.dispose();for(const t of[A,B]){t.texture.generateMipmaps=true;ren.setRenderTarget(t);ren.initRenderTarget?.(t);const g=ren.getContext(),h=ren.properties.get(t.texture).__webglTexture;ren.setRenderTarget(null);g.bindTexture(g.TEXTURE_2D,h);g.generateMipmap(g.TEXTURE_2D);t.texture.generateMipmaps=false;ren.state.reset()}}ren.setClearColor(cc,ca);ren.setRenderTarget(old);return done>=8}
+  // eight corners, numbered all the way round
+  const quad=new THREE.BufferGeometry();quad.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:8},(_,i)=>[i,0,0]).flat(),3));quad.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7]);const tex={ma:{value:A.texture},mb:{value:B.texture}}
   // one material per map tile and kind of tree
-  const mat=(b,k)=>{const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...tex,E:{value:new THREE.Vector3(...b.e)},Y:{value:new THREE.Vector3(...b.u)},Nn:{value:new THREE.Vector3(...b.n)},fat:{value:1},kd:{value:k}},
-    vertexShader:`attribute vec4 ip,ic;uniform vec3 E,Y,Nn,uSea,uNrP;uniform float uNr,kd,uT,uWind;varying vec3 vC,vP,vR,vF,vS;varying vec2 q;varying float vD;void main(){vec3 r=modelMatrix[3].xyz+ip.xyz;
+  const mat=(b,k)=>{const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...tex,E:{value:new THREE.Vector3(...b.e)},Y:{value:new THREE.Vector3(...b.u)},Nn:{value:new THREE.Vector3(...b.n)},fat:{value:1},kd:{value:k},Sp:{value:Sp[k]},Sq:{value:Sp[7]}},
+    vertexShader:`attribute vec4 ip,ic;uniform vec3 E,Y,Nn,uSea,uNrP;uniform float uNr,kd,uT,uWind,Sp[${EL*5}],Sq[${EL*5}];varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;
+    vec3 dirAt(vec2 g){vec2 e=g/${N-1}.*2.-1.;vec2 p=vec2(e.x+e.y,e.x-e.y)*.5;return normalize(vec3(p.x,max(1.-abs(p.x)-abs(p.y),0.),p.y));}
+    float sup(int i,int e,float f,bool z){return z?mix(Sq[e*5+i],Sq[min(e+1,${EL-1})*5+i],f):mix(Sp[e*5+i],Sp[min(e+1,${EL-1})*5+i],f);}
+    // where the point l, seen along v, lies in the picture taken from f
+    vec2 look(vec2 g,vec3 l,vec3 v,vec2 cell){vec3 f=dirAt(g),r=vec3(f.z,0.,-f.x);r=length(r)<.05?vec3(1.,0.,0.):normalize(r);vec3 u=cross(f,r),h=l-v*dot(l,f)/max(dot(v,f),.2);vec2 s=clamp(vec2(dot(h,r),dot(h,u))/${(2*H).toFixed(2)}+.5,.008,.992);return(cell+(g+s)/${N}.)/vec2(${KX}.,${KY}.);}
+    void main(){vec3 r=modelMatrix[3].xyz+ip.xyz;
       #ifndef SH
       if(length(r-uNrP)<uNr){gl_Position=vec4(2.,2.,2.,1.);return;}
       #endif
-      float row=kd<.5&&mod(floor(ic.a*255.+.5),2.)>.5?7.:kd;
+      bool alt=kd<.5&&mod(floor(ic.a*255.+.5),2.)>.5;float row=alt?7.:kd,a=ic.a*6.28,sn=sin(a),co=cos(a),wq=.72+.28*ic.a;vec2 cell=vec2(mod(row,${KX}.),floor(row/${KX}.));
       #ifdef SH
-      vec3 R=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]));R=normalize(R-Y*dot(R,Y));
+      vec3 V=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
       #else
-      vec3 R=normalize(cross(Y,-r));
+      vec3 V=normalize(-(r+Y*ip.w*${CY}));
       #endif
-      vR=R;vF=cross(R,Y);float az=ic.a*6.28+atan(dot(vF,E),dot(vF,Nn)),c=mod(floor(az/1.5708+.5),4.);q=vec2((c+position.x/1.32+.5)*.25,(row+(position.y+.05)/1.32)*.125);
-      vec3 p=r+R*position.x*ip.w*(.76+.24*ic.a)+Y*position.y*ip.w;p+=R*sin(uT*1.1+ip.x*.2)*.016*position.y*position.y*ip.w*uWind;vP=p;vS=uNrP*0.+p;vC=ic.rgb;
+      // the direction to the eye in the tree's own space
+      vec3 t=vec3(dot(V,E),dot(V,Y),-dot(V,Nn)),v=normalize(vec3((t.x*co+t.z*sn)/wq,max(t.y,.0),(-t.x*sn+t.z*co)/wq));
+      vec3 R=vec3(v.z,0.,-v.x);R=length(R)<.05?vec3(1.,0.,0.):normalize(R);vec3 W=cross(v,R);float el=asin(clamp(v.y,0.,1.))/1.5708*${EL-1}.;int e0=int(el);float ef=el-float(e0);
+      // corner c lies where two of the eight sides meet
+      int c=int(position.x+.5),s0=c,s1=(c+1)&7;float a0=float(s0)*.785398,a1=float(s1)*.785398;ivec2 id;for(int z=0;z<2;z++){int s=z==0?s0:s1;id[z]=s==0||s==4?0:s==1||s==3?1:s==2?2:s==5||s==7?3:4;}
+      float h0=sup(id.x,e0,ef,alt),h1=sup(id.y,e0,ef,alt);vec2 n0=vec2(cos(a0),sin(a0)),n1=vec2(cos(a1),sin(a1)),o=vec2(h0*n1.y-h1*n0.y,h1*n0.x-h0*n1.x)/(n0.x*n1.y-n1.x*n0.y);
+      vec3 l=R*o.x+W*o.y;
+      vec2 pp=v.xz/(abs(v.x)+abs(v.y)+abs(v.z)),g=(vec2(pp.x+pp.y,pp.x-pp.y)*.5+.5)*${N-1}.,g0=min(floor(g),vec2(${N-2}.)),f=g-g0,g1=g0+(f.x>f.y?vec2(1.,0.):vec2(0.,1.)),g2=g0+1.;wt=vec3(1.-max(f.x,f.y),abs(f.x-f.y),min(f.x,f.y));
+      // the strongest picture comes first
+      if(wt.y>wt.x&&wt.y>=wt.z){vec2 z=g0;g0=g1;g1=z;wt=wt.yxz;}else if(wt.z>wt.x){vec2 z=g0;g0=g2;g2=z;wt=wt.zyx;}
+      q=look(g0,l,v,cell);q1=look(g1,l,v,cell);q2=look(g2,l,v,cell);vA=vec2(sn,co);
+      vec3 b=l+vec3(0.,${CY},0.);vec3 d=vec3(b.x*wq,b.y,b.z*wq)*ip.w;d.x+=sin(uT*1.1+ip.x*.2)*.016*b.y*b.y*ip.w*uWind;d=vec3(d.x*co-d.z*sn,d.y,d.x*sn+d.z*co);vec3 p=r+E*d.x+Y*d.y-Nn*d.z;
+      #ifdef SH
+      p-=V*ip.w*.30; // the shadow falls on the ground, not on the tree's own crown
+      #endif
+      vP=p;vC=ic.rgb;
       if(kd<.5||kd>4.5&&kd<5.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,vec3(.84,.90,.97),uSea.z*.5);}
-      vS=vec3(ip.w,0.,0.);vec4 m=viewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
-    fragmentShader:`uniform vec3 uUp,Y;uniform float uCov,uNite;uniform sampler2D ma,mb;varying vec3 vC,vP,vR,vF,vS;varying vec2 q;varying float vD;${FOG}${CSH}${REAL}
-    void main(){vec2 fs=q*vec2(${CW*NX}.,${CW*NY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,4.);lod=max(0.,lod-.45);vec4 t=textureLod(ma,q,lod);if(t.a<mix(.42,.22,lod*.25))discard;t.rgb=clamp(t.rgb/max(t.a,.08),0.,1.);vec4 kk=textureLod(mb,q,lod);vec3 k=clamp(kk.xyz/max(kk.a,.08),0.,1.)*2.-1.,n=normalize(vR*k.x+Y*(k.y+.02)+vF*(k.z+.02)),v=normalize(vP);float b=t.r,tr=smoothstep(.3,.8,t.b);vec3 al=mix(vec3(.105,.080,.060),nat(vC,.70,.52)*(.30+1.0*b*b),tr);
+      vS=vec3(ip.w,wq,0.);vec4 m=viewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
+    fragmentShader:`uniform vec3 uUp,E,Y,Nn;uniform float uCov,uNite;uniform sampler2D ma,mb;varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;${FOG}${CSH}${REAL}
+    void main(){vec2 fs=q*vec2(${F*KX}.,${F*KY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,3.5);lod=max(0.,lod-.45);vec4 t=textureLod(ma,q,lod)*wt.x+textureLod(ma,q1,lod)*wt.y+textureLod(ma,q2,lod)*wt.z;if(t.a<mix(.40,.24,lod*.28))discard;t.rgb=clamp(t.rgb/max(t.a,.08),0.,1.);
+      vec4 kk=textureLod(mb,q,lod)*wt.x${LOW?'':'+textureLod(mb,q1,lod)*wt.y+textureLod(mb,q2,lod)*wt.z'};vec3 k=clamp(kk.xyz/max(kk.a,.05),0.,1.)*2.-1.;k.xz/=vS.y;k=vec3(k.x*vA.y-k.z*vA.x,k.y+.02,k.x*vA.x+k.z*vA.y);vec3 n=normalize(E*k.x+Y*k.y-Nn*k.z),v=normalize(vP);if(dot(n,v)>.0)n=normalize(n-v*dot(n,v)*1.2);float b=t.r,tr=smoothstep(.3,.8,t.b);vec3 al=mix(vec3(.105,.080,.060),nat(vC,.70,.52)*(.30+1.0*b*b),tr);
       if(uCov>.01)al=mix(al,vec3(.80,.84,.90),uCov*tr*.72*smoothstep(.05,.6,dot(n,uUp)+(b-.5)*.5));float c=uCv.x>.01?csh(vP):1.,sh=mix(1.,shade(vP+uRL*vS.x*.42,uRL),.85)*c,nl=dot(n,uRL);vec3 L=uRS*sh*mix(max(nl,0.),clamp(nl*.62+.38,0.,1.),tr);L+=tr*uRS*sh*vec3(1.05,1.10,.42)*pow(max(dot(v,uRL),0.),3.)*.75*b;
-      if(uFly>0.){L=mix(L,uRS*sh*mix(.60,.36,tr)*(.55+.45*dot(n,uUp)*.5+.45*clamp(nl*.5+.5,0.,1.)),uFly*.62*tr);al*=mix(vec3(1.),vec3(.88,.84,.80),uFly);t.g=mix(t.g,.5+.5*t.g,uFly);}
-      vec3 o=al*(L+mix(uRB,uRA,mix(dot(n,uUp)*.5+.5,.8,uFly*.6))*t.g*1.15+beams(vP,-v)*.55);gl_FragColor=vec4(fog(tone(o),vD),1.);}`});m.userData.cut='uniform sampler2D ma;varying vec2 q;void main(){if(texture2D(ma,q).a<.4)discard;gl_FragColor=vec4(1.);}';m.isFar=1;return m}
-  return{quad,mat,A,B}}
+      if(uFly>0.){L=mix(L,uRS*sh*mix(.60,.36,tr)*(.55+.45*dot(n,uUp)*.5+.45*clamp(nl*.5+.5,0.,1.)),uFly*.40*tr);al*=mix(vec3(1.),vec3(.88,.84,.80),uFly);t.g=mix(t.g,.5+.5*t.g,uFly);}
+      vec3 o=al*(L+mix(uRB,uRA,mix(dot(n,uUp)*.5+.5,.8,uFly*.6))*t.g*1.15+beams(vP,-v)*.55);gl_FragColor=vec4(fog(tone(o),vD),1.);}`});m.userData.cut='uniform sampler2D ma;varying vec2 q,q1,q2;varying vec3 wt;void main(){if(texture2D(ma,q).a*wt.x+texture2D(ma,q1).a*wt.y+texture2D(ma,q2).a*wt.z<.42)discard;gl_FragColor=vec4(1.);}';m.isFar=1;return m}
+  return{quad,mat,A,B,bake,N,CW,Sp}}
 
 /* ---------- speed: the picture streaks outwards from where you are heading ---------- */
 export function makeBlur({ren,LOW}){const tri=new THREE.BufferGeometry();tri.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),sc=new THREE.Scene(),t={value:null},f={value:new THREE.Vector4()},b={value:new THREE.Vector4()},S=new THREE.Vector2();let c=null

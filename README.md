@@ -49,6 +49,9 @@ Code: `src/play.js` games, hub, challenges. `src/learn-data.js` what there is to
 ## Flower meadows
 In the real look, meadows bloom: 16 real species, by region (Central Europe, Mediterranean, high mountains, North America, Asia, Australia). Stop next to them and they become cards to guess. Code: `src/flowers.js`. All flowers are one draw call of 6 triangles each (65,000 on a computer, 13,000 on a phone). The grid walks with you and every flower comes from a hash of its place, so nothing is stored. Far away they are fewer but bigger. A small picture of the ground from above says how high it is and where it is green. None in winter, few in autumn.
 
+## Far trees
+Beyond about 140 m (80 m on a phone) every tree in the real look is one flat card with pictures of the full leafy tree, taken from 36 directions (25 on a phone), from the side up to straight above. The three nearest pictures are mixed, so trees stay right when you fly over them. Card: eight corners that hug the tree. Light, shadow and season are worked out live. Code: `makeFarTrees` in `src/real.js`, baked at the start, one kind of tree per frame.
+
 ## Driving
 Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 

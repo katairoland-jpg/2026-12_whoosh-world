@@ -2,9 +2,9 @@ import * as THREE from 'three'
 // The realistic look for driving. uReal goes from 0 (bright cartoon, flying) to 1 (natural colours, sun with real shadows, film-like tones).
 // At 0 every shader skips all of this, so flying costs the same as before.
 const N3=()=>({value:new THREE.Vector3()})
-export const RU={uReal:{value:0},uRS:N3(),uRA:N3(),uRB:N3(),uRL:{value:new THREE.Vector3(0,1,0)},uSM:{value:null},uSA:{value:new THREE.Matrix4()},uSB:{value:new THREE.Matrix4()},uShK:{value:0},uHP:{value:new THREE.Vector4()},uHD:{value:new THREE.Vector4(1,0,0,0)},uNr:{value:0},uNrP:N3(),uTexel:{value:1/4096}}
+export const RU={uReal:{value:0},uRS:N3(),uRA:N3(),uRB:N3(),uRL:{value:new THREE.Vector3(0,1,0)},uSM:{value:null},uSA:{value:new THREE.Matrix4()},uSB:{value:new THREE.Matrix4()},uShK:{value:0},uHP:{value:new THREE.Vector4()},uHD:{value:new THREE.Vector4(1,0,0,0)},uNr:{value:0},uNrP:N3(),uTexel:{value:1/4096},uFly:{value:0},uCamR:N3()}
 // uRS sunlight, uRA light from the sky, uRB light from the ground (all linear), uRL towards the sun or the moon
-export const REAL=`uniform float uReal,uShK,uTexel;uniform vec3 uRS,uRA,uRB,uRL;uniform highp sampler2DShadow uSM;uniform mat4 uSA,uSB;uniform vec4 uHP,uHD;
+export const REAL=`uniform float uReal,uShK,uTexel,uFly;uniform vec3 uCamR;uniform vec3 uRS,uRA,uRB,uRL;uniform highp sampler2DShadow uSM;uniform mat4 uSA,uSB;uniform vec4 uHP,uHD;
   float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
   float tap(vec3 q,vec2 o){return texture(uSM,vec3(q.xy+o,q.z));}
   // two shadow pictures side by side: a sharp one around the car, a wide one for the road ahead
@@ -152,9 +152,10 @@ export function makeFarTrees({ren,U,FOG,CSH,LOW,near}){
       if(kd<.5||kd>4.5&&kd<5.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,vec3(.84,.90,.97),uSea.z*.5);}
       vS=vec3(ip.w,0.,0.);vec4 m=viewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
     fragmentShader:`uniform vec3 uUp,Y;uniform float uCov,uNite;uniform sampler2D ma,mb;varying vec3 vC,vP,vR,vF,vS;varying vec2 q;varying float vD;${FOG}${CSH}${REAL}
-    void main(){vec2 fs=q*vec2(${CW*NX}.,${CW*NY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,4.);vec4 t=textureLod(ma,q,lod);if(t.a<mix(.42,.22,lod*.25))discard;t.rgb=mix(vec3(.6,.75,.9),t.rgb,smoothstep(.0,.5,t.a));vec3 k=textureLod(mb,q,lod).xyz*2.-1.,n=normalize(vR*k.x+Y*(k.y+.02)+vF*(k.z+.02)),v=normalize(vP);float b=t.r,tr=smoothstep(.3,.8,t.b);vec3 al=mix(vec3(.105,.080,.060),nat(vC,.70,.52)*(.30+1.0*b*b),tr);
+    void main(){vec2 fs=q*vec2(${CW*NX}.,${CW*NY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,4.);lod=max(0.,lod-.45);vec4 t=textureLod(ma,q,lod);if(t.a<mix(.42,.22,lod*.25))discard;t.rgb=clamp(t.rgb/max(t.a,.08),0.,1.);vec4 kk=textureLod(mb,q,lod);vec3 k=clamp(kk.xyz/max(kk.a,.08),0.,1.)*2.-1.,n=normalize(vR*k.x+Y*(k.y+.02)+vF*(k.z+.02)),v=normalize(vP);float b=t.r,tr=smoothstep(.3,.8,t.b);vec3 al=mix(vec3(.105,.080,.060),nat(vC,.70,.52)*(.30+1.0*b*b),tr);
       if(uCov>.01)al=mix(al,vec3(.80,.84,.90),uCov*tr*.72*smoothstep(.05,.6,dot(n,uUp)+(b-.5)*.5));float c=uCv.x>.01?csh(vP):1.,sh=mix(1.,shade(vP+uRL*vS.x*.42,uRL),.85)*c,nl=dot(n,uRL);vec3 L=uRS*sh*mix(max(nl,0.),clamp(nl*.62+.38,0.,1.),tr);L+=tr*uRS*sh*vec3(1.05,1.10,.42)*pow(max(dot(v,uRL),0.),3.)*.75*b;
-      vec3 o=al*(L+mix(uRB,uRA,dot(n,uUp)*.5+.5)*t.g*1.15+beams(vP,-v)*.55);gl_FragColor=vec4(fog(tone(o),vD),1.);}`});m.userData.cut='uniform sampler2D ma;varying vec2 q;void main(){if(texture2D(ma,q).a<.4)discard;gl_FragColor=vec4(1.);}';m.isFar=1;return m}
+      if(uFly>0.){L=mix(L,uRS*sh*mix(.60,.36,tr)*(.55+.45*dot(n,uUp)*.5+.45*clamp(nl*.5+.5,0.,1.)),uFly*.62*tr);al*=mix(vec3(1.),vec3(.88,.84,.80),uFly);t.g=mix(t.g,.5+.5*t.g,uFly);}
+      vec3 o=al*(L+mix(uRB,uRA,mix(dot(n,uUp)*.5+.5,.8,uFly*.6))*t.g*1.15+beams(vP,-v)*.55);gl_FragColor=vec4(fog(tone(o),vD),1.);}`});m.userData.cut='uniform sampler2D ma;varying vec2 q;void main(){if(texture2D(ma,q).a<.4)discard;gl_FragColor=vec4(1.);}';m.isFar=1;return m}
   return{quad,mat,A,B}}
 
 /* ---------- speed: the picture streaks outwards from where you are heading ---------- */

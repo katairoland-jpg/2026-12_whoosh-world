@@ -1,25 +1,38 @@
 # Whoosh World
 
-Fly, land and run anywhere on a bright cartoon Earth. Real streets, buildings, rivers and hills, streamed live while you fly.
+The real globe in the browser: real streets, buildings, rivers and hills, streamed live while you fly.
+
+Two modes:
+- **Discover the world:** real-looking. Fly, walk and drive where you like. You only see the view, nobody in front of you. Purple marks on the map are challenges.
+- **Learn and play:** a bright cartoon world with four games, three levels and stars.
 
 ## Run it
 - **Computer:** double-click `docs/index.html`. Needs internet.
 - **Phone, or to share:** put `docs/index.html` on any static host (Netlify Drop, GitHub Pages, your own server). It is one file, no backend, no API key.
 
 ## Sky and weather
-The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The Sky button, or T and Y, picks a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over. Trees follow a season you pick, or the real one: it depends on the date and flips south of the equator.
+The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The settings, or T and Y, pick a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over. Trees follow a season you pick, or the real one: it depends on the date and flips south of the equator.
 
 ## Games
-Find the place: a real photo (Wikipedia) and a clue, fly there. Race: fly over ten towns, cities or countries one after the other, best times are kept in the browser. The ground turns into a coloured country map for it (Natural Earth, internationally recognised borders).
+- **Find the place:** a photo, a country, a river or a mountain. Fly there or tap it on the map.
+- **Find the species:** 33 animals and plants. Fly to where one lives, then spot it among four pictures. Found ones go into My finds.
+- **Races:** over towns, cities or countries, best times are kept.
+- **How big is it?:** countries, distances, heights. After the guess, drag one country over the other at true scale.
+
+Levels: easy (6 and up), medium (10 and up), expert. Up to 3 stars for each topic and level, kept in this browser.
+
+72 challenges sit on the map of the real-looking world. Accept one and the world turns into a cartoon. Afterwards the trip goes on where it stopped.
+
+Code: `src/play.js` games, hub, challenges. `src/learn-data.js` what there is to learn. `tools/courses.mjs` finds the river courses on the world map and writes `data/courses.json`. Country sizes are computed from the outlines (Natural Earth), so they differ a little from official numbers.
 
 ## Driving
-Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. The world changes to a natural look while you drive and back to the bright cartoon when you get out. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
+Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 
 ## Handling
 Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. It gets dents, scratches, broken lamps and smoke, never stops driving, and "Repair" (R) fixes it. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
 
 ## Stop and look around
-Stop anywhere, in the air, on foot, as a bird or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
+Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
 
 ## Controls
 | Key | What it does |
@@ -32,7 +45,8 @@ Stop anywhere, in the air, on foot, as a bird or in the car, and marks appear on
 | G | Globe speed, one lap in 3 minutes |
 | R, N | Hockey rinks, fly to the next one. Land on the ice to tick it off |
 | E | Into a parked car and out. W gas, S brake, A D steer, Shift fast, Space handbrake |
-| F, L, M, H | Go to, names, sound, help |
+| F, J | Go to a place, challenges |
+| L, M, H | Names, sound, help |
 
 **Phone:** upright or sideways, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.
 
@@ -41,7 +55,7 @@ Stop anywhere, in the air, on foot, as a bird or in the car, and marks appear on
 
 ## Change things
 `npm install`, edit `src/`, `npm run build`.
-- `src/landmarks.js` hand-built landmarks. `src/places.js` rounds for the photo game.
+- `src/landmarks.js` hand-built landmarks. `src/places.js` places of the photo game.
 - `src/worker.js` turns map tiles into ground, houses, bridges and trees. Colours are at the top of each section.
 - `src/main.js` streaming, flight, camera, game. Speeds and detail levels are at the top.
 - `data/make.mjs` rebuilds the far-away globe outline from Natural Earth. It needs the 50m GeoJSON files from the natural-earth-vector repo saved in `data/`.
@@ -59,7 +73,7 @@ Map data (c) OpenStreetMap contributors (ODbL), served by OpenFreeMap in the Ope
 
 ## Languages
 
-English and Hungarian. The switch is in the main menu. The first visit follows the browser language, `?lang=hu` or `?lang=en` in the address wins over everything. All texts live in `src/i18n.js`. In Hungarian the map names, the cards and the articles are Hungarian too, with English as fallback.
+English and Hungarian. The switch is in the main menu and in the settings. The first visit follows the browser language, `?lang=hu` or `?lang=en` in the address wins over everything. All texts live in `src/i18n.js`. In Hungarian the map names, the cards and the articles are Hungarian too, with English as fallback.
 
 ## Rock, rivers, waterfalls, mirror
 

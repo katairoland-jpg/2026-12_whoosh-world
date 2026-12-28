@@ -9,6 +9,67 @@ export const T=s=>{if(!HU||!s)return s;const k=s.replace(/\s+/g,' ').trim();retu
 if(HU){
 /* ---------- buttons, panels, help ---------- */
 put(`
+Discover the world=Fedezd fel a világot
+Fly and drive through the real-looking Earth=Repülj és vezess a valósághű Földön
+Learn and play=Tanulj és játssz
+Find places, animals and countries in a cartoon world=Keress helyeket, állatokat és országokat a rajzfilmvilágban
+Level=Szint
+Challenges=Kihívások
+All games=Összes játék
+More games=Több játék
+Settings=Beállítások
+How to play=Így játssz
+Season=Évszak
+Sound=Hang
+Names on the land=Nevek a tájon
+Hockey rinks=Jégkorongpályák
+Language=Nyelv
+On=Be
+Off=Ki
+Sights=Látnivalók
+End the game=Játék vége
+Drag the red one over the green one.=Húzd a pirosat a zöldre.
+The world turns into a cartoon. Afterwards your trip goes on right where you were.=A világ rajzfilmmé változik. Utána az utad onnan folytatódik, ahol abbahagytad.
+Play=Játsszunk!
+Not now=Most nem
+Rivers=Folyók
+Mountains=Hegyek
+is for travelling: fly, walk and drive where you like.=az utazásé: repülj, sétálj és vezess, ahol csak akarsz.
+has the games. The purple marks on the map are challenges: tap one, play it in the cartoon world, then your trip goes on.=alatt vannak a játékok. A lila jelek a térképen kihívások: koppints egyre, játszd le a rajzfilmvilágban, aztán folytatódik az utad.
+Forward, back and sideways. Push it far past its edge for a boost=Előre, hátra és oldalra. Told jóval a szélén túlra, és gyorsítasz
+Go to a place, challenges nearby=Ugrás egy helyre, kihívások a közelben
+Direction arrow, names, sound=Iránynyíl, nevek, hang
+"Real" uses the true sun, weather and season of the place you fly over. Live weather by=A „Valódi” az alattad lévő hely igazi napállását, időjárását és évszakát mutatja. Élő időjárás:
+The round button under the map opens the menu. In flight it fades away: stop, move the mouse or tap the middle to bring it back.=A térkép alatti kerek gomb nyitja a menüt. Repülés közben eltűnik: állj meg, mozdítsd az egeret, vagy koppints középre, és visszajön.
+Nile=Nílus
+Antarctica=Antarktisz
+Amazon=Amazonas
+Danube=Duna
+Yangtze=Jangce
+Rhine=Rajna
+Congo River=Kongó
+Ganges=Gangesz
+Yellow River=Sárga-folyó
+Lena=Léna
+Indus=Indus
+Seine=Szajna
+Euphrates=Eufrátesz
+Ob=Ob
+Orange=Oranje
+Mount Everest=Mount Everest
+Kilimanjaro=Kilimandzsáró
+Mount Fuji=Fudzsi
+Mount Vesuvius=Vezúv
+Mount Elbrus=Elbrusz
+Mount Olympus=Olümposz
+Table Mountain=Táblahegy
+Gerlachovský štít=Gerlachfalvi-csúcs
+Mount Ararat=Ararát
+Mount Kosciuszko=Kosciuszko-hegy
+Mount Kenya=Kenya-hegy
+Triglav=Triglav
+Toubkal=Dzsebel Tubkal
+Musala=Muszala
 Game view=Játékkép
 Fly free=Szabad repülés
 Or find the place in the photo=Vagy találd meg a fotón látható helyet
@@ -357,4 +418,4 @@ document.documentElement.lang='hu'
 const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(/SCRIPT|STYLE|H1/.test(n.parentNode.tagName))continue;const t=n.data.trim(),u=T(t);if(u!==t)n.data=n.data.replace(t,()=>u)}
 for(const e of document.querySelectorAll('[aria-label],[placeholder],[alt]'))for(const a of['aria-label','placeholder','alt']){const t=e.getAttribute(a);if(t)e.setAttribute(a,T(t))}
 }
-for(const b of document.querySelectorAll('#lang button')){b.setAttribute('aria-pressed',(b.lang==='hu')===HU);b.onclick=()=>{if((b.lang==='hu')!==HU)setLang(b.lang)}}
+for(const b of document.querySelectorAll('#lang button,#cLg button')){b.setAttribute('aria-pressed',(b.lang==='hu')===HU);b.onclick=()=>{if((b.lang==='hu')!==HU)setLang(b.lang)}}

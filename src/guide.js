@@ -7,7 +7,7 @@ const cache=new Map(),api=(l,q)=>fetch(`https://${l}.wikipedia.org/w/api.php?for
 const text=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.replace(/\s+/g,' ').trim().replace(/^(.{4,}?)\s*\1$/,'$1')
 // {src, credit, page} or null when there is no free picture
 export function photoOf(name,la,lo,city){const k=name+city;if(!cache.has(k))cache.set(k,(async()=>{let[,l,t]=/^(hu):(.*)$/.exec(WIKI[name]||'')||[0,'en',WIKI[name]||name.replace(/\s+/g,' ')],p=null
-  const ask='prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960',ok=q=>q?.thumbnail&&(city==='flag'||!/\.svg/i.test(q.pageimage))
+  const ask='prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960',ok=q=>q?.thumbnail&&(city==='flag'||!/\.svg/i.test(q.pageimage))&&!((city==='river'||city==='species')&&/map|range|distribution|course|basin/i.test(q.pageimage))
   const r=await api(l,`action=query&redirects=1&${ask}&titles=${encodeURIComponent(t)}`);p=r.query?.pages?.find(ok)
   if(!p&&HUN&&l==='en'){const q=await api('hu',`action=query&redirects=1&${ask}&titles=${encodeURIComponent(t)}`).catch(()=>null);p=q?.query?.pages?.find(ok);if(p)l='hu'}
   if(!p&&!city)for(const L of['hu','en']){const q=await api(L,`action=query&generator=geosearch&ggscoord=${la}%7C${lo}&ggsradius=1200&ggslimit=8&${ask}`).catch(()=>null);p=q?.query?.pages?.filter(ok).sort((a,b)=>a.index-b.index)[0];if(p){l=L;break}}

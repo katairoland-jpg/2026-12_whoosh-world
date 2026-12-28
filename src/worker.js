@@ -110,6 +110,8 @@ function atMark(mx,my,only){const k=C*Math.cos(latOf(my));for(const m of marks){
   if(m[3]){const s=Math.sin(m[5]),c=Math.cos(m[5]);if(Math.abs(e*c-n*s)<m[3]&&Math.abs(e*s+n*c)<m[4])return true}else if(e*e+n*n<m[2]*m[2])return true}return false}
 /* ---------- ground painter ---------- */
 const WATER='#1cb4f5'
+// one colour for each kind of field. flowers.js finds the crop by its colour, so the greens have less blue than any meadow
+const FIELDS=['#e3cd76','#abd040','#88bc38','#d6bb62','#c9c46c','#7cb432','#bb9870','#dcc88a','#efdc3c','#9ac63e']
 const COVER={wood:'#3f8f49',grass:'#97c95e',farmland:'#d6cb7c',ice:'#f0f7fb',sand:'#ecd9a4',wetland:'#86b888',rock:'#b9b1ab'}
 const SUB={scrub:'#86ad5e',heath:'#b3a56c',meadow:'#a6cd66',grassland:'#a9c968',vineyard:'#9cb85f',orchard:'#a4cc68',allotments:'#a9c574',marsh:'#8fb27a',park:'#93cc62',golf_course:'#8ccb5c'}
 const USE={residential:'#e9dfc4',suburb:'#e9dfc4',neighbourhood:'#e9dfc4',quarter:'#e9dfc4',commercial:'#eddccb',retail:'#eddccb',industrial:'#d9d2dc',railway:'#c9c2cc',garages:'#d9d2dc',cemetery:'#9cc982',hospital:'#ffcdd5',school:'#ffe9a0',university:'#ffe9a0',college:'#ffe9a0',kindergarten:'#ffe9a0',library:'#ffe9a0',military:'#d8d6a4',stadium:'#a5d47c',pitch:'#63bd62',track:'#ff8d63',playground:'#ffb9e0',zoo:'#a6d47c',theme_park:'#ffc4e6',dam:'#d5cfd8',quarry:'#d9c0a4',bus_station:'#ddd0ee'}
@@ -185,7 +187,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const cover=group('landcover',f=>f.p.class,f=>f.t===3)
   if(cover.has('farmland')){const p=cover.get('farmland');g.fillStyle=COVER.farmland;g.globalAlpha=.75;g.fill(p);g.globalAlpha=1
     if(z>=10){ // patchwork fields, fixed to the real ground
-      g.save();g.clip(p);const cell=z>=13?230:z>=12?460:920,pal=['#e3cd76','#abce62','#88b852','#d6bb62','#c3c878','#7cb055','#bb9870','#e2d09c','#e9d650','#98c25a']
+      g.save();g.clip(p);const cell=z>=13?230:z>=12?460:920,pal=FIELDS
       const w=S*mpp,X0=x*w,Y0=y*w,a=.42,ca=Math.cos(a),sa=Math.sin(a),t=(X,Y)=>[X*ca+Y*sa,-X*sa+Y*ca]
       const cs=[t(X0,Y0),t(X0+w,Y0),t(X0,Y0+w),t(X0+w,Y0+w)],u0=Math.floor(Math.min(...cs.map(c=>c[0]))/cell),u1=Math.max(...cs.map(c=>c[0]))/cell,v0=Math.floor(Math.min(...cs.map(c=>c[1]))/cell/1.7),v1=Math.max(...cs.map(c=>c[1]))/cell/1.7
       if((u1-u0)*(v1-v0)<6000){g.translate(-X0/mpp,-Y0/mpp);g.rotate(a)

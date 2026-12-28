@@ -11,7 +11,7 @@ export function makeLife({U,FOG,TOON,CSH,LOW}){
   const GV=`uniform sampler2D map;uniform vec3 P[25],uUp,uAx,uAz;uniform float uT,uG,uR,uCov,uWind;uniform vec4 uHero;attribute float part;attribute vec4 iu;varying vec3 vC,vP;varying float vD,vY;uniform float uReal;
   void main(){vec3 g=textureLod(map,iu.xy,1.).rgb;float gold=smoothstep(.25,.31,g.g-g.b)*(1.-smoothstep(.09,.12,g.r-g.g))*step(g.g-g.r,.04),gr=max(smoothstep(.07,.15,g.g-max(g.r,g.b)),gold);vec2 q=iu.xy*4.;ivec2 c=min(ivec2(q),ivec2(3));vec2 f=q-vec2(c);int o=c.y*5+c.x;vec3 a=P[o],b=P[o+1],d=P[o+5],e=P[o+6],s=f.x+f.y<1.?a+(b-a)*f.x+(d-a)*f.y:e+(d-e)*(1.-f.x)+(b-e)*(1.-f.y);
     vec3 w=mat3(modelMatrix)*s+modelMatrix[3].xyz;float D=length(w),k=gr*uG*(1.-smoothstep(uR*.55,uR,D+iu.w*6.));
-    if(k<.02||uReal>.5&&D<1.9){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0.);vD=0.;return;}
+    if(k<.02||uReal>.5){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0.);vD=0.;return;}
     float wood=smoothstep(.76,.70,g.g)*(1.-gold),h=mix(.20+.2*iu.w,.30+.34*iu.w,wood)*(1.+gold*1.1),r=mix(iu.z,iu.z*.85,gold),fl=(1.-wood)*step(mix(.86,1.1,uReal),r),mu=wood*step(.955,r)*step(uReal,.5),st=step(.93,r)*(1.-fl)*(1.-mu)*step(uReal,.5),y=position.y;vec3 p;
     if(part<.5){float t=iu.w*6.28;p=vec3(position.x*cos(t)-position.z*sin(t),y*h*(1.+fl*.35),position.x*sin(t)+position.z*cos(t))*vec3(1.+wood,1.,1.+wood)*(1.-st);vC=g*(.90+.27*y)*(.93+.14*iu.w);vC=mix(vC,vC*vec3(1.12,1.05,.75),step(.5,fract(iu.w*7.))*.5*y);}
     else{float z=fl*.055+mu*.085+st*(.10+.16*iu.w);p=position*z*vec3(1.,fl>.5?.55:.7,1.);p.y+=fl*h*1.25+mu*.13+st*.03;y=.6;vC=fl>.5?(fract(r*31.)>.66?vec3(1.):fract(r*31.)>.33?vec3(1.,.80,.16):vec3(1.,.42,.66)):mu>.5?vec3(.95,.25,.2):vec3(.72,.70,.76);vC*=.82+.25*position.y;p*=1.-uCov*(1.-st);}

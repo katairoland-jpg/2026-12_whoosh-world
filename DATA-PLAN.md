@@ -8,7 +8,7 @@ Goal: a world you recognise. The game stays a game, the map stays true. The data
 
 First full run on 2026-12-29: 70 places, 1,061 squares, 102 MB in 11 minutes. Second run the same day: 430 more places (all capitals, the biggest cities, larger Hungarian towns, famous old towns). Everywhere else the game builds the same things live: usual street widths by type, crossings, traffic lights and platforms from Overture. GitHub Pages holds 1 GB at most, so the list can grow to about twice this size. New place: add a line `["Name", latitude, longitude, radius in km]`.
 
-Decision on photos: map data only for now, no reading of street photos and no webcam pictures (copyright).
+Decision on photos: map data for shapes. Since the evening of 2026-12-29 public pictures (Wikimedia Commons) may correct the colours of famous buildings. No picture is copied into the game, no webcam pictures.
 
 ## Sources and rating
 
@@ -33,6 +33,38 @@ Decision on photos: map data only for now, no reading of street photos and no we
 
 Did not answer in the check: Slovakia, Poland, North Rhine-Westphalia, Croatia, Italy, Portugal, Luxembourg air photos, ESA WorldCover, Meta tree heights. The Estonian picture came back empty.
 
+## Second round: more ideas, rated and tested (2026-12-29)
+
+Value = how much more you recognise the place. Cost = work and loading time. "Tested" means asked from the live game page or measured, not guessed.
+
+| Idea | What it corrects | Tested result | Value | Cost | State |
+|---|---|---|---|---|---|
+| Mapterhorn, national laser scans in one map | shape of hills, cliffs, castle rocks | 1,023,353 map squares covered. Arthur's Seat 225 to 250 m (true 251), Matterhorn 4354 to 4477 m (true 4478) | 5 | 2 | in |
+| Global Human Settlement Layer, building height | height of houses the map gives none for (94 % in central Nairobi, 86 % in Veszprem) | median error Budapest 6.1 to 3.7 m, Tokyo 20 to 9, Cairo 12.6 to 7.7, Paris 13.7 to 8.4. Worse in Sao Paulo and slightly in Mumbai | 5 | 2 | in, whole world, 36 MB |
+| Public pictures (Wikimedia Commons) of famous buildings | wall colours in city centres | about 2 of 3 good by computer alone, the rest checked by eye. Only the colour is used, no picture is copied | 4 | 3 | in |
+| Wind (Open-Meteo) | clouds drift, trees and grass move with the real wind | answers in 0.4 s, 6 km/h in Szigliget | 3 | 1 | in, with "Real weather there" |
+| Waves, sea temperature, currents (Open-Meteo Marine) | swell height and direction on the sea | answers in 0.4 s | 3 | 1 | in, waves and temperature. Currents next |
+| Real cloud cover | how many clouds stand in the sky | same answer as the wind | 3 | 1 | in |
+| Weather stations: NOAA works, METAR blocked for web pages | same as Open-Meteo, only at stations | no gain over Open-Meteo | 1 | 2 | not needed |
+| Mountain tops with their true height (OpenStreetMap `ele`) | summits that are too low where no laser scan exists: Sugarloaf 304 of 396 m, Huayna Picchu 2584 of 2693 m | measured | 4 | 2 | next |
+| National 3D city models: 3DBAG Netherlands, swissBUILDINGS3D, German LoD2, PLATEAU Japan | true roof of every house | not tested | 4 | 5 | later, one country first |
+| Overture places | shops, schools, hotels: right kind of house and sign | data set is there, not tested | 3 | 2 | next |
+| Tree height maps (Meta, ETH) and ESA WorldCover | height of forests, fields where the map is empty | blocked for web pages, would need the collector | 3 | 4 | later |
+| Crop maps (EUCROPMAP, USDA) | which crop stands in which field | not tested | 3 | 3 | later |
+| GBIF sightings | right animals and plants for a place, also for quizzes | works, 21,570 sightings around Veszprem | 3 | 2 | later |
+| NASA Black Marble | city lights at night | works | 3 | 2 | later |
+| NASA snow cover, true colour of yesterday | snow line | the dates tried were missing | 2 | 2 | snow depth of Open-Meteo is used |
+| Rain radar (RainViewer) | where it rains now | works | 2 | 2 | later |
+| Volcanoes, storms, fires, earthquakes (NASA EONET, USGS) | live events as learning cards | work | 3 | 2 | later |
+| Live planes (OpenSky, adsb.lol) | real planes in the sky | blocked for web pages | 2 | 4 | no |
+| Sea floor heights (GEBCO) | coast and shallow water colour | not tested | 2 | 2 | later |
+| Number of pictures and page views per place | which places people visit, so what to collect first | not tested | 3 | 1 | next |
+| GlobalBuildingAtlas | height of single houses | licence is non-commercial, very large files | 3 | 5 | no |
+
+The free Open-Meteo service is also for non-commercial use only, like EOxCloudless.
+
+The world layers are made by `tools/layers.mjs` (Actions, "Make the world layers"), and like the collector only when somebody starts it.
+
 ## Work packages, one chat each
 
 1. Keep checking on the real map. Seen so far on a Mac: Paris, Lyon, Budapest, Hallstatt, Cuzco, Kyoto, Philadelphia, Nairobi, Iowa City.
@@ -44,7 +76,8 @@ Did not answer in the check: Slovakia, Poland, North Rhine-Westphalia, Croatia, 
 
 ## Rules
 
+- Nothing floats, no tree stands on a road, no house without a base.
 - Load only near the player and only what is seen. If a source fails, the simpler world stays.
 - Name every source under "Map data".
-- EOxCloudless is non-commercial. If the game earns money: buy a licence or change the source.
+- EOxCloudless and the free Open-Meteo service are non-commercial. If the game earns money: buy a licence or change the source.
 - One chat publishes at a time, so changes do not overwrite each other.

@@ -6,7 +6,7 @@ Goal: a world you recognise. The game stays a game, the map stays true. The data
 
 `tools/collect.mjs` runs on GitHub (Actions, "Collect the world") and only when somebody starts it: press "Run workflow", or push a change of `data/collect.json`. For each place in that list it asks OpenStreetMap (streets with width, lanes and surface, tram and railway tracks, platforms, crossings, traffic lights) and Overture Maps (buildings, parts, trees and small things). It writes one small file for each map square into `docs/world`. The game loads only the squares around the player and uses the live sources everywhere else.
 
-First full run on 2026-12-29: 70 places, 1,061 squares, 102 MB in 11 minutes. New place: add a line `["Name", latitude, longitude, radius in km]`.
+First full run on 2026-12-29: 70 places, 1,061 squares, 102 MB in 11 minutes. Second run the same day: 430 more places (all capitals, the biggest cities, larger Hungarian towns, famous old towns). Everywhere else the game builds the same things live: usual street widths by type, crossings, traffic lights and platforms from Overture. GitHub Pages holds 1 GB at most, so the list can grow to about twice this size. New place: add a line `["Name", latitude, longitude, radius in km]`.
 
 Decision on photos: map data only for now, no reading of street photos and no webcam pictures (copyright).
 
@@ -35,7 +35,7 @@ Did not answer in the check: Slovakia, Poland, North Rhine-Westphalia, Croatia, 
 
 ## Work packages, one chat each
 
-1. Check on the real map: Veszprem castle, Budapest, Paris, a US suburb, a village without data. Fix what looks wrong.
+1. Keep checking on the real map. Seen so far on a Mac: Paris, Lyon, Budapest, Hallstatt, Cuzco, Kyoto, Philadelphia, Nairobi, Iowa City.
 2. More places for the collector, and a new run a few times a year.
 3. Colours of important buildings where the map has none: set by hand in a small list.
 4. Landmarks without 3D parts: Potala, Himeji, Golden Temple, Borobudur, Karnak, Machu Picchu, Temple of Heaven, Djenne, Petra. Build by hand.

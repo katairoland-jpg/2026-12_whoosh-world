@@ -478,7 +478,7 @@ export const MARKS=[
 ['Arc de Triomphe',48.87379,2.29503,117,30,arcTriomphe],
 ['Big Ben',51.50073,-.12463,90,12,bigBen],
 ['Tower Bridge',[51.50400,-.07602],[51.50690,-.07478],0,150,towerBridge],
-['London Eye',51.50330,-.11954,270,34,londonEye],
+['London Eye',51.50330,-.11954,270,72,londonEye],
 ['Statue of Liberty',40.68925,-74.04450,135,48,ladyLiberty],
 ['Empire State Building',40.74844,-73.98566,30,58,empire],
 ['Notre-Dame',48.85290,2.34984,296,50,notreDame],

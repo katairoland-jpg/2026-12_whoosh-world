@@ -221,7 +221,7 @@ const buildMat=(up,grow,dry,home=1)=>new THREE.ShaderMaterial({uniforms:{...U,ho
     vec3 av=mix(c,g,tall?.42:.2);em=mix((tall?.22:.10)*uNite,em,fade);ec=mix(ec,vec3(1.,.93,.70),step(.5,fract(r*7.)));c=mix(av,d,fade);
     c*=mix(.8,1.,smoothstep(-1.,5.,vA.y));}
   if(uCov>.01)c=mix(c,vec3(.95,.975,1.),uCov*smoothstep(.35,.62,dot(n,uUp)));
-  vec3 rc=vec3(0.);if(uReal>0.){float s=shade(vP,n)*vS,ro=step(.05,t)*step(t,.15),pl=step(abs(t),.05),big=texture2D(uNz,vL.xz*.013+vL.y*.021).r,fi=texture2D(uNz,vec2(vA.x,vA.y)*.37).g,wall=step(.5,t)+step(t,-.5);vec3 cc=mix(c,vec3(.80,.42,.31)*(.62+.6*dot(c,vec3(.33))),ro*home*smoothstep(-.05,.12,c.b-c.r)*.9);cc=mix(cc,mix(vec3(dot(cc,vec3(.33)))*vec3(1.05,1.,.92),cc,.62),pl*home*uFly);vec3 al=nat(cc,mix(.42,.72-.22*uFly,ro),mix(.62,.46,ro));al*=(.70+.42*big)*(.88+.24*fi);
+  vec3 rc=vec3(0.);if(uReal>0.){float s=shade(vP,n)*vS,ro=step(.05,t)*step(t,.15),pl=step(abs(t),.05),big=texture2D(uNz,vL.xz*.013+vL.y*.021).r,fi=texture2D(uNz,vec2(vA.x,vA.y)*.37).g,wall=step(.5,t)+step(t,-.5);vec3 cc=mix(c,vec3(.80,.42,.31)*(.62+.6*dot(c,vec3(.33))),ro*home*smoothstep(.12,.26,c.b-c.r)*.9);cc=mix(cc,mix(vec3(dot(cc,vec3(.33)))*vec3(1.05,1.,.92),cc,.62),pl*home*uFly);vec3 al=nat(cc,mix(.60,.72-.22*uFly,ro),mix(.62,.46,ro));al*=(.70+.42*big)*(.88+.24*fi);
     al=mix(al,al*vec3(.72,.68,.62),wall*smoothstep(1.5,-.4,vA.y)*.6);float ao=mix(1.,mix(.55,1.,smoothstep(-.5,3.5,vA.y)),wall);rc=lit(al,n,vP,s,ao);vec3 rv=reflect(V,n);if(t>.35&&t<.5)rc=rc*.45+skyl(rv+uUp*max(0.,.02-dot(rv,uUp)))*al*1.6+uRS*s*.3*pow(max(dot(normalize(uRL-V),n),0.),60.);
     if(glz>0.){float e=dot(rv,uUp),F=.10+.75*pow(1.-abs(dot(V,n)),4.);vec3 g=mix(vec3(.030,.042,.035)*(uRA+uRS*.4),skyl(rv+uUp*max(0.,.02-e)),smoothstep(-.04,.10,e));rc=mix(rc,vec3(.012,.014,.017)*(uRA+.2)+g*F*1.1+al*.06*(uRA+uRS*s*.4),glz);}
     if(lit0>0.)rc=mix(rc,pow(max(lc,0.),vec3(2.2))*1.15,lit0);if(uCov>.01)rc=mix(rc,lit(vec3(.8,.84,.9),n,vP,s,1.),uCov*smoothstep(.35,.62,dot(n,uUp)));rc=mix(rc,pow(max(ec,0.),vec3(2.2))*2.2,em);rc=tone(rc);}
@@ -268,7 +268,8 @@ const BOX={'Notre-Dame':[42,72],'Sacre-Coeur':[34,66],"St Paul's Cathedral":[52,
 const STAT={}
 const markList=[...markInfo,...ARENAS].map(m=>{const b=m.arena?[m.arena.W/2+4,m.arena.L/2+9]:m.L?[17,m.L/2+12]:BOX[m.name]||[0,0];return[mxOf(m.lon*DEG),myOf(m.lat*DEG),m.clear,b[0],b[1],m.face*DEG,m.L?1:0]})
 const inSec=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(s,ms))])
-const landOf=o=>o.land??=countryAt(latOf((o.y+.5)/16384)/DEG,lonOf((o.x+.5)/16384)/DEG)||''
+// the country outlines are rough at the coast, so a harbour town asks a little around
+const landOf=o=>o.land??=(()=>{const a=latOf((o.y+.5)/16384)/DEG,b=lonOf((o.x+.5)/16384)/DEG;for(const r of[0,.12,.3,.6,1])for(let i=0;i<(r?8:1);i++){const c=countryAt(a+r*Math.sin(i*.7854),b+r*Math.cos(i*.7854)/Math.cos(a*DEG));if(c)return c}return''})()
 // Overture keeps only its newest two releases, so ask which one is there
 const OVB='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';async function findOverture(){if(CFG.ov!=null)return;try{const r=await fetch(OVB+'?list-type=2&prefix=tiles/&delimiter=/'),v=[...(await r.text()).matchAll(/<Prefix>tiles\/([^<\/]+)\//g)].map(m=>m[1]).sort().pop();CFG.ov=v?OVB+'tiles/'+v+'/buildings.pmtiles':'';CFG.ba??=v?OVB+'tiles/'+v+'/base.pmtiles':''}catch(e){CFG.ov=''}}
 // squares that the collector has prepared (docs/world)

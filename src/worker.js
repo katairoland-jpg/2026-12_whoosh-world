@@ -393,7 +393,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
-    if(REG&&!p.own){if(ht<=38)wc=REG.w[rn*REG.w.length|0];if(rc!==FLAT[rn2*5|0])rc=REG.r[rn2*REG.r.length|0]}
+    if(REG&&!p.own){if(ht<=38)wc=REG.w[rn*REG.w.length|0];rc=rc!==FLAT[rn2*5|0]?REG.r[rn2*REG.r.length|0]:[[176,170,162],[150,148,146],[190,182,170],[132,130,130],[164,156,150]][rn2*5|0]}
     if(p.ov){if(p.wc)wc=p.wc;if(p.rc)rc=p.rc;else if(p.part&&p.wc&&(!p.rs||p.rs==='flat'))rc=p.wc.map(v=>v*.92)}
     // the roof has the colour it has in the picture
     if(EY&&!p.own&&!p.syn&&!p.rc&&A>(EY.sat?800:35)){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}const S=[];for(let j=0;j<6;j++)for(let i=0;i<6;i++){const X=x0+(x1-x0)*(i+.5)/6,Y=y0+(y1-y0)*(j+.5)/6;if(!inRing(o,X,Y))continue;const c=EY.at(X,Y);if(!blank(c)&&!leafy(c,EY.sat))S.push(c)}

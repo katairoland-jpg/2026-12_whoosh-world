@@ -52,9 +52,8 @@ function official(out,x,y){const mine=[];for(const p of VIL){const r=p.map(([a,b
   out.building=[...keep,...mine];out.vil=1}
 const RD=/^(motorway|trunk|primary|secondary|tertiary|minor|service|track|path|busway|raceway|rail|transit)$/
 const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).then(async r=>{
-  if(!r)return{none:1}
-  const b=await r.arrayBuffer();if(!b.byteLength)return{none:1}
-  const t=new VectorTile(new PbfReader(new Uint8Array(b))),out={}
+  const b=r&&await r.arrayBuffer(),has=z===14&&cfg.world?.set?.has(x+'/'+y);if(!b?.byteLength&&!has)return{none:1}
+  const t=b?.byteLength?new VectorTile(new PbfReader(new Uint8Array(b))):{layers:{}},out={}
   for(const n of['landcover','landuse','water','waterway','aeroway','transportation','building','place','mountain_peak','boundary','poi','transportation_name','water_name']){
     const l=t.layers[n];if(!l)continue
     const a=out[n]=[],s=4096/l.extent

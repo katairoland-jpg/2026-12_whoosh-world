@@ -82,7 +82,7 @@ Pillars are spread evenly and step aside for what runs below. Deck, ramp, road s
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 
 ## Handling
-Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. It gets dents, scratches, broken lamps and smoke, never stops driving, and "Repair" (R) fixes it. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
+Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. It gets dents, scratches, broken lamps and smoke, never stops driving, and "Repair" (R) fixes it. Houses, parked cars and tree trunks are solid, bushes are soft. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
 
 ## Stop and look around
 Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.

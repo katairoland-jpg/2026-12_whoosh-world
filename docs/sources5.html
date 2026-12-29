@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><meta name=robots content=noindex><title>Street detail check</title><style>body{font:12px monospace}pre{white-space:pre-wrap}</style><p id=s>running</p><pre id=o></pre>
+<script type=module>
+import{PMTiles}from'https://cdn.jsdelivr.net/npm/pmtiles@4/+esm';import{VectorTile}from'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2/+esm';import{PbfReader}from'https://cdn.jsdelivr.net/npm/pbf@5/+esm'
+const O='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/',v=[...(await(await fetch(O+'?list-type=2&prefix=tiles/&delimiter=/')).text()).matchAll(/tiles\/(20[^<\/]+)\//g)].map(m=>m[1]).sort().pop(),pb=new PMTiles(O+'tiles/'+v+'/base.pmtiles')
+const h=await pb.getHeader(),Z=h.maxZoom,out=['release '+v+' max zoom '+Z]
+for(const[n,la,lo]of[['Veszprem',47.0965,17.903],['Varoslod',47.146,17.655],['Wind farm Kisigmand',47.655,18.10],['Carcassonne',43.2061,2.3637],['Budapest',47.498,19.04],['English fields',51.75,-1.95]]){try{const q=2**Z,r=la*Math.PI/180,x=(lo+180)/360*q|0,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*q|0,t=await pb.getZxy(Z,x,y),V=new VectorTile(new PbfReader(new Uint8Array(t.data)));out.push('\n## '+n+' '+(t.data.byteLength>>10)+' KB')
+ for(const l of['infrastructure','land','land_use']){const L=V.layers[l],c={};if(!L)continue;for(let i=0;i<L.length;i++){const f=L.feature(i),p=f.properties,k=p.class+'/'+' PLA'[f.type];c[k]??=[0,'',''];c[k][0]++;if(!c[k][1])c[k][1]=(p.source_tags||'').slice(0,90);if(p.height)c[k][2]='h'}out.push('['+l+'] '+Object.entries(c).sort((a,b)=>b[1][0]-a[1][0]).slice(0,34).map(([k,q])=>k+' '+q[0]+q[2]+(/power_|tree|wall|fence|hedge|pitch|tower|generator|wind|mast|lamp|plant/.test(k)?' '+q[1]:'')).join('; '))}}catch(e){out.push(n+' '+e.message)}}
+document.getElementById('o').textContent=out.join('\n');document.getElementById('s').textContent='finished'
+</script>

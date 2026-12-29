@@ -73,6 +73,10 @@ Parked cars stand beside real roads all over the world (red marks on the map, "C
 2. The deck runs from end to end in one line. Where only bridges meet, high above the ground, their heights are balanced.
 3. A road, a railway or a lower bridge below gets 5.7 to 6.6 m of room. The map layer says which bridge is on top. The lift fades out along the roads, which gives the ramps.
 4. Larger networks (elevated roads through a whole city) ride at a fixed height for each layer.
+5. Two decks above each other (a motorway with the railway below it, as on the Oresund) keep that room all along, and posts on both sides carry the upper one.
+6. The land never comes up through a deck or a ramp. `carve()` in `src/main.js` measures every piece of land on screen against the decks and lowers its corners just as far as needed.
+7. A ramp ends at the next road. Where a grass slope has no room, a wall holds the earth.
+
 Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.

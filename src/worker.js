@@ -419,6 +419,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await bridges(x,y,mk)
   const ghost=x===9010
   let kind0=0 // what small boxes are made of: 0 plain, .2 shines at night
+  const decks=[] // middle line of every deck and ramp in pieces: x, y, height, x, y, height, half width. The land has to stay below, see carve() in main.js
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
   const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
@@ -641,12 +642,12 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
       const w=rwd(f)*.55+.6,c=hex(ASPH[f.p.class]||ROAD[f.p.class][2]),edge=c.map(v=>v*.62),jit=(bi++%7)*.02
       // resample long pieces so they follow the curve
       const pts=[];for(let i=0;i<g.length-1;i++){const s=Math.max(1,Math.ceil((d[i+1]-d[i])/9));for(let k=0;k<s;k++)pts.push([g[i].x+(g[i+1].x-g[i].x)*k/s,g[i].y+(g[i+1].y-g[i].y)*k/s,d[i]+(d[i+1]-d[i])*k/s])}pts.push([a1.x,a1.y,L])
-      const top=pts.map(([px,py,s])=>topAt(px,py,s)-.2+jit)
+      const top=pts.map(([px,py,s])=>topAt(px,py,s)-.2+jit),beam=SPN.slim(f,g)?0:3.6
       let prev=null;idx=big9[blk(Math.max(0,Math.min(4095,mid.x)),Math.max(0,Math.min(4095,mid.y)))]
       for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
-        const[px,py]=pts[i],q=w/mk,lx=px+dy*q,ly=py-dx*q,rx=px-dy*q,ry=py+dx*q,t=top[i],u=t-1.1-Math.max(0,Math.min(3.6,(t-gh(px,py)-10)*.06)) // left, right, and a thicker beam high above a valley
+        const[px,py]=pts[i],q=w/mk,lx=px+dy*q,ly=py-dx*q,rx=px-dy*q,ry=py+dx*q,t=top[i],u=t-1.1-Math.max(0,Math.min(beam,(t-gh(px,py)-10)*.06)) // left, right, and a thicker beam high above a valley
         const s=[V(lx,ly,t,0,0,1,c,0,8,0),V(rx,ry,t,0,0,1,c,0,8,0),V(lx,ly,t+.5,dy,dx,.3,edge,0,8,0),V(lx,ly,u,dy,dx,0,edge,0,8,0),V(rx,ry,t+.5,-dy,-dx,.3,edge,0,8,0),V(rx,ry,u,-dy,-dx,0,edge,0,8,0),V(lx,ly,u,0,0,-1,edge,0,8,0),V(rx,ry,u,0,0,-1,edge,0,8,0)]
-        if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7])
+        if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){decks.push(prev.px,prev.py,prev.t-.12,px,py,t-.12,w);const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7])
           solids.push({r:[[ex(prev.lx),ny(prev.ly),ex(prev.rx),ny(prev.ry),ex(rx),ny(ry),ex(lx),ny(ly)]],b:Math.min(u,prev.u),t:(t+prev.t)/2,deck:1})}
         prev={s,lx,ly,rx,ry,u,t,px,py}}}}
   // pillars below every high deck
@@ -656,11 +657,14 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   if(SPN.any)for(const f of T.transportation||[]){if(f.t!==2||f.p.brunnel==='tunnel'||!ROAD[f.p.class]||f.p.class==='path')continue;const w=rwd(f)*.55+1.3,grass=[126,144,80],road=f.p.class==='rail'?[150,140,140]:hex(ASPH[f.p.class]||ROAD[f.p.class][2])
     for(const g of f.g){if(SPN.has(f,g))continue;for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.2)continue;const n=Math.max(1,Math.ceil(l/6)),dx=(b.x-a.x)*mk/l,dy=(b.y-a.y)*mk/l;let p=null
       for(let k=0;k<=n;k++){const t=k/n,px=a.x+(b.x-a.x)*t,py=a.y+(b.y-a.y)*t,H1=SPN.lift(f,px,py);if(H1<.15){p=null;continue}
-        const at=o=>[px-dy*o/mk,py+dx*o/mk],h=gh(px,py)+H1-.14,o2=w+H1*1.3,e=[at(-w),at(w),at(-o2),at(o2)],q={px,py,h,e,g:[gh(...e[2])-.5,gh(...e[3])-.5]}
-        if(p&&inTile((px+p.px)/2,(py+p.py)/2)){idx=big9[blk((px+p.px)/2,(py+p.py)/2)]
+        // the slope ends before the next road. Where there is no room for it, a wall holds the earth
+        const h=gh(px,py)+H1-.14,o2=w+H1*1.3,[fl,fr]=SPN.beside(f,px,py,dx,dy,o2+.5,h),wl=Math.min(w,fl-.1),wr=Math.min(w,fr-.1),sl=fl>o2+.4?o2:wl+.05,sr=fr>o2+.4?o2:wr+.05,at=o=>[px-dy*o/mk,py+dx*o/mk],e=[at(-wl),at(wr),at(-sl),at(sr)],q={px,py,h,e,wl:sl!==o2,wr:sr!==o2,g:[gh(...e[2])-.5,gh(...e[3])-.5]}
+        if(p&&inTile((px+p.px)/2,(py+p.py)/2)){decks.push(p.px,p.py,p.h-.1,px,py,h-.1,Math.min(wl,wr));idx=big9[blk((px+p.px)/2,(py+p.py)/2)]
           const face=(A,B2,C2,D2,nn,c)=>{const v0=V(...A,...nn,c,0,8,0);V(...B2,...nn,c,0,8,0);V(...C2,...nn,c,0,8,0);V(...D2,...nn,c,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3,v0,v0+2,v0+1,v0,v0+3,v0+2)}
+          // both ends of a piece have to agree, or a slope would cut across the road beside it
+          const L1=p.wl||q.wl,R1=p.wr||q.wr,wall=[158,154,150],P=(s,k)=>k<0?(L1?[s.e[0],gh(...s.e[0])-.5]:[s.e[2],s.g[0]]):(R1?[s.e[1],gh(...s.e[1])-.5]:[s.e[3],s.g[1]]),[pl,gl]=P(p,-1),[ql,hl]=P(q,-1),[pr,gr]=P(p,1),[qr,hr]=P(q,1)
           face([...p.e[0],p.h],[...p.e[1],p.h],[...q.e[1],q.h],[...q.e[0],q.h],[0,0,1],road)
-          face([...p.e[2],p.g[0]],[...p.e[0],p.h],[...q.e[0],q.h],[...q.e[2],q.g[0]],[dy*.5,dx*.5,.75],grass);face([...p.e[1],p.h],[...p.e[3],p.g[1]],[...q.e[3],q.g[1]],[...q.e[1],q.h],[-dy*.5,-dx*.5,.75],grass)
+          face([...pl,gl],[...p.e[0],p.h],[...q.e[0],q.h],[...ql,hl],L1?[dy,dx,0]:[dy*.5,dx*.5,.75],L1?wall:grass);face([...p.e[1],p.h],[...pr,gr],[...qr,hr],[...q.e[1],q.h],R1?[-dy,-dx,0]:[-dy*.5,-dx*.5,.75],R1?wall:grass)
           solids.push({r:[[p.e[0],p.e[1],q.e[1],q.e[0]].flatMap(c=>[ex(c[0]),ny(c[1])])],b:-1e4,t:(p.h+q.h)/2,deck:1})}
         p=q}}}}
 
@@ -720,8 +724,8 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   const sol={span,GR,rf:sf,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
   // join the lists, remember where each block starts and how far it reaches
   const lists=[...big9,...fine],total=lists.reduce((s,l)=>s+l.length,0),ix=new Uint32Array(total),parts=[];let at0=0;lists.forEach((l,i)=>{if(!l.length)return;ix.set(l,at0);let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const v of l)for(let k=0;k<3;k++){const p=pos[v*3+k];if(p<a[k])a[k]=p;if(p>b[k])b[k]=p}const c=a.map((v,k)=>(v+b[k])/2);parts.push([at0,l.length,...c,Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]),i>=BB*BB?1:0]);at0+=l.length})
-  const res={tallN,lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
-  return[res,[res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
+  const res={tallN,decks:Float32Array.from(decks),lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
+  return[res,[res.decks.buffer,res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 /* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
 const RANK={track:0,service:1,minor:2,raceway:2,busway:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7}

@@ -4,6 +4,7 @@
 // 2. the deck runs from end to end in one line. Where only bridges meet, high above the ground, the heights are balanced between them
 // 3. what crosses needs room: a road, a railway or a lower bridge (the map's layer says which one is on top). The missing metres
 //    are added around the crossing and fade out along the roads, which gives ramps on both sides
+//    Two decks above each other (a motorway with the railway below it, a street under an elevated road) need the same room all along
 // 4. networks too large to follow (elevated roads through a whole city) ride at a fixed height for each layer, which every square knows by itself
 // REACH: how far a lift may fade out, SLOPE: how steep a bridge may get by itself, MANY: squares we follow a bridge
 export const REACH=230,SLOPE=.075,MANY=22
@@ -55,8 +56,12 @@ export async function planSpans({load,height,mk,wide,known}){
   // 2. pieces of one bridge become one line
   // ground that reaches higher than the deck (a hill, or a bridge that the height data took for ground): the deck climbs over it, but early enough.
   // Where one end lies much higher than the other, the lower one is raised. If that starts right at an end, the road before it climbs along
-  const over=(o,base,ends)=>{const n=Math.max(1,Math.ceil(o.len/9)),E=new Float64Array(n+1),st=o.len/n;let k=0,any=0;for(const[m,d]of o.parts){const l=m.g.length;for(let q=1;q<l;q++){const i=d?q:l-q,a=m.at[d?i-1:i],b=m.at[d?i:i-1];while(k<=n&&k*st<=b+1e-6){const t=b>a?(k*st-a)/(b-a):0,p=m.g[d?i-1:i],e=m.g[d?i:i-1],x=p.x+(e.x-p.x)*t,y=p.y+(e.y-p.y)*t;if(!o.C.mega||x>LO&&x<HI&&y>LO&&y<HI){const b0=base(k*st,x,y);let v=gh(x,y)+.03-b0;if(ends){const[A,Z]=ends;v=Math.max(v,Math.min(8,(A>Z?A-SLOPE*1.1*k*st:Z-SLOPE*1.1*(o.len-k*st))-b0))}if(v>.05){E[k]=v;any=1}}k++}}}
-    if(any){for(let i=1;i<=n;i++)E[i]=Math.max(E[i],E[i-1]-SLOPE*st);for(let i=n-1;i>=0;i--)E[i]=Math.max(E[i],E[i+1]-SLOPE*st)}
+  // The whole width counts, not only the middle: the height data often still has the old dam, a wall or the bridge itself in it, a little to the side.
+  // Close to an end the deck keeps the height of the road it meets
+  const over=(o,base,ends)=>{const n=Math.max(1,Math.ceil(o.len/6)),E=new Float64Array(n+1),st=o.len/n;let k=0,any=0;for(const[m,d]of o.parts){const l=m.g.length;for(let q=1;q<l;q++){const i=d?q:l-q,a=m.at[d?i-1:i],b=m.at[d?i:i-1];while(k<=n&&k*st<=b+1e-6){const t=b>a?(k*st-a)/(b-a):0,p=m.g[d?i-1:i],e=m.g[d?i:i-1],x=p.x+(e.x-p.x)*t,y=p.y+(e.y-p.y)*t;if(!o.C.mega||x>LO&&x<HI&&y>LO&&y<HI){const b0=base(k*st,x,y);const g0=gh(x,y);let v=g0+.03-b0;{const W=(m.w+.6)/mk/(Math.hypot(e.x-p.x,e.y-p.y)||1),c=ss(0,10,Math.min(k*st,o.len-k*st));if(c>0)for(const u of[-1,-.5,.5,1]){const d=gh(x-(e.y-p.y)*W*u,y+(e.x-p.x)*W*u)-g0;if(d>0)v=Math.max(v,g0+Math.min(d,8)*c+.3-b0)}}if(ends){const[A,Z]=ends;v=Math.max(v,Math.min(8,(A>Z?A-SLOPE*1.1*k*st:Z-SLOPE*1.1*(o.len-k*st))-b0))}if(v>.05){E[k]=v;any=1}}k++}}}
+    if(any){for(let i=1;i<=n;i++)E[i]=Math.max(E[i],E[i-1]-SLOPE*st);for(let i=n-1;i>=0;i--)E[i]=Math.max(E[i],E[i+1]-SLOPE*st)
+      // round tops and hollows, so a car does not take off. What the land still has above the deck goes down in carve()
+      const S0=new Float64Array(n+2);for(let i=0;i<=n;i++)S0[i+1]=S0[i]+E[i];for(let i=1;i<n;i++){const w=Math.min(8,i,n-i);E[i]=(S0[i+w+1]-S0[i-w])/(2*w+1)}}
     o.end=any?[[o.a,E[0]],[o.b,E[n]]]:[];o.bump=any?s=>{const u=Math.max(0,Math.min(n-1e-6,s/st)),i=u|0;return E[i]+(E[Math.min(n,i+1)]-E[i])*(u-i)}:null}
   const B=[],H=new Map();for(const C of comps){const used=new Set(),nodeOff=new Map(),mine=[]
     const walk=(l,i)=>{const o=[];let cur=l,at=i;for(;;){const n=touch.get(at);if(land.has(at)||n.length!==2||C.mega&&n[0].layer!==n[1].layer)break;const m=n[0]===cur?n[1]:n[0];if(m===cur||used.has(m)||m.c!==l.c)break;used.add(m);const f=m.n[0]===at;o.push([m,f]);at=f?m.n[m.n.length-1]:m.n[0];cur=m}return[o,at]}
@@ -79,9 +84,10 @@ export async function planSpans({load,height,mk,wide,known}){
         over(o,line,land.has(A<Z?o.a:o.b)?[A,Z]:null);o.base=(s,x,y)=>line(s)+.3*ss(0,14,Math.min(s,o.len-s))}}
     B.push(...mine)}
   // 3. room for what crosses
+  // a lifted end gives the road beside it a ramp, but where the land rises by itself the road does not climb on top of that (z: height of the end)
   // for every point: which lifts reach it, and how far they are along the roads. up: hills at the end of a bridge, at: crossings
   const up=new Map(),at=new Map()
-  const Nr=L.filter(l=>l.x1>LO-300&&l.x0<HI+300&&l.y1>LO-300&&l.y0<HI+300&&(!l.br||l.o)),dem=[],pt=(l,i,t)=>[l.g[i-1].x+(l.g[i].x-l.g[i-1].x)*t,l.g[i-1].y+(l.g[i].y-l.g[i-1].y)*t],sAt=(l,i,t)=>l.at[i-1]+(l.at[i]-l.at[i-1])*t,rough=(l,i,t)=>{let h=l.o?.bump?l.o.bump(sAt(l,i,t)):0;const a=up.get(l.n[i-1]),b=up.get(l.n[i]);if(a||b){const w=Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y)*mk,v=(d,e)=>{h=Math.max(h,d.need*(1-ss(0,fade(d.need),e)))};for(const[d,e]of a||[])v(d,e+w*t);for(const[d,e]of b||[])v(d,e+w*(1-t))}return h},baseAt=(l,i,t)=>{const p=pt(l,i,t);return(l.o?l.o.base(sAt(l,i,t),...p):gh(...p))+rough(l,i,t)}
+  const Nr=L.filter(l=>l.x1>LO-300&&l.x0<HI+300&&l.y1>LO-300&&l.y0<HI+300&&(!l.br||l.o)),dem=[],pt=(l,i,t)=>[l.g[i-1].x+(l.g[i].x-l.g[i-1].x)*t,l.g[i-1].y+(l.g[i].y-l.g[i-1].y)*t],sAt=(l,i,t)=>l.at[i-1]+(l.at[i]-l.at[i-1])*t,rough=(l,i,t)=>{let h=l.o?.bump?l.o.bump(sAt(l,i,t)):0;const a=up.get(l.n[i-1]),b=up.get(l.n[i]);if(a||b){const w=Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y)*mk,p=pt(l,i,t),g=l.o?l.o.base(sAt(l,i,t),...p):gh(...p),v=(d,e)=>{h=Math.max(h,Math.min(d.need*(1-ss(0,fade(d.need),e)),d.z+e*.03-g))};for(const[d,e]of a||[])v(d,e+w*t);for(const[d,e]of b||[])v(d,e+w*(1-t))}return h},baseAt=(l,i,t)=>{const p=pt(l,i,t);return(l.o?l.o.base(sAt(l,i,t),...p):gh(...p))+rough(l,i,t)}
   const same=(p,q)=>Math.abs(p.x-q.x)<1.6&&Math.abs(p.y-q.y)<1.6
   for(const l of Nr){if(!l.br||!inBox(l)||l.o.len<14)continue;for(const h of Nr){if(h===l||h.x1<l.x0||h.x0>l.x1||h.y1<l.y0||h.y0>l.y1||h.br&&(h.o.len<14||h.k<l.k&&inBox(h)))continue
       for(let j=1;j<l.g.length;j++){const m=l.g[j-1],e=l.g[j],vx=e.x-m.x,vy=e.y-m.y,ax=Math.min(m.x,e.x),bx=Math.max(m.x,e.x),ay=Math.min(m.y,e.y),by=Math.max(m.y,e.y);for(let i=1;i<h.g.length;i++){const p=h.g[i-1],q=h.g[i];if(p.x<ax&&q.x<ax||p.x>bx&&q.x>bx||p.y<ay&&q.y<ay||p.y>by&&q.y>by)continue;const ux=q.x-p.x,uy=q.y-p.y,D=vx*uy-vy*ux;if(Math.abs(D)<.26*Math.hypot(vx,vy)*Math.hypot(ux,uy)||!D)continue
@@ -89,15 +95,23 @@ export async function planSpans({load,height,mk,wide,known}){
             const X=m.x+vx*t,Y=m.y+vy*t;if(X<LO||Y<LO||X>HI||Y>HI)continue;let hi=[l,j,t],lo=[h,i,u];const s=sAt(l,j,t);if(!h.br&&(s<3||s>l.o.len-3))continue
             if(h.br){const dl=l.layer&&h.layer?l.layer-h.layer:0,dh=baseAt(l,j,t)-baseAt(h,i,u);if(dl<0||!dl&&(dh<-.5||dh<=.5&&(l.o.len<h.o.len-.5||Math.abs(l.o.len-h.o.len)<=.5&&l.x0+l.y0<h.x0+h.y0)))[hi,lo]=[lo,hi]}
             dem.push({hi,lo,hw:lo[0].w+1.5,room:ROOM(lo[0].c)+(lo[0].br?.6:0),need:0})}}}}
-  const bumps=[];for(const o of B)for(const[i,v]of o.end||[])if(v>.2)bumps.push({o,i,need:v})
+  // decks above each other: the same way, one inside the outline of the other, and the map puts them on different layers
+  const lay=l=>l.layer||(l.br?1:0);for(const l of Nr){if(!l.br||l.o.len<40)continue;for(const h of Nr){if(h===l||h.c==='path'||lay(h)>=lay(l)||h.br&&h.o.len<40||h.x1<l.x0-30||h.x0>l.x1+30||h.y1<l.y0-30||h.y0>l.y1+30)continue
+      const side=Math.max(l.w,h.w)*.75/mk;for(let j=1;j<l.g.length;j++){const m=l.g[j-1],e=l.g[j],w=Math.hypot(e.x-m.x,e.y-m.y),n=Math.max(1,Math.ceil(w*mk/30));if(w<.5)continue;for(let k=0;k<n;k++){const t=(k+.5)/n,X=m.x+(e.x-m.x)*t,Y=m.y+(e.y-m.y)*t;if(X<LO||Y<LO||X>HI||Y>HI)continue;const s=sAt(l,j,t);if(!h.br&&(s<25||s>l.o.len-25))continue
+            let b=null,md=side;for(let i=1;i<h.g.length;i++){const p=h.g[i-1],q=h.g[i];if(Math.min(p.x,q.x)>X+md||Math.max(p.x,q.x)<X-md||Math.min(p.y,q.y)>Y+md||Math.max(p.y,q.y)<Y-md)continue;const[d,u]=near(p,q,X,Y),v=Math.hypot(q.x-p.x,q.y-p.y);if(d<md&&v>.01&&Math.abs((e.x-m.x)*(q.y-p.y)-(e.y-m.y)*(q.x-p.x))<.26*w*v){md=d;b=[h,i,u]}}
+            if(b)dem.push({hi:[l,j,t],lo:b,hw:16,room:ROOM(h.c)+(h.br?.6:0),need:0,st:1})}}}}
+  const bumps=[];for(const o of B)for(const[i,v]of o.end||[])if(v>.2){let q=null;for(const[l]of o.parts)for(const e of ends(l))if(e[0]===i)q=e[1];bumps.push({o,i,need:v,z:o.base(i===o.a?0:o.len,q.x,q.y)+v})}
   if(dem.length||bumps.length){const E=new Map(),link=(i,j,w)=>{let e=E.get(i);if(!e)E.set(i,e=[]);e.push([j,w])};for(const l of Nr)if(l.c!=='path')for(let i=1;i<l.n.length;i++){const w=Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y)*mk;link(l.n[i-1],l.n[i],w);link(l.n[i],l.n[i-1],w)}
     // a bridge that joins in the middle belongs to the piece it lies on
     for(const C of comps)for(const[i,j]of C.join){if(!j)continue;const[l,k]=j;let q=null;for(const m of touch.get(i)||[])for(const e of ends(m))if(e[0]===i)q=e[1];if(!q)continue;const t=near(l.g[k-1],l.g[k],q.x,q.y)[1],w=Math.hypot(l.g[k].x-l.g[k-1].x,l.g[k].y-l.g[k-1].y)*mk;link(i,l.n[k-1],w*t);link(l.n[k-1],i,w*t);link(i,l.n[k],w*(1-t));link(l.n[k],i,w*(1-t))}
     const flood=(D,Q,max)=>{while(Q.length){Q.sort((a,b)=>b[0]-a[0]);const[e,n]=Q.pop();if(e>D.get(n))continue;for(const[m,v]of E.get(n)||[]){const f=e+v;if(f<max&&f<(D.get(m)??1e9)){D.set(m,f);Q.push([f,m])}}}return D}
     for(const d of bumps)for(const[n,e]of flood(new Map([[d.i,0]]),[[0,d.i]],fade(d.need))){let a=up.get(n);if(!a)up.set(n,a=[]);a.push([d,e])}
-    dem.forEach((d,k)=>{const[l,i,t]=d.hi,w=Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y)*mk,max=REACH+d.hw,D=new Map(),Q=[];for(const[n,e]of[[l.n[i-1],w*t],[l.n[i],w*(1-t)]])if(e<max&&e<(D.get(n)??1e9)){D.set(n,e);Q.push([e,n])}flood(D,Q,max);for(const[n,e]of D){let a=at.get(n);if(!a)at.set(n,a=[]);a.push([k,e])}((l.dm??=new Map()).get(i)||l.dm.set(i,[]).get(i)).push([k,t])})}
+    dem.forEach((d,k)=>{const[l,i,t]=d.hi,w=Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y)*mk,max=REACH+d.hw,D=new Map(),Q=[];for(const[n,e]of[[l.n[i-1],w*t],[l.n[i],w*(1-t)]])if(e<max&&e<(D.get(n)??1e9)){D.set(n,e);Q.push([e,n])}flood(D,Q,max)
+      // two roads that meet a little further on are not above each other
+      if(d.st){if(D.has(d.lo[0].n[d.lo[1]-1])||D.has(d.lo[0].n[d.lo[1]])){d.off=1;return}l.o.st=1}
+      for(const[n,e]of D){let a=at.get(n);if(!a)at.set(n,a=[]);a.push([k,e])}((l.dm??=new Map()).get(i)||l.dm.set(i,[]).get(i)).push([k,t])})}
   const field=(l,i,t)=>{if(!dem.length)return 0;const w=Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y)*mk;let h=0;const v=(k,e)=>{const d=dem[k];if(d.need>0)h=Math.max(h,d.need*(1-ss(0,fade(d.need),Math.max(0,e-d.hw))))};for(const[k,e]of at.get(l.n[i-1])||[])v(k,e+w*t);for(const[k,e]of at.get(l.n[i])||[])v(k,e+w*(1-t));for(const[k,q]of l.dm?.get(i)||[])v(k,Math.abs(q-t)*w);return h}
-  for(let p=0;p<6;p++){let mv=0;for(const d of dem){const m=baseAt(...d.lo)+field(...d.lo)+d.room-baseAt(...d.hi)-field(...d.hi);if(m>.02){d.need=Math.min(24,d.need+m);mv=1}}if(!mv)break}
+  for(let p=0;p<6;p++){let mv=0;for(const d of dem){if(d.off)continue;const m=baseAt(...d.lo)+field(...d.lo)+d.room-baseAt(...d.hi)-field(...d.hi);if(m>.02){d.need=Math.min(24,d.need+m);mv=1}}if(!mv)break}
   // quick search by place
   const cell=new Map(),put=(l,i)=>{const a=l.g[i-1],b=l.g[i],m=Math.max(4,(l.w+3)/mk);for(let u=Math.floor((Math.min(a.x,b.x)-m)/128);u<=Math.floor((Math.max(a.x,b.x)+m)/128);u++)for(let v=Math.floor((Math.min(a.y,b.y)-m)/128);v<=Math.floor((Math.max(a.y,b.y)+m)/128);v++){const k=u*100003+v;let e=cell.get(k);if(!e)cell.set(k,e=[]);e.push([l,i])}};let any=false
   for(const l of Nr){if(l.x1<-200||l.x0>U+200||l.y1<-200||l.y0>U+200)continue;if(l.br){if(l.o.len>=14)for(let i=1;i<l.g.length;i++)put(l,i)}else if(l.c!=='path')for(let i=1;i<l.g.length;i++){put(l,i);if(at.has(l.n[i-1])||at.has(l.n[i])||up.has(l.n[i-1])||up.has(l.n[i]))any=true}}
@@ -107,6 +121,8 @@ export async function planSpans({load,height,mk,wide,known}){
   const deck=(l,i,t)=>baseAt(l,i,t)+field(l,i,t)
   return{any,bridges:B.length,comps,dem,
     has:(f,g)=>!!of(f,g),
+    // is there another deck right below?
+    slim:(f,g)=>!!of(f,g)?.some(r=>r[0].o.st),
     // height of the deck at a point of the line, or null where this square has nothing to draw
     // s: metres from the start of the line, so a spiral that crosses itself keeps its levels apart
     top(f,g){const r=of(f,g);if(!r)return null;return(x,y,s)=>{let b=null,m=1e9;for(const[l,s0,c]of r)for(let i=1;i<l.g.length;i++){let[d,t]=near(l.g[i-1],l.g[i],x,y);if(s!==undefined)d+=Math.abs(s0+c[i-1]+(c[i]-c[i-1])*t-s/mk)*.05;if(d<m-1e-6){m=d;b=[l,i,t]}}
@@ -115,9 +131,16 @@ export async function planSpans({load,height,mk,wide,known}){
     why(f,g,x,y){const r=of(f,g);let b=null,m=1e9;for(const[l]of r)for(let i=1;i<l.g.length;i++){const[d,t]=near(l.g[i-1],l.g[i],x,y);if(d<m){m=d;b=[l,i,t]}}const[l,i,t]=b;return'base '+l.o.base(sAt(l,i,t),x,y).toFixed(1)+' rough '+rough(l,i,t).toFixed(1)+' field '+field(l,i,t).toFixed(1)+' s '+sAt(l,i,t).toFixed(0)+'/'+l.o.len.toFixed(0)+(l.o.C.mega?' mega':'')+(land.has(l.o.a)?' La':'')+(land.has(l.o.b)?' Lb':'')},
     // how much a road on the ground is lifted at one of its points
     lift(f,x,y){if(!any||f.p.class==='path')return 0;const e=find(f.p.class,false,x,y);return e?field(...e)+rough(...e):0},
+    // free ground beside a ramp: metres from the middle of the road to the edge of the next road, on the left (-1) and the right (1). h: height of the ramp
+    beside(f,x,y,dx,dy,reach,h){const o=[reach,reach],e=find(f.p.class,false,x,y),me=e&&e[0],R=reach/mk;for(let u=Math.floor((x-R)/128);u<=Math.floor((x+R)/128);u++)for(let v=Math.floor((y-R)/128);v<=Math.floor((y+R)/128);v++)for(const[l,i]of cell.get(u*100003+v)||[]){if(l===me)continue;const a=l.g[i-1],b=l.g[i],t=near(a,b,x,y)[1],px=(a.x+(b.x-a.x)*t-x)*mk,py=(a.y+(b.y-a.y)*t-y)*mk,al=px*dx+py*dy,si=-px*dy+py*dx,q=Math.abs(si);
+        // a road that goes on from this one lies ahead, not beside. High bridges above do not matter
+        if(Math.abs(al)>5||q<1||l.c==='rail'&&f.p.class!=='rail'&&q<wide(f)*.5||q-l.w>reach||l.br&&deck(l,i,t)>h+3)continue;const k=si>0?1:0;o[k]=Math.min(o[k],Math.max(.3,q-l.w))}return o},
     // where pillars stand: [x, y, direction, top, ground, half width]. Evenly spread over the whole bridge, so every square has its own share.
     // A pillar steps aside for a road, a track or a lower bridge below
     piers(){const out=[],spot=(o,s)=>{for(const[l]of o.parts){const lo=Math.min(l.at[0],l.at[l.at.length-1]),hi=Math.max(l.at[0],l.at[l.at.length-1]);if(s<lo||s>hi)continue;for(let i=1;i<l.g.length;i++){const a=l.at[i-1],b=l.at[i];if((s-a)*(s-b)>0||a===b)continue;return[l,i,(s-a)/(b-a)]}}return null}
       const free=(o,x,y,h)=>!(cell.get(Math.floor(x/128)*100003+Math.floor(y/128))||[]).some(([l,i])=>{if(l.o===o)return false;const[d,t]=near(l.g[i-1],l.g[i],x,y);return d*mk<l.w+1.6&&(!l.br||deck(l,i,t)<h-2)})
-      for(const o of B){if(o.len<30)continue;const n=Math.max(1,Math.round(o.len/(o.len>1000?115:o.len>300?62:36)));for(let k=0;k<n;k++)for(const e of[0,6,-6,12,-12,17,-17]){const s=o.len*(k+.5)/n+e;if(s<6||s>o.len-6)continue;const r=spot(o,s);if(!r)continue;const[l,i]=r,p=pt(...r);if(p[0]<-90||p[1]<-90||p[0]>U+90||p[1]>U+90)break;const h=deck(...r);if(!free(o,...p,h))continue;if(p[0]>=0&&p[1]>=0&&p[0]<U&&p[1]<U)out.push([p[0],p[1],Math.atan2(l.g[i].y-l.g[i-1].y,l.g[i].x-l.g[i-1].x),h,gh(...p),l.w]);break}}
+      for(const o of B){if(o.len<30)continue;const n=Math.max(1,Math.round(o.len/(o.len>1000?115:o.len>300?62:36)));for(let k=0;k<n;k++)for(const e of[0,6,-6,12,-12,17,-17]){const s=o.len*(k+.5)/n+e;if(s<6||s>o.len-6)continue;const r=spot(o,s);if(!r)continue;const[l,i]=r,p=pt(...r);if(p[0]<-90||p[1]<-90||p[0]>U+90||p[1]>U+90)break;const h=deck(...r);if(!free(o,...p,h)){
+            // a deck right below: two posts, one on each side
+            if(o.st&&e===0){const a=l.g[i-1],b=l.g[i],v=Math.hypot(b.x-a.x,b.y-a.y)||1,z=(l.w+.2)/mk;for(const k of[-1,1]){const X=p[0]-(b.y-a.y)/v*z*k,Y=p[1]+(b.x-a.x)/v*z*k;if(X>=0&&Y>=0&&X<U&&Y<U&&free(o,X,Y,h))out.push([X,Y,Math.atan2(b.y-a.y,b.x-a.x),h,gh(X,Y),1])}}
+            continue}if(p[0]>=0&&p[1]>=0&&p[0]<U&&p[1]<U)out.push([p[0],p[1],Math.atan2(l.g[i].y-l.g[i-1].y,l.g[i].x-l.g[i-1].x),h,gh(...p),l.w]);break}}
       return out}}}

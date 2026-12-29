@@ -78,6 +78,7 @@ const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{const w=await collected(x
     return b&&b.byteLength?readBuildings(b):[]})().catch(e=>{ovs.m.delete(x+'/'+y);return null}))
 const inTime=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(()=>s(null),ms))])
 // the files of the collector (docs/world): one for each map square of the places in data/collect.json, small enough for a phone in the middle of a big city
+const gunzip=async r=>{if(!r.ok)throw Error(r.status);const b=new Uint8Array(await r.arrayBuffer());return b[0]===31&&b[1]===139?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):b}
 const cols=new LRU(6),collected=(x,y)=>cfg.world?.set?.has(x+'/'+y)?cols.get(x+'/'+y,()=>(async()=>{const r=await fetch(cfg.world.url+x+'_'+y+'.gz?v='+cfg.world.v);if(!r.ok)throw Error(r.status);const b=new Uint8Array(await r.arrayBuffer());return JSON.parse(b[0]===31&&b[1]===139?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(b))})().catch(e=>{cols.m.delete(x+'/'+y);return null})):null
 // streets and rails of a collected square, in the form of the map tiles
 const streets=w=>w.s.map(([c,wd,fl,ln,sf,g])=>{const o=withBox({class:SC[c],w:wd/10,oneway:fl&2?1:0,brunnel:fl&1?'bridge':undefined,nos:fl&4?1:0,wire:fl&8?1:0,lanes:ln,surf:sf},2,unpack([g]));if(fl&1&&c>1){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o})
@@ -92,7 +93,7 @@ const eyes=new LRU(2),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{cons
 const leafy=(c,sat)=>{const l=(c[0]*.3+c[1]*.6+c[2]*.1);return sat?l<54&&c[1]>=c[0]&&c[1]>c[2]+4:l<104&&l>18&&c[1]>=c[0]+2&&c[1]>c[2]+7},blank=c=>c[0]>250&&c[1]>250&&c[2]>250||c[0]+c[1]+c[2]<6
 
 let store=null,puts=0,okE=0,badE=0;try{store=caches.open('whoosh-heights-1')}catch(e){}
-async function keep(u){const c=store&&await store.catch(()=>null);if(!c)return get(u);const h=await c.match(u).catch(()=>null);if(h)return h;const r=await get(u);if(r){c.put(u,r.clone()).catch(()=>{});if(++puts%60===0)c.keys().then(k=>{for(let i=0;i<k.length-1200;i++)c.delete(k[i])}).catch(()=>{})}return r}
+async function keep(u){const c=store&&await store.catch(()=>null);if(!c)return get(u);const h=await c.match(u).catch(()=>null);if(h)return h;const r=await get(u);if(r){c.put(u,r.clone()).catch(()=>{});if(++puts%60===0)c.keys().then(k=>{for(let i=0;i<k.length-1000;i++)c.delete(k[i])}).catch(()=>{})}return r}
 const elevTile=(z,x,y)=>elevs.get(z+'/'+x+'/'+y,()=>keep(url(cfg.elev,z,x,y)).then(async r=>{
   okE++;if(!r)return null
   const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
@@ -101,17 +102,29 @@ const elevTile=(z,x,y)=>elevs.get(z+'/'+x+'/'+y,()=>keep(url(cfg.elev,z,x,y)).th
   for(let i=0;i<65536;i++)h[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768)
   return h}).catch(e=>{if(!okE&&++badE>5)return null;elevs.m.delete(z+'/'+x+'/'+y);throw e})) // no network: fail, the game asks again later. Heights blocked from the start: fly over flat land
 
-async function heights(z,x,y){ // sampler in world mercator 0..1
-  const ez=Math.min(ELEV_MAX,Math.max(0,z-2)),k=2**(z-ez),ex=Math.floor(x/k),ey=Math.floor(y/k),n=2**ez
+async function grid(tile,ez,Z,z,x,y,none){ // sampler in world mercator 0..1, from pictures of Z x Z heights
+  const O=Z-1,k=2**(z-ez),ex=Math.floor(x/k),ey=Math.floor(y/k),n=2**ez
   // tiles at the rim of a height picture also need its neighbours, otherwise the ground has a step there
-  const L=x%k===0?-1:0,Rt=(x+1)%k===0?1:0,Tp=y%k===0?-1:0,Bt=(y+1)%k===0?1:0,nb=Array(9).fill(null),load=[];for(let b=Tp;b<=Bt;b++)for(let a=L;a<=Rt;a++){if(ey+b<0||ey+b>=n)continue;load.push(elevTile(ez,((ex+a)%n+n)%n,ey+b).then(h=>{nb[(b+1)*3+a+1]=h},e=>{if(!a&&!b)throw e}))}
-  await Promise.all(load);const h=nb[4];if(!h)return()=>0
-  const px=(i,j)=>{const a=i<0?-1:i>255?1:0,b=j<0?-1:j>255?1:0;if(a||b){const q=nb[(b+1)*3+a+1];if(q)return q[(j-b*256)*256+i-a*256];i=i<0?0:i>255?255:i;j=j<0?0:j>255?255:j}return h[j*256+i]}
-  return(mx,my)=>{let u=(mx*n-ex)*256-.5,v=(my*n-ey)*256-.5
-    u=u<-1?-1:u>255.999?255.999:u;v=v<-1?-1:v>255.999?255.999:v
+  const L=x%k===0?-1:0,Rt=(x+1)%k===0?1:0,Tp=y%k===0?-1:0,Bt=(y+1)%k===0?1:0,nb=Array(9).fill(null),load=[];for(let b=Tp;b<=Bt;b++)for(let a=L;a<=Rt;a++){if(ey+b<0||ey+b>=n)continue;load.push(tile(ez,((ex+a)%n+n)%n,ey+b).then(h=>{nb[(b+1)*3+a+1]=h},e=>{if(!a&&!b)throw e}))}
+  await Promise.all(load);const h=nb[4];if(!h)return none?null:()=>0
+  const px=(i,j)=>{const a=i<0?-1:i>O?1:0,b=j<0?-1:j>O?1:0;if(a||b){const q=nb[(b+1)*3+a+1];if(q)return q[(j-b*Z)*Z+i-a*Z];i=i<0?0:i>O?O:i;j=j<0?0:j>O?O:j}return h[j*Z+i]}
+  return(mx,my)=>{let u=(mx*n-ex)*Z-.5,v=(my*n-ey)*Z-.5
+    u=u<-1?-1:u>Z-.001?Z-.001:u;v=v<-1?-1:v>Z-.001?Z-.001:v
     const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
-    if(i<0||j<0||i>254||j>254)return(px(i,j)*(1-a)+px(i+1,j)*a)*(1-b)+(px(i,j+1)*(1-a)+px(i+1,j+1)*a)*b
-    const o=j*256+i;return(h[o]*(1-a)+h[o+1]*a)*(1-b)+(h[o+256]*(1-a)+h[o+257]*a)*b}}
+    if(i<0||j<0||i>=O||j>=O)return(px(i,j)*(1-a)+px(i+1,j)*a)*(1-b)+(px(i,j+1)*(1-a)+px(i+1,j+1)*a)*b
+    const o=j*Z+i;return(h[o]*(1-a)+h[o+1]*a)*(1-b)+(h[o+Z]*(1-a)+h[o+Z+1]*a)*b}}
+// Fine heights: national laser scans, put together by Mapterhorn. Used only where they cover the ground: cfg.fine has one bit for each zoom 12 square.
+// The two sources meet softly: the weight goes from 0 to 1 across one square, and is the same at every zoom
+const fines=new LRU(8),fineTile=(z,x,y)=>fines.get(z+'/'+x+'/'+y,()=>keep(url(cfg.fineUrl,z,x,y)).then(async r=>{if(!r)return null
+  const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=new OffscreenCanvas(512,512),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,512,512);im.close()
+  const d=g.getImageData(0,0,512,512).data,h=new Float32Array(262144);for(let i=0;i<262144;i++)h[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768);return h}).catch(e=>{fines.m.delete(z+'/'+x+'/'+y);return null}))
+const covered=(x,y)=>{if(y<0||y>4095)return 0;const i=y*4096+(x&4095);return cfg.fine[i>>3]>>(i&7)&1},corner=(x,y)=>covered(x-1,y-1)&covered(x,y-1)&covered(x-1,y)&covered(x,y)
+const share=(mx,my)=>{const u=mx*4096,v=my*4096,i=Math.floor(u),j=Math.floor(v),a=ss(0,1,u-i),b=ss(0,1,v-j);return(corner(i,j)*(1-a)+corner(i+1,j)*a)*(1-b)+(corner(i,j+1)*(1-a)+corner(i+1,j+1)*a)*b}
+// 0 no fine heights in this tile, 1 only fine heights, .5 both
+function fineIn(z,x,y){if(!cfg.fine||z<10)return 0;const k=4096/2**z,x0=Math.floor(x*k+1e-9),x1=Math.ceil((x+1)*k-1e-9),y0=Math.floor(y*k+1e-9),y1=Math.ceil((y+1)*k-1e-9);let on=0,off=0;for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)corner(i,j)?on++:off++;return!on?0:off?.5:1}
+async function heights(z,x,y){const f=fineIn(z,x,y);if(!f)return grid(elevTile,Math.min(ELEV_MAX,Math.max(0,z-2)),256,z,x,y)
+  const[A,F]=await Promise.all([f<1?grid(elevTile,Math.min(ELEV_MAX,z-2),256,z,x,y):null,grid(fineTile,Math.min(cfg.low||z<14?12:13,z-2),512,z,x,y,1)]);if(!F)return A||grid(elevTile,Math.min(ELEV_MAX,z-2),256,z,x,y)
+  return A?(mx,my)=>{const k=share(mx,my);return k<=0?A(mx,my):k>=1?F(mx,my):A(mx,my)*(1-k)+F(mx,my)*k}:F}
 
 /* ---------- climate colours: what the ground looks like before the map is drawn on it ---------- */
 const DRY=[[23,5,11,24],[22,46,11,13],[31,60,7,13],[41,62,6,11],[42,100,6,16],[27,71,5,5],[-25,134,9,16],[-23,15,8,5],[-24,-69,9,3],[34,-114,7,8],[28,-105,6,5],[-42,-69,8,4],[-23,22,5,6],[39,-113,4,5],[9,46,5,4]]
@@ -352,10 +365,22 @@ const ROOF=['#ee5230','#f2683a','#e0452f','#f57f45','#d8503c','#e95b52','#3f8fd0
 const TALL=['#4fc3f7','#7fd8ff','#5ce0d0','#ffe27a','#ff9d7a','#b7c4ff','#f4f8ff','#6fb6ff'].map(hex)
 const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
+// famous buildings the map gives no colour for: the building at this point and its parts get the colours from data/colours.json
+function paintAt(B,px,py,wc,rc,m){let b=null,bd=45*m;for(const f of B){if(f.p.part||px<f.x0-bd||px>f.x1+bd||py<f.y0-bd||py>f.y1+bd)continue;if(inRing(f.g[0],px,py)){b=f;break}const d=Math.hypot(Math.max(f.x0-px,0,px-f.x1),Math.max(f.y0-py,0,py-f.y1));if(d<bd&&(f.x1-f.x0)*(f.y1-f.y0)>300*m*m){bd=d;b=f}}
+  const x0=b?b.x0:px-35*m,x1=b?b.x1:px+35*m,y0=b?b.y0:py-35*m,y1=b?b.y1:py+35*m;for(const f of B){if(f!==b){if(!f.p.part)continue;const X=(f.x0+f.x1)/2,Y=(f.y0+f.y1)/2;if(X<x0||X>x1||Y<y0||Y>y1)continue}if(wc&&!f.p.wc)f.p.wc=wc;if(rc&&!f.p.rc&&!f.p.rm)f.p.rc=rc}}
+// roads as line pieces in a grid of 40 x 40. Gives back the place itself where it is free, a place next to the road (move), or null
+function offRoad(fs,mk){const N=40,k=N/4096,cells=Array.from({length:N*N},()=>[]),ci=v=>Math.max(0,Math.min(N-1,Math.floor(v*k)))
+  for(const f of fs){if(f.t!==2||f.p.brunnel==='tunnel')continue;const c=f.p.class,w=(rwd(f)*.55+(c==='path'?.9:c==='track'?1.2:c==='rail'||c==='transit'?1.6:2.3))/mk;for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],s=[a.x,a.y,b.x,b.y,w];if(Math.max(a.x,b.x)<-w||Math.max(a.y,b.y)<-w||Math.min(a.x,b.x)>4096+w||Math.min(a.y,b.y)>4096+w)continue
+      for(let v=ci(Math.min(a.y,b.y)-w);v<=ci(Math.max(a.y,b.y)+w);v++)for(let u=ci(Math.min(a.x,b.x)-w);u<=ci(Math.max(a.x,b.x)+w);u++)cells[v*N+u].push(s)}}
+  const hit=(x,y)=>{let m=null,md=0;for(const s of cells[ci(y)*N+ci(x)]){const dx=s[2]-s[0],dy=s[3]-s[1],t=Math.max(0,Math.min(1,((x-s[0])*dx+(y-s[1])*dy)/(dx*dx+dy*dy||1))),ex=x-s[0]-dx*t,ey=y-s[1]-dy*t,d=Math.hypot(ex,ey),in0=s[4]-d;if(in0>md){md=in0;m=[ex,ey,d,s,dx,dy]}}return m&&[m,md]}
+  return(x,y,move)=>{const h=hit(x,y);if(!h)return[x,y];if(!move)return null;const[[ex,ey,d,s,dx,dy],by]=h;let ux=ex/d,uy=ey/d;if(d<1e-3){const l=Math.hypot(dx,dy)||1;ux=-dy/l;uy=dx/l}const q=[x+ux*(by+.3/mk),y+uy*(by+.3/mk)];return by*mk>6||hit(...q)?null:q}}
+// usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
+const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
 async function detail({x,y,maxTrees,tall,ov,land,low}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
-  const z=14,n=2**z,[T0,H,OV,EY,ST]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null])
+  const z=14,n=2**z,[T0,H,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
   const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
+  {const P=cfg.paint?.[x+'/'+y];if(P&&T.building)for(const[px,py,wc,rc]of P)paintAt(T.building,px,py,wc,rc,1/mk)}
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
   let cap=1<<15,pos=new Float32Array(cap*3),nor=new Int8Array(cap*4),col=new Uint8Array(cap*4),aux=new Float32Array(cap*3),vn=0,idx=null
@@ -394,7 +419,9 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=hash(seed,sd2),rn2=hash(sd2,seed)
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
     const known=p.render_height&&Math.abs(p.render_height-5)>.01 // 5 m is the map's "height unknown": guess from the shape instead
-    const guess=p.cls==='roof'?5:/garage|shed/.test(p.cls||'')?2.9:A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
+    let guess=p.cls==='roof'?5:/garage|shed/.test(p.cls||'')?2.9:A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
+    // no height in the map: take the usual one of this neighbourhood (checked against 23,000 buildings with a known height)
+    if(!known&&UH&&!p.own&&!/roof|garage|shed|house|detached|hut|farm|barn|church|chapel|mosque|temple|greenhouse/.test(p.cls||'')){const l=UH[((y*4+Math.min(3,Math.max(0,cy>>10)))&255)*256+((x*4+Math.min(3,Math.max(0,cx>>10)))&255)]/2;if(l>7.5){const t=ss(7.5,14,l);guess=guess*(1-t)+Math.max(guess,Math.min(l,34)*(.34+.62*ss(60,420,A))*(A>3500?.7:1)*(.8+.4*rn))*t}}
     const hall=p.ov&&!p.part&&known&&p.render_height>22&&A>120&&/^(church|chapel|cathedral)$/.test(p.cls||'')?p.render_height:0,h1=hall?Math.max(7,Math.min(26,hall*.4,Math.sqrt(A)*.75)):Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||(p.cls==='roof'?Math.max(2.4,h1-.7):0));if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
@@ -595,7 +622,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   const byW=(cs,v,ex)=>{const M=new Map();for(const f of T.transportation||[])if(f.t===2&&cs.includes(f.p.class)&&f.p.brunnel!=='tunnel'){const w=Math.round(rwd(f)*2)/2;M.has(w)?M.get(w).push(f):M.set(w,[f])}for(const[w,l]of M)line(path(l),v,w+ex)}
   byW(['secondary','tertiary','minor'],170,9)
   fill(pick('landuse',['pitch','stadium','track','railway','industrial']),0);fill(pick('landcover',['sand','ice','rock']),0)
-  byW(ORDER.slice(1),0,3);byW(['path'],0,1.5)
+  byW(ORDER.slice(1),0,6.5);byW(['path'],0,1.5)
   line(pick('aeroway',null,2),0,60);const bp=pick('building');line(bp,0,5);fill(bp,0)
   for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);const wp=pick('water');line(wp,0,4);fill(wp,0)
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
@@ -613,7 +640,9 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   for(let i=cand.length-1;i>0;i--){const j=hash(i,x)*(i+1)|0,t=cand[i];cand[i]=cand[j];cand[j]=t} // shuffled, so any first part of the list is an even thinning
   const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.35,1/Math.sqrt(keep)),out=Array.from({length:7},()=>[]),cols=Array.from({length:7},()=>[]);let n1=0
   for(let i=0;i<wood.length;i++){const[X,Y,t,h]=wood[i];cand.unshift([X,Y,h?Math.min(1,h/22):hash(Math.round(X),Math.round(Y)),hash(Math.round(Y),Math.round(X)),160,t+1])}
-  for(const[px,py,a,b,v,fix]of cand){if(n1++>=maxTrees)break
+  // the rule: no tree on a road, a path or a rail. A tree the map puts there moves to the side, or goes
+  const clear=offRoad(T.transportation||[],mk)
+  for(let[px,py,a,b,v,fix]of cand){if(n1>=maxTrees)break;const at=clear(px,py,fix?1:0);if(!at)continue;[px,py]=at;n1++
     const gz=gh(px,py),hr=gz/EX;if(hr>2300&&la>30||hr>3800)continue
     // 0 leafy, 1 conifer, 2 palm, 3 poplar or cypress, 4 umbrella thorn, 5 bush, 6 cactus
     const q=hash(px|0,py|0),w=v>250,sav=la<23&&!w&&cl[0]>150,med=la>=30&&la<44.5&&(clo*57.3>-12&&clo*57.3<40||clo*57.3<-114);let ty=0

@@ -7,7 +7,7 @@ import {makeCarKit,makeCabin,EYE,PAINTS,WR} from './car.js'
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mixn=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},ease=(dt,k)=>1-Math.exp(-dt*k)
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(a[0],a[1],a[2]),norm=a=>mul(a,1/(len(a)||1)),V3=a=>new THREE.Vector3(a[0],a[1],a[2])
 const rot=(v,k,a)=>{const c=Math.cos(a),s=Math.sin(a),x=cross(k,v),d=dot(k,v)*(1-c);return[v[0]*c+x[0]*s+k[0]*d,v[1]*c+x[1]*s+k[1]*d,v[2]*c+x[2]*s+k[2]*d]}
-export const CRUISE=26,TOP=58 // m/s: the stick up to about three quarters is a relaxed drive, all the way is fast
+export const CRUISE=34,TOP=84 // m/s: the stick up to about three quarters is a relaxed drive, all the way is fast
 export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,groundAt,solidsAt,geo,moveBy,det,SKY,toast}=X
   const D={on:false,v:0,st:0,look:0,lookP:0,cars:[],tiles:new Map(),near:null,road:null,off:0,brake:0,acc:0,km:0,blend:1,bump:0,F:null,beta:0,drift:0,dmg:0,mud:0,dents:[],inside:false,shake:0},kit=makeCarKit({U,FOG,CSH}),rMat=roadMat({U,FOG,CSH}),lookLag={y:0,x:0}
   let sh=null,trees=null,car=null,lastGood=null,gatherAt=0,gatherP=null,tick=0
@@ -54,17 +54,17 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
   function step(dt,inp){ // inp: thr -1..1, steer -1..1, fast (keys), hand
     const wet=U.uWet.value,snow=U.uCov.value,road=D.road=roadAt(S.lat,S.lon,S.alt,45),on=!!road&&road.q<.5,dirt=on&&road.rank<1;D.off+=((on?dirt?.6:0:1)-D.off)*ease(dt,6)
     let v=D.v,thr=inp.thr;const s0=Math.abs(v),top=TOP*(1-.22*smooth(.4,1,D.dmg)),st1=Math.sign(inp.steer)*Math.abs(inp.steer)**1.35,braking=inp.hand||thr<-.12&&v>.6
-    const tgt=thr<=0?0:Math.min(inp.key?thr*(inp.fast?top:CRUISE):thr<.74?thr/.74*CRUISE:mixn(CRUISE,top,(thr-.74)/.26),mixn(top,33,D.off));let a=0
+    const tgt=thr<=0?0:Math.min(inp.key?thr*(inp.fast?top:CRUISE):thr<.74?thr/.74*CRUISE:mixn(CRUISE,top,(thr-.74)/.26),mixn(top,38,D.off));let a=0
     // a drift starts with steering and braking, with a hard turn at speed, or early on loose ground. It ends by itself when you straighten the stick
     const kick=braking&&Math.abs(inp.steer)>.22&&s0>8||s0>15&&Math.abs(inp.steer)>.84||(D.off>.4||snow>.4)&&s0>9&&Math.abs(inp.steer)>.5;D.kick=kick?(D.kick||0)+dt:0;const hold=D.drift>.4&&(Math.abs(D.beta)>.16||Math.abs(inp.steer)>.5)&&s0>6&&Math.abs(inp.steer)>.12
     D.drift+=(((kick&&(braking||D.kick>.12)||hold)?1:0)-D.drift)*ease(dt,kick?12:4.5)
     if(thr<-.12&&v<=.6)a=v>-9*-thr?-7:1
     else if(braking)a=-mixn(inp.hand?15:11+17*Math.min(1,-thr*1.25),inp.hand?5:8,D.drift*Math.min(1,Math.abs(inp.steer)*1.6))*(1-.18*wet)*(1-.3*snow)
-    else if(thr>0){if(v<-.3)a=20;else if(v<tgt)a=Math.min((tgt-v)*2.2+.6,mixn(11.5,3,clamp(v/62,0,1))*(tgt>CRUISE+1?1:.82)*(1-.18*D.off));else a=-Math.min((v-tgt)*.9,D.off>.5?6:3)}
+    else if(thr>0){if(v<-.3)a=20;else if(v<tgt)a=Math.min((tgt-v)*2.2+.6,mixn(13,4.2,clamp(v/84,0,1))*(tgt>CRUISE+1?1:.82)*(1-.18*D.off));else a=-Math.min((v-tgt)*.9,D.off>.5?6:3)}
     else a=-Math.sign(v)*Math.min(s0/Math.max(dt,.001),1.6+s0*.06+D.off*2)
     const v0=v;v+=a*dt;if(braking&&v0>0&&v<0)v=0;if(!thr&&Math.abs(v)<.15)v=0;D.acc+=(a-D.acc)*ease(dt,6);D.brake=braking?1:0;D.rev=v<-.2?1:0
     D.st+=(st1-D.st)*ease(dt,Math.abs(st1)<Math.abs(D.st)||st1*D.st<0?14:10);if(Math.abs(D.st)<.002)D.st=0
-    const sp1=Math.abs(v),BM=1.0,same=D.st*D.beta>0?1-Math.min(1,(D.beta/BM)**2):1,grip=mixn(10,2.0,D.drift)*mixn(1,.70,D.off)*(1-.22*wet)*(1-.42*snow)
+    const sp1=Math.abs(v),BM=1.0,same=D.st*D.beta>0?1-Math.min(1,(D.beta/BM)**2):1,grip=mixn(10,2.0,D.drift)*(1-.5*smooth(48,84,sp1))*mixn(1,.70,D.off)*(1-.22*wet)*(1-.42*snow)
     let w=D.st*v/(4.8+.0185*sp1*sp1)*(1+.45*D.drift)*same;w-=D.beta*3.4*(1-smooth(.08,.40,Math.abs(D.st)));if(D.air)w*=.35
     const turn=v>0?Math.sin(D.beta)*(D.air?0:grip):w;D.beta=clamp(D.beta+(w-turn)*dt,-BM,BM);if(v<=0)D.beta*=Math.exp(-dt*9)
     if(turn)S.f=rot(S.f,S.p,-turn*dt);S.f=norm(add(S.f,S.p,-dot(S.f,S.p)));D.F=rot(S.f,S.p,-D.beta);D.w=turn;D.lat=clamp(turn*v,-16,16)
@@ -102,16 +102,16 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
     const d=(X.tall()?7.6:5.6)+k*.9+(calm?0:D.push),h=(X.tall()?2.25:1.62)+k*.12+clamp(D.lookP,-1,2.2),slp=D.sl*.55;let head=add(mul(up,R+S.alt+.95+D.bz*.3),F,.2);D.alt=D.alt===undefined||Math.abs(D.alt-S.alt)>6?S.alt:D.alt+(S.alt-D.alt)*ease(dt,11);head=add(head,up,D.alt-S.alt)
     let D2=d;for(let i=2;i<=8;i++){const q=add(add(head,F,-d*i/8),up,(h-.95)*i/8),l=len(q);if(X.inSolid(mul(q,1/l),l-R)){D2=Math.max(2.6,d*(i-1)/8);break}}
     let pos=add(add(head,F,-D2),up,(h-.95)*D2/d-slp*D2*.75);const l=len(pos),[a,b]=geo(mul(pos,1/l)),g=Math.max(groundAt(a,b),D.road?.deck&&D.road.q<2?S.alt-D2*Math.max(0,D.sl):-1e9)+.7;if(l-R<g)pos=mul(pos,(R+g)/l)
-    if(!calm){const t=performance.now()*.001,q=.0022*smooth(18,56,sp)+.011*D.off*Math.min(1,sp/12);pos=add(add(pos,up,(Math.sin(t*37)+Math.sin(t*53.3))*q),r,(Math.sin(t*41.7)+Math.sin(t*29.1))*q*.7);const j=D.shake*.10;pos=add(add(pos,up,Math.sin(t*61)*j),r,Math.sin(t*47)*j)}
+    if(!calm){const t=performance.now()*.001,q=(.0022*smooth(18,56,sp)+.0040*smooth(56,84,sp))+.011*D.off*Math.min(1,sp/12);pos=add(add(pos,up,(Math.sin(t*37)+Math.sin(t*53.3))*q),r,(Math.sin(t*41.7)+Math.sin(t*29.1))*q*.7);const j=D.shake*.10;pos=add(add(pos,up,Math.sin(t*61)*j),r,Math.sin(t*47)*j)}
     const aim=add(add(add(head,F,7+k*9),up,.10+slp*(6+k*4)-.55*k),r,clamp(D.w||0,-.7,.7)*2.4*(1-Math.min(1,Math.abs(D.look)*2)));let look=norm(add(aim,pos,-1)),upv=norm(add(up,r,calm?0:clamp(D.lat*.0035,-.03,.03)))
     D.blend=Math.min(1,D.blend+dt/1.1);if(D.blend<1&&cur){D.from??={p:cur.p,l:cur.l};const q=smooth(0,1,D.blend);pos=add(D.from.p,add(pos,D.from.p,-1),q);look=norm(add(D.from.l,add(look,D.from.l,-1),q))}else D.from=null
-    return{pos,look,upv,fov:(X.tall()?70:54)+(calm?4:1)*(calm?1:23)*k}}
+    return{pos,look,upv,fov:(X.tall()?70:54)+(calm?4:1)*(calm?1:23)*k+(calm?0:9)*smooth(52,84,sp)}}
   // the driver's eyes: they lean into the bend and look where the car goes, not where the nose points
   const frameOf=()=>{const f=D.F,u=S.p,F=norm(add(f,u,D.sl)),r=norm(add(cross(f,u),u,D.sr)),U2=norm(cross(r,F));return[cross(U2,F),U2,F]}
   function seat(dt,cur){const[x,u,f]=frameOf(),sp=Math.abs(D.v),calm=X.CALM,t=performance.now()*.001;D.hx=(D.hx||0)+(clamp(D.lat*.0045,-.05,.05)-(D.hx||0))*ease(dt,5);D.hz=(D.hz||0)+(clamp(-D.acc*.0030,-.045,.05)-(D.hz||0))*ease(dt,5);const q=calm?0:.0010*smooth(15,56,sp)+.004*D.off*Math.min(1,sp/12)+D.shake*.03
     let pos=add(add(add(mul(S.p,R+S.alt),x,EYE[0]+(calm?0:D.hx)),u,EYE[1]+D.bz+(Math.sin(t*43)+Math.sin(t*57))*q),f,EYE[2]+(calm?0:D.hz));D.gaze=(D.gaze||0)+(clamp(D.beta*.62-D.st*.10*smooth(3,14,sp),-.6,.6)-(D.gaze||0))*ease(dt,6);let look=norm(add(rot(f,u,D.gaze+D.look),u,-.055-clamp(-D.lookP*.35,-.5,.5))),upv=norm(add(u,x,calm?0:clamp(D.lat*.0032,-.04,.04)))
     D.blend=Math.min(1,D.blend+dt/.7);if(D.blend<1&&cur){D.from??={p:cur.p,l:cur.l};const e=smooth(0,1,D.blend);pos=add(D.from.p,add(pos,D.from.p,-1),e);look=norm(add(D.from.l,add(look,D.from.l,-1),e))}else D.from=null
-    return{pos,look,upv,fov:(X.tall()?84:64)+(calm?2:13)*smooth(8,56,sp)}}
+    return{pos,look,upv,fov:(X.tall()?84:64)+(calm?2:17)*smooth(8,84,sp)}}
   function sit(on=!D.inside){if(!D.on)return;D.inside=on;D.blend=0;D.from=null;D.look=D.lookP=0}
 
 
@@ -160,7 +160,7 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
 
   /* ---------- sound: a small engine with seven gears, tyres and wind ---------- */
   let E=null;function startEngine(){const au=X.audio();if(!au||E)return;const o=[1,.5,1.503,2].map((f,i)=>{const s=au.createOscillator(),g=au.createGain();s.type=i===1?'triangle':'sawtooth';g.gain.value=[.30,.55,.10,.10][i];s.connect(g);s.start();return{s,g,f}}),lp=au.createBiquadFilter(),g=au.createGain(),ns=au.createBufferSource(),nf=au.createBiquadFilter(),ng=au.createGain();for(const q of o)q.g.connect(lp);lp.type='lowpass';lp.Q.value=.8;g.gain.value=0;lp.connect(g).connect(au.destination);ns.buffer=X.noise();ns.loop=true;nf.type='bandpass';nf.Q.value=.5;ng.gain.value=0;ns.connect(nf).connect(ng).connect(au.destination);ns.start();const sq=au.createBiquadFilter(),sg=au.createGain();sq.type='bandpass';sq.Q.value=9;sq.frequency.value=1050;sg.gain.value=0;ns.connect(sq).connect(sg).connect(au.destination);E={o,lp,g,nf,ng,sq,sg,rpm:900}}
-  function hum(loud){const au=X.audio();if(!E&&D.on)startEngine();if(!E||!au)return;const t=au.currentTime,on=D.on&&loud,sp=Math.abs(D.v),gears=[0,9,17,25,34,43,52,66];let i=1;while(i<7&&sp>gears[i]*(D.acc>2?1:.82))i++;const f=sp<2?.0:(sp-gears[i-1]*.55)/(gears[i]-gears[i-1]*.55),rpm=sp<2?900+D.acc*60:1500+4300*clamp(f,0,1)*(D.acc>1?1:.72);E.rpm+=(rpm-E.rpm)*.35;D.rpm=clamp(E.rpm/8000,.1,1);const slide=on&&!D.air&&D.off<.5?Math.max(smooth(.14,.5,Math.abs(D.beta))*smooth(4,12,sp),D.brake&&sp>9?.6:0)*(1-.7*U.uWet.value):0;E.sg.gain.setTargetAtTime(slide*.9,t,.05);E.sq.frequency.setTargetAtTime(880+sp*9+Math.abs(D.beta)*260,t,.06);const b=E.rpm/60*1.5;for(const q of E.o)q.s.frequency.setTargetAtTime(b*q.f,t,.05);const ld=clamp(.35+D.acc*.12,.2,1);E.lp.frequency.setTargetAtTime(260+E.rpm*.16+ld*900,t,.08);E.g.gain.setTargetAtTime(on?.030+.040*ld:0,t,.09);E.nf.frequency.setTargetAtTime(mixn(300,1100,clamp(sp/56,0,1))*(D.off>.5?.6:1),t,.1);E.ng.gain.setTargetAtTime(on?smooth(2,55,sp)*.85+D.off*smooth(1,10,sp)*.5:0,t,.12)}
+  function hum(loud){const au=X.audio();if(!E&&D.on)startEngine();if(!E||!au)return;const t=au.currentTime,on=D.on&&loud,sp=Math.abs(D.v),gears=[0,11,21,32,44,57,71,90];let i=1;while(i<7&&sp>gears[i]*(D.acc>2?1:.82))i++;const f=sp<2?.0:(sp-gears[i-1]*.55)/(gears[i]-gears[i-1]*.55),rpm=sp<2?900+D.acc*60:1500+4300*clamp(f,0,1)*(D.acc>1?1:.72);E.rpm+=(rpm-E.rpm)*.35;D.rpm=clamp(E.rpm/8000,.1,1);const slide=on&&!D.air&&D.off<.5?Math.max(smooth(.14,.5,Math.abs(D.beta))*smooth(4,12,sp),D.brake&&sp>9?.6:0)*(1-.7*U.uWet.value):0;E.sg.gain.setTargetAtTime(slide*.9,t,.05);E.sq.frequency.setTargetAtTime(880+sp*9+Math.abs(D.beta)*260,t,.06);const b=E.rpm/60*1.5;for(const q of E.o)q.s.frequency.setTargetAtTime(b*q.f,t,.05);const ld=clamp(.35+D.acc*.12,.2,1);E.lp.frequency.setTargetAtTime(260+E.rpm*.16+ld*900,t,.08);E.g.gain.setTargetAtTime(on?.030+.040*ld:0,t,.09);E.nf.frequency.setTargetAtTime(mixn(300,1100,clamp(sp/56,0,1))*(D.off>.5?.6:1),t,.1);E.ng.gain.setTargetAtTime(on?smooth(2,55,sp)*.85+D.off*smooth(1,10,sp)*.5:0,t,.12)}
   function thump(k){if(!D.on)return;const au=X.audio();if(!au||!X.sound())return;const t=au.currentTime,o=au.createOscillator(),g=au.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(38,t+.16);g.gain.setValueAtTime(.32*k,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(au.destination);o.start(t);o.stop(t+.24)}
   const drag=(x,y)=>{D.look=clamp(D.look+x,-3.1,3.1);D.lookP=clamp(D.lookP+y*3,-1,2.4);D.lookT=performance.now()}
   return Object.assign(D,{enter,leave,repair,sit,post,hurt,step,camera,place,hum,drag,roadAt,setQ:q=>Q2=q,water,rescue,dbg:()=>({trees,sh})})}

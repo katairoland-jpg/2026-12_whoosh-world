@@ -112,10 +112,10 @@ function growTree(kind,seed,LOW){const r=rnd(seed),P=[],N=[],T=[],K=[],I=[]
         card(c,x,y,w,w,nr,Math.min(1,.36+.42*k*Math.max(.2,(c.y-(bush?.05:pop?.15:.38))*2.1)+.32*Math.max(0,nr.y)),0,kind===3||aca?1:2)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(T,2));g.setAttribute('pk',new THREE.Float32BufferAttribute(K,2));g.setIndex(I);return g}
 export function makeNearTrees({U,FOG,CSH,LOW,TREES}){
-  const map={value:leafTex()},own={E:N3(),Y:N3(),Nn:N3(),map},cap=LOW?190:640,VS=`attribute vec4 ip,ic;attribute vec2 pk;uniform vec3 E,Y,Nn,uSea;uniform float uT,uWind;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao;
+  const map={value:leafTex()},own={E:N3(),Y:N3(),Nn:N3(),map},cap=LOW?190:640,VS=`attribute vec4 ip,ic;attribute vec2 pk;uniform vec3 E,Y,Nn,uSea;uniform float uT,uWind,uCov;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao;
     void main(){float a=ic.a*6.28,s=sin(a),c=cos(a);vec3 p=position*ip.w;p.xz*=.72+.28*ic.a;vec3 r=modelMatrix[3].xyz+ip.xyz;p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);float k=position.y*position.y,fl=pk.x>.5?1.:0.;p.x+=(sin(uT*1.1+ip.x*.2)*.016*k*ip.w+fl*sin(uT*3.7+position.x*31.+position.y*17.+ic.a*20.)*.022)*uWind;p.z+=fl*cos(uT*3.1+position.z*27.+ic.a*9.)*.018*uWind;
     vec3 n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c);vN=E*n.x+Y*n.y-Nn*n.z;q=uv;pt=pk.x;ao=pk.y;vC=ic.rgb;
-    if(pt>1.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,vec3(.84,.90,.97),uSea.z*.5);}
+    if(pt>1.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,mix(mix(vec3(.44,.36,.27),vec3(.56,.44,.28),g),vec3(.84,.90,.97),uCov*.6),uSea.z*.82);}
     vec4 w=modelMatrix*vec4(ip.xyz+E*p.x+Y*p.y-Nn*p.z,1.);vP=w.xyz;vec4 m=viewMatrix*w;vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
   const mt=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,
     fragmentShader:`uniform vec3 uUp;uniform float uCov,uNite;uniform sampler2D map;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao;${FOG}${CSH}${REAL}
@@ -156,7 +156,7 @@ export function makeFarTrees({ren,U,FOG,CSH,LOW,near}){
   const quad=new THREE.BufferGeometry();quad.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:8},(_,i)=>[i,0,0]).flat(),3));quad.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7]);const tex={ma:{value:A.texture},mb:{value:B.texture}}
   // one material per map tile and kind of tree
   const mat=(b,k)=>{const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...tex,E:{value:new THREE.Vector3(...b.e)},Y:{value:new THREE.Vector3(...b.u)},Nn:{value:new THREE.Vector3(...b.n)},fat:{value:1},kd:{value:k},Sp:{value:Sp[k]},Sq:{value:Sp[7]}},
-    vertexShader:`attribute vec4 ip,ic;uniform vec3 E,Y,Nn,uSea,uNrP;uniform float uNr,kd,uT,uWind,Sp[${EL*5}],Sq[${EL*5}];varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;
+    vertexShader:`attribute vec4 ip,ic;uniform vec3 E,Y,Nn,uSea,uNrP;uniform float uNr,kd,uT,uWind,uCov,Sp[${EL*5}],Sq[${EL*5}];varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;
     vec3 dirAt(vec2 g){vec2 e=g/${N-1}.*2.-1.;vec2 p=vec2(e.x+e.y,e.x-e.y)*.5;return normalize(vec3(p.x,max(1.-abs(p.x)-abs(p.y),0.),p.y));}
     float sup(int i,int e,float f,bool z){return z?mix(Sq[e*5+i],Sq[min(e+1,${EL-1})*5+i],f):mix(Sp[e*5+i],Sp[min(e+1,${EL-1})*5+i],f);}
     // where the point l, seen along v, lies in the picture taken from f
@@ -187,7 +187,7 @@ export function makeFarTrees({ren,U,FOG,CSH,LOW,near}){
       p-=V*ip.w*.30; // the shadow falls on the ground, not on the tree's own crown
       #endif
       vP=p;vC=ic.rgb;
-      if(kd<.5||kd>4.5&&kd<5.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,vec3(.84,.90,.97),uSea.z*.5);}
+      if(kd<.5||kd>4.5&&kd<5.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,mix(mix(vec3(.44,.36,.27),vec3(.56,.44,.28),g),vec3(.84,.90,.97),uCov*.6),uSea.z*.82);}
       vS=vec3(ip.w,wq,0.);vec4 m=viewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
     fragmentShader:`uniform vec3 uUp,E,Y,Nn;uniform float uCov,uNite;uniform sampler2D ma,mb;varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;${FOG}${CSH}${REAL}
     void main(){vec2 fs=q*vec2(${F*KX}.,${F*KY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,3.5);lod=max(0.,lod-.45);vec4 t=textureLod(ma,q,lod)*wt.x+textureLod(ma,q1,lod)*wt.y+textureLod(ma,q2,lod)*wt.z;if(t.a<mix(.40,.24,lod*.28))discard;t.rgb=clamp(t.rgb/max(t.a,.08),0.,1.);

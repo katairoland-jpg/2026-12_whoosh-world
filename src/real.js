@@ -31,7 +31,7 @@ export function makeShadow({ren,LOW}){
   let drawn=0;const twins=new WeakMap(),deps=new WeakMap(),M4=new THREE.Matrix4(),HALF=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
   // every caster gets a twin that shares its shape and only writes depth
   const dep=m=>{let d=deps.get(m);if(!d)deps.set(m,d=new THREE.ShaderMaterial({uniforms:{...m.uniforms,uNr:{value:m.isNear?1e9:RU.uNr.value}},defines:{...m.defines,SH:1},vertexShader:m.vertexShader,fragmentShader:m.userData.cut||'void main(){gl_FragColor=vec4(1.);}',side:THREE.DoubleSide,colorWrite:false}));return d}
-  const twin=o=>{let t=twins.get(o);if(!t){twins.set(o,t=new THREE.Mesh(o.geometry,dep(o.material)));t.matrixAutoUpdate=false}t.geometry=o.geometry;t.material=dep(o.material);t.matrix.copy(o.matrixWorld);t.matrixWorldNeedsUpdate=true;return t}
+  const twin=o=>{let t=twins.get(o);if(!t){twins.set(o,t=new THREE.Mesh(o.geometry,dep(o.material)));t.matrixAutoUpdate=false}t.frustumCulled=o.frustumCulled;t.geometry=o.geometry;t.material=dep(o.material);t.matrix.copy(o.matrixWorld);t.matrixWorldNeedsUpdate=true;return t}
   const cas=[{r:LOW?34:42,a:26,o:null},{r:LOW?170:230,a:130,o:null}]
   // pos: camera on the planet (doubles), centre: the car, f: ahead, L: to the sun, up. list(i) gives what casts a shadow in picture i
   return{rt,far:cas[1].r,run(i,centre,f,L,up,list){const c=cas[i],r=c.r,z=L,x0=[up[1]*z[2]-up[2]*z[1],up[2]*z[0]-up[0]*z[2],up[0]*z[1]-up[1]*z[0]],l=Math.hypot(...x0)||1,x=x0.map(v=>v/l),y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]]

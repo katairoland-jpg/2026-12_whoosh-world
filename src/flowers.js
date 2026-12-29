@@ -93,10 +93,12 @@ export function makeFlowers({ren,U,FOG,LOW,S,groundAt}){
     vec4 gx(ivec2 t){return texelFetch(gm,clamp(t,ivec2(0),ivec2(${SIZE-1})),0);}vec2 gt(ivec2 t){vec4 v=gx(t);return vec2((v.r*255.*256.+v.g*255.)/65535.*256.-128.,v.b*step(.99,v.a));}
     void main(){gl_Position=vec4(2.,2.,2.,1.);vD=0.;q=vec2(0.);vP=vec3(0.);ty=0.;vY=0.;tn=0.;int id=gl_InstanceID,b=id>=int(Bd[2].w)?2:id>=int(Bd[1].w)?1:0;id-=int(Bd[b].w);int n=int(Bd[b].y);float sp=Bd[b].x;ivec2 gr=ivec2(id%n,id/n)-n/2,ce=ivec2(Ce[b])+gr+b*337;
       vec2 p=(vec2(gr)+vec2(R(ce,1),R(ce,2)))*sp-Fr[b];float D=length(p),j=R(ce,3);vec2 rg=Rg[b];if(D<rg.x*(1.+.25*j)&&b>0||D>rg.y*(1.-.2*j))return;
-      vec2 t=(p-Mc.xy)/Mc.z*float(${SIZE})+float(${SIZE/2})-.5;int cr=int(gx(ivec2(floor(t+.5))).a*255.+.5),k;cr=cr<250&&cr>0?(cr-8)/16:-1;bool crop=cr>=0,gras=false;vec2 W=p+Og;
-      if(crop){k=Cr[min(cr,9)];if(k<0||Win>.5||R(ce,15)>Qk)return;
+      vec2 t=(p-Mc.xy)/Mc.z*float(${SIZE})+float(${SIZE/2})-.5;int cr=int(gx(ivec2(floor(t+.5))).a*255.+.5),k;cr=cr<250&&cr>0?(cr-8)/16:-1;bool crop=cr>=0,gras=false,stub=false;vec2 W=p+Og;
+      if(crop){k=Cr[min(cr,9)];if(k<0||R(ce,15)>Qk)return;
         // rows run with the field
-        vec2 ax=vec2(.9131,-.4078);float rs=k==18||k==19?.76:.30*Bd[b].z,u=dot(W,ax);vec2 mv=ax*(floor(u/rs+.5)*rs-u);p+=mv;W+=mv;t+=mv/Mc.z*float(${SIZE});}
+        vec2 ax=vec2(.9131,-.4078);float rs=k==18||k==19?.76:.30*Bd[b].z,u=dot(W,ax);vec2 mv=ax*(floor(u/rs+.5)*rs-u);p+=mv;W+=mv;t+=mv/Mc.z*float(${SIZE});
+        // winter: young green wheat where it was sown in autumn, cut stalks where maize, sunflower and rice stood
+        if(Win>.5){stub=k==18||k==19||k==22;k=stub?16:${GRASS};}}
       ivec2 i=ivec2(floor(t));vec2 f=t-vec2(i);vec2 h=mix(mix(gt(i),gt(i+ivec2(1,0)),f.x),mix(gt(i+ivec2(0,1)),gt(i+1),f.x),f.y);pt=N(W/37.,17);
       if(!crop){if(h.y<.30)return;float m=N(W/32.,7),den=Den*(.05+.95*smoothstep(.40,.66,m))*(1.+.45*float(b));float pick=R(ce,4);
         if(pick>den*h.y){if(b==2||R(ce,15)>Qk*(b==1?.8:1.)*(.55+.45*h.y))return;gras=true;k=${GRASS}+(R(ce,16)<.10+.35*smoothstep(.45,.7,N(W/21.,19))?1:0);}
@@ -104,9 +106,9 @@ export function makeFlowers({ren,U,FOG,LOW,S,groundAt}){
         else{vec2 pw=W/19.+vec2(N(W/9.,9),N(W/9.,11))*.9;ivec2 pc=ivec2(floor(pw))&127;float who=R(ce,5)<.62?R(pc,12):R(ce,6);k=Pal[min(Pn-1,int(who*float(Pn)))];}}
       vec4 T=T0[k];ty=float(k);bool wide=crop||gras;
       float bs=Bd[b].z,s=bs*(wide?.90+.25*R(ce,8):.72+.56*R(ce,8))*(wide?inversesqrt(max(Qk,.3)):1.),edge=smoothstep(rg.y*.72,rg.y*.98,D),an=R(ce,10)*6.283,ca=cos(an),sa=sin(an);if(b<2)edge*=.35;int cd=int(position.x+.5);vec3 o;
-      float hh=T.x*(wide?(1.+(bs-1.)*(crop?.10:.35))*(.84+.30*R(ce,18))*(gras?.75+.6*N(W/13.,21):1.):bs*(.72+.56*R(ce,8)))*(1.-edge*(b==2?.85:.4));tn=R(ce,13);
+      float hh=T.x*(wide?(1.+(bs-1.)*(crop?.10:.35))*(.84+.30*R(ce,18))*(gras?.75+.6*N(W/13.,21):1.):bs*(.72+.56*R(ce,8)))*(1.-edge*(b==2?.85:.4));if(crop&&Win>.5)hh*=stub?.22:.62;tn=R(ce,13);
       if(cd<2){if(cd==1){float z=ca;ca=-sa;sa=z;}float x=(position.y-.5)*T.y*s;o=vec3(x*ca,position.z*hh,x*sa);q=vec2(position.y*.5,position.z);vY=position.z;}
-      else{if(T.z<.01)return;float r=T.z*s;vec2 e=(position.yz-.5)*r;if(wide)e.y*=1.;vec3 nn=normalize(vec3(ca*(wide?.12:.55),1.,sa*(wide?.12:.55))),u=normalize(cross(nn,vec3(-sa,0.,ca))),v=cross(nn,u);o=vec3(0.,hh*T.w,0.)+u*e.x+v*e.y;q=wide?vec2(.5+position.y*.5,.25+position.z*.5):vec2(.5+position.y*.5,position.z);vY=wide?.8:1.;}
+      else{if(T.z<.01||stub)return;float r=T.z*s;vec2 e=(position.yz-.5)*r;if(wide)e.y*=1.;vec3 nn=normalize(vec3(ca*(wide?.12:.55),1.,sa*(wide?.12:.55))),u=normalize(cross(nn,vec3(-sa,0.,ca))),v=cross(nn,u);o=vec3(0.,hh*T.w,0.)+u*e.x+v*e.y;q=wide?vec2(.5+position.y*.5,.25+position.z*.5):vec2(.5+position.y*.5,position.z);vY=wide?.8:1.;}
       vec3 w=Bs+Ae*p.x+An*p.y+Au*(h.x-.03);float D3=length(w);if(D3<1.1)return;vec2 hp=p-Ho.xy;float hd=length(hp);if(Ho.w>.5&&hd<2.7)return;
       float g=1.-uCov;if(g<.1)return;float sw=(sin(uT*1.9+dot(W,vec2(.31,.12))+tn*5.)*.075+sin(uT*4.7+tn*30.)*(wide?.008:.022)+(wide?.05*(N(W/14.+vec2(uT*.55,uT*.2),23)-.5):0.))*uWind*Wd[k];vec2 pu=hp/max(hd,.2)*(1.-smoothstep(.2,1.4,hd))*.35*step(Ho.z,1.5);float y2=o.y*o.y/max(hh,.05);o.xz+=vec2(sw,sw*.4)*y2*2.2+pu*y2*2.;
       w+=(Ae*o.x+An*o.z+Au*o.y)*g;vP=w;vec4 mv=viewMatrix*vec4(w,1.);vD=length(mv.xyz);gl_Position=projectionMatrix*mv;}`,

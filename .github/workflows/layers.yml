@@ -1,0 +1,29 @@
+name: Make the world layers
+# Never runs by itself: only from the "Run workflow" button, or when data/layers.json is changed on purpose
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [data/layers.json]
+permissions:
+  contents: write
+concurrency: layers
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: npm install --no-save geotiff@2.1.3
+      - run: node tools/layers.mjs
+      - name: Save the files
+        run: |
+          git config user.name "Whoosh collector"
+          git config user.email "actions@github.com"
+          git add docs/layers
+          git commit -m "World layers" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push && exit 0; sleep 10; done
+          exit 1

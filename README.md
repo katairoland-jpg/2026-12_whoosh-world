@@ -27,6 +27,15 @@ Several players can share a device, each with a nickname, a picture, a home area
 
 Ready for an online login: a player is one plain object with a version and a time, `merge()` joins two copies without losing anything, and `CLOUD` in `src/store.js` is the one place to connect a server (`pull`, `push`). Before that: only nicknames, no e-mail or birthday for children, and consent of a parent where the law asks for it (GDPR). Badges are checked in the browser, so a server must check them again if they ever count for more than fun.
 
+## Hosting and the move to ergye.hu
+Today the game runs on GitHub Pages (branch `main`, folder `docs`). It stays on until Roland says stop. Do not make the repo private before that: on a free GitHub account this switches the page off.
+
+`vercel.json` prepares Vercel: only `main` is published, `npm run build` runs, `docs` is served, map files are cached for a year (their address carries a version).
+
+Saved players belong to one web address. `moveLink()` in `src/store.js` packs them into the part of a link after the `#`, which is never sent to a server, and the new address asks before it takes them in. The button for this is hidden while `MOVE_TO` is empty. Set it to `https://ergye.hu/` once that address works, and leave the old page up long enough for players to use it.
+
+On the free Vercel plan a private repo is only published when the commit author is the owner of the Vercel account. Commits by "Whoosh collector" or "Claude" will not go live there by themselves.
+
 ## Run it
 - **Computer:** double-click `docs/index.html`. Needs internet.
 - **Phone, or to share:** put `docs/index.html` on any static host (Netlify Drop, GitHub Pages, your own server). It is one file, no backend, no API key.

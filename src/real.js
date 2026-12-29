@@ -2,7 +2,10 @@ import * as THREE from 'three'
 // The realistic look for driving. uReal goes from 0 (bright cartoon, flying) to 1 (natural colours, sun with real shadows, film-like tones).
 // At 0 every shader skips all of this, so flying costs the same as before.
 const N3=()=>({value:new THREE.Vector3()})
-export const RU={uReal:{value:0},uRS:N3(),uRA:N3(),uRB:N3(),uRL:{value:new THREE.Vector3(0,1,0)},uSM:{value:null},uSA:{value:new THREE.Matrix4()},uSB:{value:new THREE.Matrix4()},uShK:{value:0},uHP:{value:new THREE.Vector4()},uHD:{value:new THREE.Vector4(1,0,0,0)},uNr:{value:0},uNrP:N3(),uTexel:{value:1/4096},uFly:{value:0},uCamR:N3()}
+export const RU={uReal:{value:0},uRS:N3(),uRA:N3(),uRB:N3(),uRL:{value:new THREE.Vector3(0,1,0)},uSM:{value:null},uSA:{value:new THREE.Matrix4()},uSB:{value:new THREE.Matrix4()},uShK:{value:0},uHP:{value:new THREE.Vector4()},uHD:{value:new THREE.Vector4(1,0,0,0)},uNr:{value:0},uNrP:N3(),uNo:{value:0},uNoP:N3(),uNk:{value:1},uTexel:{value:1/4096},uFly:{value:0},uCamR:N3()}
+// Near trees stand inside a circle (uNrP, uNr), cards outside. When the circle moves, the trees that change sides melt over by time, not by distance:
+// uNoP, uNo is the circle before, uNk runs from 0 to 1 in TREE_FADE ms. farK: how much of a tree the card shows, the near tree fills the other pixels
+export const TREE_FADE=250,NEARK=`uniform vec3 uNrP,uNoP;uniform float uNr,uNo,uNk;float farK(vec3 r){bool b=length(r-uNrP)<uNr;if(uNk>=1.)return b?0.:1.;bool a=length(r-uNoP)<uNo;return a==b?(b?0.:1.):b?1.-uNk:uNk;}`
 // uRS sunlight, uRA light from the sky, uRB light from the ground (all linear), uRL towards the sun or the moon
 export const REAL=`uniform float uReal,uShK,uTexel,uFly;uniform vec3 uCamR;uniform vec3 uRS,uRA,uRB,uRL;uniform highp sampler2DShadow uSM;uniform mat4 uSA,uSB;uniform vec4 uHP,uHD;
   float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -112,14 +115,18 @@ function growTree(kind,seed,LOW){const r=rnd(seed),P=[],N=[],T=[],K=[],I=[]
         card(c,x,y,w,w,nr,Math.min(1,.36+.42*k*Math.max(.2,(c.y-(bush?.05:pop?.15:.38))*2.1)+.32*Math.max(0,nr.y)),0,kind===3||aca?1:2)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(T,2));g.setAttribute('pk',new THREE.Float32BufferAttribute(K,2));g.setIndex(I);return g}
 export function makeNearTrees({U,FOG,CSH,LOW,TREES}){
-  const map={value:leafTex()},own={E:N3(),Y:N3(),Nn:N3(),map},cap=LOW?190:640,VS=`attribute vec4 ip,ic;attribute vec2 pk;uniform vec3 E,Y,Nn,uSea;uniform float uT,uWind,uCov;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao;
-    void main(){float a=ic.a*6.28,s=sin(a),c=cos(a);vec3 p=position*ip.w;p.xz*=.72+.28*ic.a;vec3 r=modelMatrix[3].xyz+ip.xyz;p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);float k=position.y*position.y,fl=pk.x>.5?1.:0.;p.x+=(sin(uT*1.1+ip.x*.2)*.016*k*ip.w+fl*sin(uT*3.7+position.x*31.+position.y*17.+ic.a*20.)*.022)*uWind;p.z+=fl*cos(uT*3.1+position.z*27.+ic.a*9.)*.018*uWind;
+  const map={value:leafTex()},own={E:N3(),Y:N3(),Nn:N3(),map},cap=LOW?190:640,VS=`attribute vec4 ip,ic;attribute vec2 pk;uniform vec3 E,Y,Nn,uSea;uniform float uT,uWind,uCov;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao,vF;${NEARK}
+    void main(){float a=ic.a*6.28,s=sin(a),c=cos(a);vec3 p=position*ip.w;p.xz*=.72+.28*ic.a;vec3 r=modelMatrix[3].xyz+ip.xyz;
+      #ifndef SH
+      vF=farK(r);if(vF>.999){gl_Position=vec4(2.,2.,2.,1.);return;}
+      #endif
+      p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);float k=position.y*position.y,fl=pk.x>.5?1.:0.;p.x+=(sin(uT*1.1+ic.a*40.)*.016*k*ip.w+fl*sin(uT*3.7+position.x*31.+position.y*17.+ic.a*20.)*.022)*uWind;p.z+=fl*cos(uT*3.1+position.z*27.+ic.a*9.)*.018*uWind;
     vec3 n=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c);vN=E*n.x+Y*n.y-Nn*n.z;q=uv;pt=pk.x;ao=pk.y;vC=ic.rgb;
     if(pt>1.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,mix(mix(vec3(.44,.36,.27),vec3(.56,.44,.28),g),vec3(.84,.90,.97),uCov*.6),uSea.z*.82);}
     vec4 w=modelMatrix*vec4(ip.xyz+E*p.x+Y*p.y-Nn*p.z,1.);vP=w.xyz;vec4 m=viewMatrix*w;vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
   const mt=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,
-    fragmentShader:`uniform vec3 uUp;uniform float uCov,uNite;uniform sampler2D map;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao;${FOG}${CSH}${REAL}
-    void main(){float b=1.;vec3 al;vec3 n=normalize(vN),v=normalize(vP);float tr=0.;if(pt>.5){vec4 t=texture2D(map,q);if(t.a<.43||vD<2.2)discard;b=t.r;al=nat(vC,.70,.52)*(.30+1.0*b*b);tr=1.;}else{float s=texture2D(uNz,vec2(atan(vN.x,vN.z)*.9,q.y*1.7)).r;al=vec3(.115,.088,.066)*(.5+1.*s);if(dot(n,v)>0.)n=-n;}
+    fragmentShader:`uniform vec3 uUp;uniform float uCov,uNite;uniform sampler2D map;varying vec3 vN,vC,vP;varying vec2 q;varying float vD,pt,ao,vF;${FOG}${CSH}${REAL}
+    void main(){if(vF>.001&&ign(gl_FragCoord.xy)<vF)discard;float b=1.;vec3 al;vec3 n=normalize(vN),v=normalize(vP);float tr=0.;if(pt>.5){vec4 t=texture2D(map,q);if(t.a<.43||vD<2.2)discard;b=t.r;al=nat(vC,.70,.52)*(.30+1.0*b*b);tr=1.;}else{float s=texture2D(uNz,vec2(atan(vN.x,vN.z)*.9,q.y*1.7)).r;al=vec3(.115,.088,.066)*(.5+1.*s);if(dot(n,v)>0.)n=-n;}
       if(uCov>.01)al=mix(al,vec3(.80,.84,.90),uCov*(pt>.5?.72*smoothstep(.05,.6,dot(n,uUp)+(b-.5)*.5):.25));
       float c=uCv.x>.01?csh(vP):1.,sh=shade(vP,uRL*2.+n)*c,nl=dot(n,uRL);vec3 L=uRS*sh*mix(max(nl,0.),clamp(nl*.62+.38,0.,1.),tr);
       // leaves let the sun through: against the light the crown glows
@@ -127,12 +134,22 @@ export function makeNearTrees({U,FOG,CSH,LOW,TREES}){
   mt.userData.cut=`uniform sampler2D map;varying vec2 q;varying float pt;void main(){if(pt>.5&&texture2D(map,q).a<.43)discard;gl_FragColor=vec4(1.);}`;mt.isNear=1
   const root=new THREE.Group(),forms=[growTree(0,11,LOW),growTree(1,5,LOW),growTree(2,3,LOW),growTree(3,21,LOW),growTree(4,9,LOW),growTree(5,31,LOW),null,growTree(0,77,LOW)]
   const kinds=forms.map((f,k)=>{let b=f;if(!b){const s=TREES[k];b=new THREE.BufferGeometry();const n=s.attributes.position.count,uv=new Float32Array(n*2),pk=new Float32Array(n*2);for(let i=0;i<n;i++){uv[i*2]=.25+.1*Math.sin(i*7);uv[i*2+1]=.5+.1*Math.cos(i*5);pk[i*2]=s.attributes.part.array[i]>.5?1:0;pk[i*2+1]=.8}b.setAttribute('position',s.attributes.position);b.setAttribute('normal',s.attributes.normal);b.setAttribute('uv',new THREE.BufferAttribute(uv,2));b.setAttribute('pk',new THREE.BufferAttribute(pk,2));b.setIndex(s.index)}
-    const g=new THREE.InstancedBufferGeometry();g.index=b.index;for(const a of['position','normal','uv','pk'])g.setAttribute(a,b.attributes[a]);const ip=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4).setUsage(THREE.DynamicDrawUsage),ic=new THREE.InstancedBufferAttribute(new Uint8Array(cap*4),4,true).setUsage(THREE.DynamicDrawUsage);g.setAttribute('ip',ip);g.setAttribute('ic',ic);g.instanceCount=0;const m=new THREE.Mesh(g,mt);m.frustumCulled=false;m.so=1;m.sk=20;root.add(m);return{g,ip,ic,m}})
-  let anchor=[0,0,0];const near=[]
+    const g=new THREE.InstancedBufferGeometry();g.index=b.index;for(const a of['position','normal','uv','pk'])g.setAttribute(a,b.attributes[a]);const ip=new THREE.InstancedBufferAttribute(new Float32Array(cap*8),4).setUsage(THREE.DynamicDrawUsage),ic=new THREE.InstancedBufferAttribute(new Uint8Array(cap*8),4,true).setUsage(THREE.DynamicDrawUsage);g.setAttribute('ip',ip);g.setAttribute('ic',ic);g.instanceCount=0;const m=new THREE.Mesh(g,mt);m.frustumCulled=false;m.so=1;m.sk=20;root.add(m);return{g,ip,ic,m,n:0}})
+  let anchor=[0,0,0],was=[0,0,0],set=[],t0=-1e9;const near=[],show=()=>{for(const k of kinds)k.m.visible=k.g.instanceCount>0}
+  // the circle changes from here on. fade off: at once, after a jump to another place
+  const turn=(at,r,now,fade)=>{was=fade?anchor:at;RU.uNo.value=fade?RU.uNr.value:r;anchor=at;RU.uNr.value=r;t0=fade?now:-1e9;RU.uNk.value=fade?0:1}
   return{map,root,near,cap,meshes:kinds.map(k=>k.m),max:LOW?80:140,
     // list: [distance squared, kind, x, y, z, size, r, g, b, a] measured from the anchor
-    fill(list,at,B){anchor=at;own.E.value.set(...B.e);own.Y.value.set(...B.u);own.Nn.value.set(...B.n);list.sort((a,b)=>a[0]-b[0]);const M=this.max,n=Math.min(list.length,cap);RU.uNr.value=Math.min(M,list.length>cap?Math.sqrt(list[cap][0]):M);for(const k of kinds)k.g.instanceCount=0;near.length=0;for(let i=0;i<n;i++){const t=list[i],k=kinds[t[1]===0&&(t[9]&1)?7:t[1]],j=k.g.instanceCount++;k.ip.array.set([t[2],t[3],t[4],t[5]],j*4);k.ic.array.set([t[6],t[7],t[8],t[9]],j*4);if(t[0]<900&&t[1]!==5)near.push([t[2],t[3],t[4],t[5]])}for(const k of kinds){k.ip.needsUpdate=k.ic.needsUpdate=true;k.m.visible=k.g.instanceCount>0}},
-    place(cp){root.position.set(anchor[0]-cp[0],anchor[1]-cp[1],anchor[2]-cp[2]);RU.uNrP.value.copy(root.position);root.updateMatrixWorld(true)},get anchor(){return anchor}}}
+    fill(list,at,B,now){own.E.value.set(...B.e);own.Y.value.set(...B.u);own.Nn.value.set(...B.n);list.sort((a,b)=>a[0]-b[0]);const M=this.max,n=Math.min(list.length,cap),r=Math.min(M,list.length>cap?Math.sqrt(list[cap][0]):M),mv=[anchor[0]-at[0],anchor[1]-at[1],anchor[2]-at[2]],fade=Math.hypot(...mv)<M||!RU.uNr.value;for(const k of kinds)k.g.instanceCount=0;near.length=0
+      const put=t=>{const k=kinds[t[1]===0&&(t[9]&1)?7:t[1]],j=k.g.instanceCount++;k.ip.array.set([t[2],t[3],t[4],t[5]],j*4);k.ic.array.set([t[6],t[7],t[8],t[9]],j*4)},now1=[]
+      for(let i=0;i<n;i++){const t=list[i];if(t[0]>=r*r)break;put(t);now1.push(t);if(t[0]<900&&t[1]!==5)near.push([t[2],t[3],t[4],t[5]])}for(const k of kinds)k.n=k.g.instanceCount
+      // the ones that have just left the circle stay behind the others in the list until they have melted into their cards
+      if(fade)for(const t of set){const x=t[2]+mv[0],y=t[3]+mv[1],z=t[4]+mv[2];if(x*x+y*y+z*z>=r*r)put([0,t[1],x,y,z,...t.slice(5)])}
+      set=now1;turn(at,r,now,fade);for(const k of kinds){const c=k.g.instanceCount*4;if(c)for(const a of[k.ip,k.ic]){a.clearUpdateRanges();a.addUpdateRange(0,c);a.needsUpdate=true}}show()},
+    // every tree goes back to its card: slowly when you climb or speed up, at once when the look changes
+    leave(now){if(RU.uNr.value>0&&!this.fading){for(const k of kinds)k.n=0;set=[];turn(anchor,0,now,true)}},off(){RU.uNr.value=RU.uNo.value=0;RU.uNk.value=1;set=[];root.visible=false},
+    get fading(){return RU.uNk.value<1},step(now){if(RU.uNk.value>=1)return;const k=RU.uNk.value=Math.min(1,Math.max(0,(now-t0)/TREE_FADE));if(k<1)return;for(const q of kinds)q.g.instanceCount=q.n;show();if(!RU.uNr.value)root.visible=false},
+    place(cp){root.position.set(anchor[0]-cp[0],anchor[1]-cp[1],anchor[2]-cp[2]);RU.uNrP.value.copy(root.position);RU.uNoP.value.set(was[0]-cp[0],was[1]-cp[1],was[2]-cp[2]);root.updateMatrixWorld(true)},get anchor(){return anchor}}}
 
 /* ---------- every other tree in view: a flat card with pictures of the same leafy tree, taken from all around and from above (octahedral impostors).
    The three pictures nearest to where you look from are mixed, so a tree stays right while you drive past, circle it or fly over it.
@@ -156,14 +173,14 @@ export function makeFarTrees({ren,U,FOG,CSH,LOW,near}){
   const quad=new THREE.BufferGeometry();quad.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:8},(_,i)=>[i,0,0]).flat(),3));quad.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7]);const tex={ma:{value:A.texture},mb:{value:B.texture}}
   // one material per map tile and kind of tree
   const mat=(b,k)=>{const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...tex,E:{value:new THREE.Vector3(...b.e)},Y:{value:new THREE.Vector3(...b.u)},Nn:{value:new THREE.Vector3(...b.n)},fat:{value:1},kd:{value:k},Sp:{value:Sp[k]},Sq:{value:Sp[7]}},
-    vertexShader:`attribute vec4 ip,ic;uniform vec3 E,Y,Nn,uSea,uNrP;uniform float uNr,kd,uT,uWind,uCov,Sp[${EL*5}],Sq[${EL*5}];varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;
+    vertexShader:`attribute vec4 ip,ic;uniform vec3 E,Y,Nn,uSea;uniform float kd,uT,uWind,uCov,Sp[${EL*5}],Sq[${EL*5}];varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;${NEARK}
     vec3 dirAt(vec2 g){vec2 e=g/${N-1}.*2.-1.;vec2 p=vec2(e.x+e.y,e.x-e.y)*.5;return normalize(vec3(p.x,max(1.-abs(p.x)-abs(p.y),0.),p.y));}
     float sup(int i,int e,float f,bool z){return z?mix(Sq[e*5+i],Sq[min(e+1,${EL-1})*5+i],f):mix(Sp[e*5+i],Sp[min(e+1,${EL-1})*5+i],f);}
     // where the point l, seen along v, lies in the picture taken from f
     vec2 look(vec2 g,vec3 l,vec3 v,vec2 cell){vec3 f=dirAt(g),r=vec3(f.z,0.,-f.x);r=length(r)<.05?vec3(1.,0.,0.):normalize(r);vec3 u=cross(f,r),h=l-v*dot(l,f)/max(dot(v,f),.2);vec2 s=clamp(vec2(dot(h,r),dot(h,u))/${(2*H).toFixed(2)}+.5,.008,.992);return(cell+(g+s)/${N}.)/vec2(${KX}.,${KY}.);}
-    void main(){vec3 r=modelMatrix[3].xyz+ip.xyz;
+    void main(){vec3 r=modelMatrix[3].xyz+ip.xyz;float fk=1.;
       #ifndef SH
-      if(length(r-uNrP)<uNr){gl_Position=vec4(2.,2.,2.,1.);return;}
+      fk=farK(r);if(fk<.001){gl_Position=vec4(2.,2.,2.,1.);return;}
       #endif
       bool alt=kd<.5&&mod(floor(ic.a*255.+.5),2.)>.5;float row=alt?7.:kd,a=ic.a*6.28,sn=sin(a),co=cos(a),wq=.72+.28*ic.a;vec2 cell=vec2(mod(row,${KX}.),floor(row/${KX}.));
       #ifdef SH
@@ -182,15 +199,15 @@ export function makeFarTrees({ren,U,FOG,CSH,LOW,near}){
       // the strongest picture comes first
       if(wt.y>wt.x&&wt.y>=wt.z){vec2 z=g0;g0=g1;g1=z;wt=wt.yxz;}else if(wt.z>wt.x){vec2 z=g0;g0=g2;g2=z;wt=wt.zyx;}
       q=look(g0,l,v,cell);q1=look(g1,l,v,cell);q2=look(g2,l,v,cell);vA=vec2(sn,co);
-      vec3 b=l+vec3(0.,${CY},0.);vec3 d=vec3(b.x*wq,b.y,b.z*wq)*ip.w;d.x+=sin(uT*1.1+ip.x*.2)*.016*b.y*b.y*ip.w*uWind;d=vec3(d.x*co-d.z*sn,d.y,d.x*sn+d.z*co);vec3 p=r+E*d.x+Y*d.y-Nn*d.z;
+      vec3 b=l+vec3(0.,${CY},0.);vec3 d=vec3(b.x*wq,b.y,b.z*wq)*ip.w;d.x+=sin(uT*1.1+ic.a*40.)*.016*b.y*b.y*ip.w*uWind;d=vec3(d.x*co-d.z*sn,d.y,d.x*sn+d.z*co);vec3 p=r+E*d.x+Y*d.y-Nn*d.z;
       #ifdef SH
       p-=V*ip.w*.30; // the shadow falls on the ground, not on the tree's own crown
       #endif
       vP=p;vC=ic.rgb;
       if(kd<.5||kd>4.5&&kd<5.5){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(.93,.66,.12):h<.64?vec3(.86,.40,.09):h<.84?vec3(.70,.20,.10):vec3(.62,.62,.22),bl=h<.5?vec3(1.,.76,.86):vec3(1.,.95,.96);vC=mix(vC,au,uSea.x*(.80+.20*g));vC=mix(vC,bl,uSea.y*step(g,.42)*.9);vC=mix(vC,mix(mix(vec3(.44,.36,.27),vec3(.56,.44,.28),g),vec3(.84,.90,.97),uCov*.6),uSea.z*.82);}
-      vS=vec3(ip.w,wq,0.);vec4 m=viewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
+      vS=vec3(ip.w,wq,fk);vec4 m=viewMatrix*vec4(p,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
     fragmentShader:`uniform vec3 uUp,E,Y,Nn;uniform float uCov,uNite;uniform sampler2D ma,mb;varying vec3 vC,vP,vS,wt;varying vec2 q,q1,q2,vA;varying float vD;${FOG}${CSH}${REAL}
-    void main(){vec2 fs=q*vec2(${F*KX}.,${F*KY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,3.5);lod=max(0.,lod-.45);vec4 t=textureLod(ma,q,lod)*wt.x+textureLod(ma,q1,lod)*wt.y+textureLod(ma,q2,lod)*wt.z;if(t.a<mix(.40,.24,lod*.28))discard;t.rgb=clamp(t.rgb/max(t.a,.08),0.,1.);
+    void main(){if(vS.z<.999&&ign(gl_FragCoord.xy)>=vS.z)discard;vec2 fs=q*vec2(${F*KX}.,${F*KY}.);float lod=clamp(.5*log2(max(dot(dFdx(fs),dFdx(fs)),dot(dFdy(fs),dFdy(fs)))),0.,3.5);lod=max(0.,lod-.45);vec4 t=textureLod(ma,q,lod)*wt.x+textureLod(ma,q1,lod)*wt.y+textureLod(ma,q2,lod)*wt.z;if(t.a<mix(.40,.24,lod*.28))discard;t.rgb=clamp(t.rgb/max(t.a,.08),0.,1.);
       vec4 kk=textureLod(mb,q,lod)*wt.x${LOW?'':'+textureLod(mb,q1,lod)*wt.y+textureLod(mb,q2,lod)*wt.z'};vec3 k=clamp(kk.xyz/max(kk.a,.05),0.,1.)*2.-1.;k.xz/=vS.y;k=vec3(k.x*vA.y-k.z*vA.x,k.y+.02,k.x*vA.x+k.z*vA.y);vec3 n=normalize(E*k.x+Y*k.y-Nn*k.z),v=normalize(vP);if(dot(n,v)>.0)n=normalize(n-v*dot(n,v)*1.2);float b=t.r,tr=smoothstep(.3,.8,t.b);vec3 al=mix(vec3(.105,.080,.060),nat(vC,.70,.52)*(.30+1.0*b*b),tr);
       if(uCov>.01)al=mix(al,vec3(.80,.84,.90),uCov*tr*.72*smoothstep(.05,.6,dot(n,uUp)+(b-.5)*.5));float c=uCv.x>.01?csh(vP):1.,sh=mix(1.,shade(vP+uRL*vS.x*.42,uRL),.85)*c,nl=dot(n,uRL);vec3 L=uRS*sh*mix(max(nl,0.),clamp(nl*.62+.38,0.,1.),tr);L+=tr*uRS*sh*vec3(1.05,1.10,.42)*pow(max(dot(v,uRL),0.),3.)*.75*b;
       if(uFly>0.){L=mix(L,uRS*sh*mix(.60,.36,tr)*(.55+.45*dot(n,uUp)*.5+.45*clamp(nl*.5+.5,0.,1.)),uFly*.40*tr);al*=mix(vec3(1.),vec3(.88,.84,.80),uFly);t.g=mix(t.g,.5+.5*t.g,uFly);}

@@ -20,7 +20,7 @@ import {makePhotos} from './photos.js'
 import {makeSat,satUniforms,SATGL} from './sat.js'
 import {at as countryAt,Rinks,loadRinks,near as rinksNear,visit as markSeen,visited} from './rinks.js'
 import world from '../data/world.json'
-import {RU,REAL,SKYL,ENV} from './real.js'
+import {RU,REAL,NEARK,SKYL,ENV} from './real.js'
 import {makeDrive} from './drive.js'
 import {makeDiscover} from './discover.js'
 import {makeMirror} from './mirror.js'
@@ -232,15 +232,15 @@ const buildMat=(up,grow,dry,home=1)=>new THREE.ShaderMaterial({uniforms:{...U,ho
 let treeQ=1
 const QL={det:1,k:1}
 const treeMat=(b,grow)=>new THREE.ShaderMaterial({uniforms:{...U,fat:{value:1},E:{value:V3(b.e)},Y:{value:V3(b.u)},Nn:{value:V3(b.n)},grow},
-  vertexShader:`attribute vec4 ip,ic;attribute float part;uniform vec3 E,Y,Nn;uniform float grow,uT,fat,uWind,uCov;uniform vec2 uClr;uniform vec3 uSea;${CSH}uniform float uNr,uReal;uniform vec3 uNrP;varying vec3 vN,vC,vO,vL,vP;varying float vT;varying float vD;void main(){if(uReal>.5&&length(modelMatrix[3].xyz+ip.xyz-uNrP)<uNr){gl_Position=vec4(2.,2.,2.,1.);return;}float a=ic.a*6.28;float s=sin(a),c=cos(a);vec3 r=modelMatrix[3].xyz+ip.xyz;float h=dot(r,Y),near=length(r-Y*h)/ip.w,g=h<2.&&h>-1.3*ip.w?smoothstep(uClr.x,uClr.y,near):1.;vec3 p=position*ip.w*grow*g;p.xz*=(.70+.28*ic.a)*fat;p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);p.x+=sin(uT*1.4+ip.x*.2)*.012*p.y*uWind;vO=position*ip.w;vL=normal;vT=min(part,1.);vec3 q=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c);vN=E*q.x+Y*q.y-Nn*q.z;
+  vertexShader:`attribute vec4 ip,ic;attribute float part;uniform vec3 E,Y,Nn;uniform float grow,uT,fat,uWind,uCov;uniform vec2 uClr;uniform vec3 uSea;${CSH}uniform float uReal;${NEARK}varying vec3 vN,vC,vO,vL,vP;varying float vT,vF;varying float vD;void main(){vF=uReal>.5?farK(modelMatrix[3].xyz+ip.xyz):1.;if(vF<.001){gl_Position=vec4(2.,2.,2.,1.);return;}float a=ic.a*6.28;float s=sin(a),c=cos(a);vec3 r=modelMatrix[3].xyz+ip.xyz;float h=dot(r,Y),near=length(r-Y*h)/ip.w,g=h<2.&&h>-1.3*ip.w?smoothstep(uClr.x,uClr.y,near):1.;vec3 p=position*ip.w*grow*g;p.xz*=(.70+.28*ic.a)*fat;p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);p.x+=sin(uT*1.4+ip.x*.2)*.012*p.y*uWind;vO=position*ip.w;vL=normal;vT=min(part,1.);vec3 q=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c);vN=E*q.x+Y*q.y-Nn*q.z;
   vC=part>.5?ic.rgb*(.84+.3*position.y):vec3(.50,.37,.28);
   if(part>1.5&&uSea.x+uSea.y+uSea.z>.01){float h=fract(ic.a*7.31+ic.g*3.7),g=fract(ic.a*23.7);vec3 au=h<.34?vec3(1.,.72,.13):h<.64?vec3(.98,.47,.10):h<.84?vec3(.86,.25,.12):vec3(.70,.72,.22),bl=h<.5?vec3(1.,.72,.84):vec3(1.,.94,.95);float sh=.84+.3*position.y;
     vC=mix(vC,au*sh,uSea.x*(.80+.20*g));vC=mix(vC,bl*sh,uSea.y*step(g,.42)*.9);vC=mix(vC,mix(vec3(.62,.50,.38),vec3(.84,.90,.97),uCov)*sh,uSea.z*.72);}
   if(uCv.x>.01)vC*=csh(r);vec3 lp=ip.xyz+E*p.x+Y*p.y-Nn*p.z;vP=(modelMatrix*vec4(lp,1.)).xyz;vec4 m=modelViewMatrix*vec4(lp,1.);vD=length(m.xyz);gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform vec3 uUp;uniform float uCov;varying vec3 vN,vC,vO,vL,vP;varying float vD,vT;${FOG}${TOON}uniform vec3 uAx,uAz;uniform sampler2D uNz;${REAL}
+  fragmentShader:`uniform vec3 uUp;uniform float uCov;varying vec3 vN,vC,vO,vL,vP;varying float vD,vT,vF;${FOG}${TOON}uniform vec3 uAx,uAz;uniform sampler2D uNz;${REAL}
   float H(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float leaf(vec2 p){vec2 i=floor(p),f=fract(p)-.5;float a=H(i)*6.28,c=cos(a),s=sin(a);f-=(vec2(H(i+3.),H(i+5.))-.5)*.4;f=vec2(f.x*c-f.y*s,f.x*s+f.y*c);return 1.-smoothstep(.7,1.,length(f/vec2(.17,.40)));}
-  void main(){vec3 c=vC,n=normalize(vN);if(uReal>.5){ // far trees: a ragged edge and light in depth instead of smooth balls
+  void main(){if(vF<.999&&ign(gl_FragCoord.xy)>=vF)discard;vec3 c=vC,n=normalize(vN);if(uReal>.5){ // far trees: a ragged edge and light in depth instead of smooth balls
     vec3 v=normalize(vP),a=abs(vL);vec2 p=a.y>a.x&&a.y>a.z?vO.xz:a.x>a.z?vO.zy:vO.xy;float l1=texture2D(uNz,p*.085).r,l2=texture2D(uNz,p*.31+.4).g,e=abs(dot(n,v)),far=smoothstep(900.,300.,vD);if(vT>.5&&e<(.78-(l1*.5+l2*.5))*1.7*far)discard;
     vec3 al=nat(c,.68,vT>.5?.36:.30)*(vT>.5?.42+1.15*smoothstep(.28,.74,l1*.5+l2*.5):1.);if(uCov>.01)al=mix(al,vec3(.80,.84,.90),uCov*vT*smoothstep(.0,.6,dot(n,uUp)+(l2-.5)));float s=shade(vP,uRL*2.+n),nl=dot(n,uRL);
     vec3 o=al*(uRS*s*mix(max(nl,0.),clamp(nl*.6+.4,0.,1.),vT*.8)+vT*uRS*s*vec3(1.05,1.1,.42)*pow(max(dot(v,uRL),0.),3.)*.5+mix(uRB,uRA,dot(n,uUp)*.5+.5)*mix(.62,1.,l1)+beams(vP,-v)*.5);gl_FragColor=vec4(fog(tone(o),vD),1.);return;}

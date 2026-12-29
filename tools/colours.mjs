@@ -22,5 +22,5 @@ function facade(buf){const im=jpeg.decode(buf,{useTArray:true,maxMemoryUsageInMB
 const hx=h=>h?[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)):0,out={};let n=0,byEye=0,none=0,at=0
 const one=async()=>{while(at<all.length){const o=all[at++],f=fix[o.n];let w=null,r=0,h=0,k=o.k;if(f){w=hx(f[0]);r=hx(f[1]);h=+f[2]||0;byEye++}else{if(!o.t||!/\.jpe?g/i.test(o.t)){none++;continue}try{w=facade(Buffer.from(await get(o.t,'arrayBuffer')))}catch(e){}await wait(120);if(!w){none++;continue}if(k==='museum'||k==='theatre')k=0}
   const N=16384,x=(o.lo+180)/360*N,q=o.la*Math.PI/180,y=(1-Math.log(Math.tan(q)+1/Math.cos(q))/Math.PI)/2*N;(out[(x|0)+'/'+(y|0)]??=[]).push([Math.round(x%1*4096),Math.round(y%1*4096),w,r,h,k]);n++}}
-await Promise.all([one(),one(),one()]);const names=new Set(all.map(o=>o.n));log('no building for:',Object.keys(fix).filter(k=>!names.has(k)).join(', ')||'-')
+await Promise.all([one(),one(),one()]);for(const k in out)out[k].sort((a,b)=>(b[3]?1:0)-(a[3]?1:0));const names=new Set(all.map(o=>o.n));log('no building for:',Object.keys(fix).filter(k=>!names.has(k)).join(', ')||'-')
 fs.writeFileSync('data/colours.json',JSON.stringify(out));log('colours',n,'by eye',byEye,'without',none,'squares',Object.keys(out).length)

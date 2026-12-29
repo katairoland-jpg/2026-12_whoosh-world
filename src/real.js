@@ -135,14 +135,14 @@ export function makeNearTrees({U,FOG,CSH,LOW,TREES}){
   const root=new THREE.Group(),forms=[growTree(0,11,LOW),growTree(1,5,LOW),growTree(2,3,LOW),growTree(3,21,LOW),growTree(4,9,LOW),growTree(5,31,LOW),null,growTree(0,77,LOW)]
   const kinds=forms.map((f,k)=>{let b=f;if(!b){const s=TREES[k];b=new THREE.BufferGeometry();const n=s.attributes.position.count,uv=new Float32Array(n*2),pk=new Float32Array(n*2);for(let i=0;i<n;i++){uv[i*2]=.25+.1*Math.sin(i*7);uv[i*2+1]=.5+.1*Math.cos(i*5);pk[i*2]=s.attributes.part.array[i]>.5?1:0;pk[i*2+1]=.8}b.setAttribute('position',s.attributes.position);b.setAttribute('normal',s.attributes.normal);b.setAttribute('uv',new THREE.BufferAttribute(uv,2));b.setAttribute('pk',new THREE.BufferAttribute(pk,2));b.setIndex(s.index)}
     const g=new THREE.InstancedBufferGeometry();g.index=b.index;for(const a of['position','normal','uv','pk'])g.setAttribute(a,b.attributes[a]);const ip=new THREE.InstancedBufferAttribute(new Float32Array(cap*8),4).setUsage(THREE.DynamicDrawUsage),ic=new THREE.InstancedBufferAttribute(new Uint8Array(cap*8),4,true).setUsage(THREE.DynamicDrawUsage);g.setAttribute('ip',ip);g.setAttribute('ic',ic);g.instanceCount=0;const m=new THREE.Mesh(g,mt);m.frustumCulled=false;m.so=1;m.sk=20;root.add(m);return{g,ip,ic,m,n:0}})
-  let anchor=[0,0,0],was=[0,0,0],set=[],t0=-1e9;const near=[],show=()=>{for(const k of kinds)k.m.visible=k.g.instanceCount>0}
+  let anchor=[0,0,0],was=[0,0,0],set=[],t0=-1e9;const show=()=>{for(const k of kinds)k.m.visible=k.g.instanceCount>0}
   // the circle changes from here on. fade off: at once, after a jump to another place
   const turn=(at,r,now,fade)=>{was=fade?anchor:at;RU.uNo.value=fade?RU.uNr.value:r;anchor=at;RU.uNr.value=r;t0=fade?now:-1e9;RU.uNk.value=fade?0:1}
-  return{map,root,near,cap,meshes:kinds.map(k=>k.m),max:LOW?80:140,
+  return{map,root,cap,meshes:kinds.map(k=>k.m),max:LOW?80:140,
     // list: [distance squared, kind, x, y, z, size, r, g, b, a] measured from the anchor
-    fill(list,at,B,now){own.E.value.set(...B.e);own.Y.value.set(...B.u);own.Nn.value.set(...B.n);list.sort((a,b)=>a[0]-b[0]);const M=this.max,n=Math.min(list.length,cap),r=Math.min(M,list.length>cap?Math.sqrt(list[cap][0]):M),mv=[anchor[0]-at[0],anchor[1]-at[1],anchor[2]-at[2]],fade=Math.hypot(...mv)<M||!RU.uNr.value;for(const k of kinds)k.g.instanceCount=0;near.length=0
+    fill(list,at,B,now){own.E.value.set(...B.e);own.Y.value.set(...B.u);own.Nn.value.set(...B.n);list.sort((a,b)=>a[0]-b[0]);const M=this.max,n=Math.min(list.length,cap),r=Math.min(M,list.length>cap?Math.sqrt(list[cap][0]):M),mv=[anchor[0]-at[0],anchor[1]-at[1],anchor[2]-at[2]],fade=Math.hypot(...mv)<M||!RU.uNr.value;for(const k of kinds)k.g.instanceCount=0
       const put=t=>{const k=kinds[t[1]===0&&(t[9]&1)?7:t[1]],j=k.g.instanceCount++;k.ip.array.set([t[2],t[3],t[4],t[5]],j*4);k.ic.array.set([t[6],t[7],t[8],t[9]],j*4)},now1=[]
-      for(let i=0;i<n;i++){const t=list[i];if(t[0]>=r*r)break;put(t);now1.push(t);if(t[0]<900&&t[1]!==5)near.push([t[2],t[3],t[4],t[5]])}for(const k of kinds)k.n=k.g.instanceCount
+      for(let i=0;i<n;i++){const t=list[i];if(t[0]>=r*r)break;put(t);now1.push(t)}for(const k of kinds)k.n=k.g.instanceCount
       // the ones that have just left the circle stay behind the others in the list until they have melted into their cards
       if(fade)for(const t of set){const x=t[2]+mv[0],y=t[3]+mv[1],z=t[4]+mv[2];if(x*x+y*y+z*z>=r*r)put([0,t[1],x,y,z,...t.slice(5)])}
       set=now1;turn(at,r,now,fade);for(const k of kinds){const c=k.g.instanceCount*4;if(c)for(const a of[k.ip,k.ic]){a.clearUpdateRanges();a.addUpdateRange(0,c);a.needsUpdate=true}}show()},

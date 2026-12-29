@@ -39,7 +39,8 @@ async function place(p){const t0=Date.now(),k=Math.cos(p.lat*Math.PI/180),d=p.r/
   log(`${p.name}: ${files} squares, ${(bytes/1024).toFixed(0)} KB, ${ST.length} streets and rails, ${X.length} crossings, ${TL.length} lights, trees ${kinds.tree||0}, ${((Date.now()-t0)/1000)|0} s`);done.push([p.name,p.lat,p.lon,p.r,files,bytes])}
 fs.mkdirSync(OUT,{recursive:true});let have=new Set(),done=[],old={};try{old=JSON.parse(fs.readFileSync(OUT+'/index.json'))}catch(e){}if(only.length){(old.tiles||[]).forEach(t=>have.add(t))}
 const list=cfg.places.map(a=>({name:a[0],lat:a[1],lon:a[2],r:a[3]})).filter(p=>!only.length||only.includes(p.name)),save=()=>{const keep=only.length?(old.places||[]).filter(q=>!done.some(d=>d[0]===q[0])):[];fs.writeFileSync(OUT+'/index.json',JSON.stringify({v:Date.now(),from:'OpenStreetMap contributors (ODbL), Overture Maps '+rel,places:[...keep,...done],tiles:[...have].sort()}))}
-const bad=[];for(const p of list){try{await place(p);save()}catch(e){bad.push(p.name);log('!! '+p.name+': '+e.message)}await wait(E.OVERPASS?0:4000)}
+// stop in time and save: what is left comes in the next run
+const T0=Date.now(),MAX=(+E.MINUTES||280)*6e4,bad=[];for(const p of list){if(Date.now()-T0>MAX){bad.push(p.name);continue}try{await place(p);save()}catch(e){bad.push(p.name);log('!! '+p.name+': '+e.message)}await wait(E.OVERPASS?0:4000)}
 // files that belong to no place any more
 for(const f of fs.readdirSync(OUT))if(f.endsWith('.gz')&&!have.has(f.slice(0,-3).replace('_','/')))if(!bad.length)fs.unlinkSync(OUT+'/'+f)
 log('done',done.length,'places',have.size,'squares',(done.reduce((s,d)=>s+d[5],0)/1048576).toFixed(1)+' MB',bad.length?'missing: '+bad.join(', '):'');if(!done.length)process.exit(1)

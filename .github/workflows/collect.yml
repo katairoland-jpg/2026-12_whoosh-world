@@ -25,6 +25,7 @@ jobs:
         env:
           PLACES: ${{ inputs.places }}
       - name: Save the files
+        if: always()
         run: |
           git config user.name "Whoosh collector"
           git config user.email "actions@github.com"

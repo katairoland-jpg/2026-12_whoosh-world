@@ -41,7 +41,7 @@ Value = how much more you recognise the place. Cost = work and loading time. "Te
 |---|---|---|---|---|---|
 | Mapterhorn, national laser scans in one map | shape of hills, cliffs, castle rocks | 1,023,353 map squares covered. Arthur's Seat 225 to 250 m (true 251), Matterhorn 4354 to 4477 m (true 4478) | 5 | 2 | in |
 | Global Human Settlement Layer, building height | height of houses the map gives none for (94 % in central Nairobi, 86 % in Veszprem) | median error Budapest 6.1 to 3.7 m, Tokyo 20 to 9, Cairo 12.6 to 7.7, Paris 13.7 to 8.4. Worse in Sao Paulo and slightly in Mumbai | 5 | 2 | in, whole world, 36 MB |
-| Public pictures (Wikimedia Commons) of famous buildings | wall colours in city centres | about 2 of 3 good by computer alone, the rest checked by eye. Only the colour is used, no picture is copied | 4 | 3 | in |
+| Public pictures (Wikimedia Commons) of famous buildings | wall colours in city centres | 1,104 buildings (`tools/colours.mjs`). The 210 most famous were checked by eye, 135 of them corrected (`data/colour-fixes.json`). The other 969 are by computer only, expect some wrong ones. Only the colour is used, no picture is copied | 4 | 3 | in |
 | Wind (Open-Meteo) | clouds drift, trees and grass move with the real wind | answers in 0.4 s, 6 km/h in Szigliget | 3 | 1 | in, with "Real weather there" |
 | Waves, sea temperature, currents (Open-Meteo Marine) | swell height and direction on the sea | answers in 0.4 s | 3 | 1 | in, waves and temperature. Currents next |
 | Real cloud cover | how many clouds stand in the sky | same answer as the wind | 3 | 1 | in |

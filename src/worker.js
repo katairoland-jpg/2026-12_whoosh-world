@@ -392,6 +392,13 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     pos[i]=cl*Math.cos(lo)*r-cen[0];pos[i+1]=Math.sin(la)*r-cen[1];pos[i+2]=-cl*Math.sin(lo)*r-cen[2]
     for(let k=0;k<3;k++)nor[j+k]=Math.max(-127,Math.min(127,127*(B.e[k]*ne+B.n[k]*nn+B.u[k]*nu)))
     col[j]=c[0];col[j+1]=c[1];col[j+2]=c[2];col[j+3]=255;aux[i]=u;aux[i+1]=a;aux[i+2]=t;return vn++}
+  // nothing floats: a part may start above the ground only where another part carries it, or where a street runs through below
+  const under=T.building||[],rdL=(T.transportation||[]).filter(f=>f.t===2&&f.p.brunnel!=='bridge')
+  const carried=(p,o,cx,cy)=>{const m=p.render_min_height,P=[[cx,cy],...o.filter((_,i)=>i%Math.max(1,o.length>>3)===0).map(q=>[q.x+(cx-q.x)*.18,q.y+(cy-q.y)*.18])];let ok=0
+    for(const[a,b]of P){if(under.some(f=>f.p!==p&&a>=f.x0&&a<=f.x1&&b>=f.y0&&b<=f.y1&&(f.p.render_min_height||0)<m-.4&&(f.p.render_height||6)>=m-1.6&&f.g[0]&&inRing(f.g[0],a,b)))ok++}
+    if(ok>=P.length*.5)return true;if(m>9)return false;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+    for(const f of rdL)for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];if(Math.max(a.x,b.x)<x0||Math.min(a.x,b.x)>x1||Math.max(a.y,b.y)<y0||Math.min(a.y,b.y)>y1)continue;for(let t=.1;t<1;t+=.2)if(inRing(o,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return true}
+    return false}
   const ghost=x===9010
   let kind0=0 // what small boxes are made of: 0 plain, .2 shines at night
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
@@ -422,7 +429,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     let guess=p.cls==='roof'?5:/garage|shed/.test(p.cls||'')?2.9:A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
     // no height in the map: take the usual one of this neighbourhood (checked against 23,000 buildings with a known height)
     if(!known&&UH&&!p.own&&!/roof|garage|shed|house|detached|hut|farm|barn|church|chapel|mosque|temple|greenhouse/.test(p.cls||'')){const l=UH[((y*4+Math.min(3,Math.max(0,cy>>10)))&255)*256+((x*4+Math.min(3,Math.max(0,cx>>10)))&255)]/2;if(l>7.5){const t=ss(7.5,14,l);guess=guess*(1-t)+Math.max(guess,Math.min(l,34)*(.34+.62*ss(60,420,A))*(A>3500?.7:1)*(.8+.4*rn))*t}}
-    const hall=p.ov&&!p.part&&known&&p.render_height>22&&A>120&&/^(church|chapel|cathedral)$/.test(p.cls||'')?p.render_height:0,h1=hall?Math.max(7,Math.min(26,hall*.4,Math.sqrt(A)*.75)):Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||(p.cls==='roof'?Math.max(2.4,h1-.7):0));if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
+    const hall=p.ov&&!p.part&&known&&p.render_height>22&&A>120&&/^(church|chapel|cathedral)$/.test(p.cls||'')?p.render_height:0,h1=hall?Math.max(7,Math.min(26,hall*.4,Math.sqrt(A)*.75)):Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height&&(p.syn||p.cls==='roof'||carried(p,o,cx,cy))?p.render_min_height:p.cls==='roof'?Math.max(2.4,h1-.7):0);if(h1>30)tallN++;const base=mn>0?p.syn||p.cls==='roof'?gc+mn:gl+mn-.4:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]

@@ -18,4 +18,4 @@ async function heights(){const f='/tmp/anbh.tif';if(!fs.existsSync(f))execFileSy
   for(let r=0;r<ny;r++){const y0=Y[r*TH];if(y0>0)flush(y0>>8);const cols=[];for(let c=0;c<nx;c++)if(bc[r*nx+c]>min*1.02+8)cols.push(c);for(let q=0;q<cols.length;q+=8)await Promise.all(cols.slice(q,q+8).map(async c=>{const x0=c*TW,yy0=r*TH,x1=Math.min(W,x0+TW),y1=Math.min(H,yy0+TH),d=(await im.readRasters({window:[x0,yy0,x1,y1]}))[0],w=x1-x0;read++
       for(let j=yy0;j<y1;j++){const Yj=Y[j];if(Yj<0)continue;for(let i=x0;i<x1;i++){const v=d[(j-yy0)*w+i-x0];if(!(v>0&&v<400))continue;const Xi=X[i],k=(Yj>>8)*256+(Xi>>8);let t=T.get(k);if(!t)T.set(k,t={x:Xi>>8,y:Yj>>8,s:new Float32Array(65536),c:new Uint16Array(65536)});const o=(Yj&255)*256+(Xi&255);t.s[o]+=v;t.c[o]++}}}));if(r%40===0)log('row',r,'of',ny,'read',read,'files',done.length,(bytes/1048576).toFixed(1)+' MB')}
   flush(1e9);ix.h=done.sort();log('heights:',done.length,'files',(bytes/1048576).toFixed(1)+' MB from',read,'tiles');save()}
-for(const w of want)await({terrain,heights})[w]()
+for(const w of want)await({terrain,heights})[w]?.()

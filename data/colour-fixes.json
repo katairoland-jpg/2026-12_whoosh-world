@@ -1,0 +1,504 @@
+{
+"fix": {
+"Louvre": [
+"d8c9a6",
+"7c8794",
+"22"
+],
+"White House": [
+"f6f5f0"
+],
+"Angkor Wat": [
+"9a9080"
+],
+"St. Peter's Basilica": [
+"e6dcc6",
+"8e98a2"
+],
+"Notre-Dame de Paris": [
+"d9cdb0",
+"7c8794"
+],
+"Musée d'Orsay": [
+"ddd0b4",
+"8a93a0"
+],
+"Palace of Versailles": [
+"e2c79a",
+"7c8794"
+],
+"British Museum": [
+"cfc8b8"
+],
+"Forbidden City": [
+"a8483a",
+"d9a441"
+],
+"Borobudur": [
+"8d8a84"
+],
+"Al-Aqsa Mosque": [
+"d9c9a8",
+"8f8f94"
+],
+"Château de Montsoreau": [
+"e9ddc0",
+"6c7787"
+],
+"Alhambra": [
+"c98f62",
+"b5694a"
+],
+"Buckingham Palace": [
+"d4ccba"
+],
+"Neuschwanstein Castle": [
+"f1eee6",
+"6c7787"
+],
+"Metropolitan Museum of Art": [
+"cdc3b0"
+],
+"Sultan Ahmed Mosque": [
+"c9c5bc",
+"8e98a2"
+],
+"Tower of London": [
+"d3c8b2"
+],
+"Hermitage Museum": [
+"8fc3ae",
+"8c9a90"
+],
+"Winter Palace": [
+"8fc3ae",
+"8c9a90"
+],
+"Potala Palace": [
+"f2ece0",
+"b08a3a"
+],
+"Dome of the Rock": [
+"3f7fa8",
+"e0aa2e"
+],
+"Cologne Cathedral": [
+"7d766c",
+"7f8a86"
+],
+"Palace of Westminster": [
+"cdb384",
+"7d7a70"
+],
+"El Escorial": [
+"cdb994",
+"7a8794"
+],
+"Pantheon": [
+"b8a48a"
+],
+"Museo del Prado": [
+"d8b49a"
+],
+"Topkapı Palace": [
+"e6dcc8",
+"8e98a2"
+],
+"Himeji Castle": [
+"f4f3ee",
+"8e939a"
+],
+"Kiyomizu-dera": [
+"8a6248",
+"6a5a4a"
+],
+"Church of the Holy Sepulchre": [
+"d3c2a0"
+],
+"Milan Cathedral": [
+"e9e0d6"
+],
+"Umayyad Mosque": [
+"d0b98c"
+],
+"Bolshoi Theatre": [
+"eadfcb"
+],
+"Prambanan": [
+"84807a"
+],
+"Reichstag building": [
+"c9bda6"
+],
+"Chartres Cathedral": [
+"cfc6b0",
+"8fae9c"
+],
+"Uffizi Gallery": [
+"ddd0b0",
+"b56a48"
+],
+"La Scala": [
+"ece6d6"
+],
+"Temple of Heaven": [
+"a8443a",
+"2f4f8c"
+],
+"Florence Cathedral": [
+"e9e4d8",
+"b5573a"
+],
+"National Gallery": [
+"d8d0c0"
+],
+"Rijksmuseum": [
+"a8604a",
+"6c7078"
+],
+"Smithsonian Institution": [
+"9a4f42"
+],
+"Süleymaniye Mosque": [
+"d6cdb8",
+"8e98a2"
+],
+"Selimiye Mosque": [
+"d9cba8",
+"8e98a2"
+],
+"Badshahi Mosque": [
+"b5624e",
+"efe6dc"
+],
+"Guggenheim Museum Bilbao": [
+"b8b4aa"
+],
+"Karnak Temple Complex": [
+"cfae78"
+],
+"Museum of Modern Art": [
+"b9bcbf"
+],
+"Santiago de Compostela Cathedral": [
+"c2b08c"
+],
+"Schönbrunn Palace": [
+"efd27a",
+"8a8078"
+],
+"Prague Castle": [
+"e6d6b4",
+"b0583e"
+],
+"St Mark's Basilica": [
+"dccdb0",
+"8e98a2"
+],
+"São Paulo Museum of Art": [
+"c8322a"
+],
+"Vatican Museums": [
+"d9c39a"
+],
+"Aachen Cathedral": [
+"b0aaa0"
+],
+"Egyptian Museum": [
+"d8806a"
+],
+"Archbasilica of Saint John Lateran": [
+"e6dfd0"
+],
+"Seville Cathedral": [
+"d8c49a"
+],
+"Palais Garnier": [
+"dccfae",
+"7fb09a"
+],
+"Mosque-Cathedral of Cordoba": [
+"d6b88c",
+"b5694a"
+],
+"Belvedere": [
+"f3efe4",
+"7fb09a"
+],
+"Summer Palace": [
+"9a4a3c",
+"c79a3c"
+],
+"Balmoral Castle": [
+"c9c5bd"
+],
+"Kinkaku-ji Temple": [
+"e0b030",
+"6a5848"
+],
+"Panthéon": [
+"d6cbb0"
+],
+"Mexico City Metropolitan Cathedral": [
+"a89a88"
+],
+"Sacré-Cœur": [
+"f6f4ec"
+],
+"Jama Masjid, Delhi": [
+"b5604c",
+"eee6da"
+],
+"Victoria and Albert Museum": [
+"b8694e"
+],
+"Van Gogh Museum": [
+"bfc3c4"
+],
+"Royal Observatory": [
+"a0604a"
+],
+"Tate Modern": [
+"94604a"
+],
+"Solomon R. Guggenheim Museum": [
+"eeeae0"
+],
+"Pergamon Museum": [
+"c9bfa8"
+],
+"Apostolic Palace": [
+"dfb888",
+"b56a48"
+],
+"Doge's Palace": [
+"e9cfc0"
+],
+"Hawa Mahal": [
+"d98870"
+],
+"Tretyakov Gallery": [
+"b5523e"
+],
+"Drottningholm Palace": [
+"f0d98c"
+],
+"Luxor Temple": [
+"cfae78"
+],
+"Galata Tower": [
+"c2b090",
+"7c8288"
+],
+"Palazzo Pitti": [
+"c9a06a"
+],
+"Malbork Castle": [
+"a8573e",
+"a8573e"
+],
+"Edinburgh Castle": [
+"8f877a"
+],
+"Castel Sant'Angelo": [
+"c49a6c"
+],
+"Great Mosque of Djenné": [
+"c49a6c"
+],
+"Amiens Cathedral": [
+"cfc5b0"
+],
+"Speyer Cathedral": [
+"d8a890",
+"7fb09a"
+],
+"Catherine Palace": [
+"6fa8cf",
+"8c9a90"
+],
+"Saint Isaac's Cathedral": [
+"b5b0aa",
+"d9a92e"
+],
+"Palace of Fontainebleau": [
+"ddd0b4",
+"7c8794"
+],
+"Sheikh Zayed Mosque": [
+"f8f6f0"
+],
+"Prahadisvarar Temple": [
+"c98f62"
+],
+"Lotus Temple": [
+"f6f3ea"
+],
+"Natural History Museum": [
+"c9ae88"
+],
+"Vienna State Opera house": [
+"d8cdb0",
+"7fb09a"
+],
+"Santa Maria delle Grazie": [
+"b0614a",
+"b5694a"
+],
+"Kronborg": [
+"cfc4ac",
+"7fb09a"
+],
+"Château de Chambord": [
+"e9e0cc",
+"6c7787"
+],
+"Shwedagon Pagoda": [
+"e0aa2e"
+],
+"Hōryū-ji Temple": [
+"8a5a44",
+"6a6e74"
+],
+"Dolmabahçe Palace": [
+"ece6d8"
+],
+"Royal Palace of Caserta": [
+"dcb89a"
+],
+"Kensington Palace": [
+"a8604a"
+],
+"Changdeokgung": [
+"9a4a3c",
+"5c6268"
+],
+"Jameh Mosque of Isfahan": [
+"c9a878"
+],
+"Hassan II Mosque": [
+"e6d8bc",
+"3f8f6a"
+],
+"Sanssouci": [
+"efcf6a",
+"7fb09a"
+],
+"Hampton Court Palace": [
+"a8604a"
+],
+"Quirinal Palace": [
+"d99a6a"
+],
+"Anıtkabir": [
+"d9b878"
+],
+"Mariinsky Theatre": [
+"7fc0b0"
+],
+"Alexander Nevsky Cathedral": [
+"d9cfb4",
+"7fb09a"
+],
+"Nymphenburg Palace": [
+"f1ece0",
+"b5694a"
+],
+"Mariinskyi Palace": [
+"6fb0a8"
+],
+"Kunsthistorisches Museum": [
+"d3c6a6",
+"7fb09a"
+],
+"Helsinki Cathedral": [
+"f7f7f4",
+"5fae90"
+],
+"Cathedral of Our Lady of Strasbourg": [
+"c08a70",
+"7fb09a"
+],
+"Basilica of San Vitale": [
+"b5785a",
+"b5694a"
+],
+"St James's Palace": [
+"8a5444"
+],
+"Palace of Culture and Science": [
+"d4c49a"
+],
+"Bran Castle": [
+"f0e9dc",
+"b5573a"
+],
+"Pyramid of the Sun": [
+"a08a70"
+],
+"Urnes Stave Church": [
+"5a4638",
+"5a4638"
+],
+"Schloss Charlottenburg": [
+"ead08c",
+"7fb09a"
+],
+"Mir Castle Complex": [
+"b5573a"
+],
+"Gyeongbokgung": [
+"9a4a3c",
+"5c6268"
+],
+"Shah Mosque": [
+"c9a878",
+"3f8fa8"
+],
+"Russian Museum": [
+"efd27a"
+],
+"Mauritshuis": [
+"d9b888"
+],
+"Grand Palace": [
+"f3ede0",
+"c87a3a"
+],
+"Pushkin Museum of Fine Arts": [
+"d9d2c2"
+],
+"Basilica of Santa Croce": [
+"ece6da"
+]
+},
+"skip": [
+"Basilica and Expiatory Church of the Holy Family",
+"Al-Masjid Al-Haram",
+"Sydney Opera House",
+"Israel Museum",
+"Ajanta Caves",
+"Temple in Jerusalem",
+"Temple Mount",
+"The Temple Institute",
+"Collège de France",
+"Church of the Nativity",
+"Heliopolis",
+"Palatine Hill",
+"Yad Vashem",
+"Château de Montsoreau-Museum of Contemporary Art",
+"Museum of Philistine Culture",
+"Hungarian Parliament Building",
+"Mỹ Sơn Sanctuary",
+"Cavern of the Patriarchs",
+"Dolby Theatre",
+"Takht-e Soleyman",
+"Old City of Baku",
+"Library of Ashurbanipal",
+"Sublime Porte",
+"Ġgantija",
+"Buda Castle",
+"Great Mosque of Aleppo",
+"Qasr Amra"
+]
+}

@@ -62,7 +62,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       const o={p:f.properties,t:f.type,g,x0,y0,x1,y1}
       if(n==='transportation'&&o.t===2&&o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}
       a.push(o)}}
-  if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1}}
+  if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}}
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
@@ -210,6 +210,9 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   for(const c of['residential','suburb','neighbourhood','quarter','military','industrial','commercial','retail','railway','university','college','hospital','school'])if(use.has(c)){g.fillStyle=T.vil&&c==='residential'?'#b7d97e':USE[c];g.fill(use.get(c))}
   // small houses stand in a garden
   if(!T.vil&&z>=14&&T.building){const q=new Path2D(),um=mpp*sc;let any=0;for(const f of T.building){if(f.t!==3||!vis(f))continue;let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const v of f.g[0]){a=Math.min(a,v.x);c=Math.max(c,v.x);b=Math.min(b,v.y);d=Math.max(d,v.y)}if(Math.hypot(c-a,d-b)*um<27){add(q,f);any=1}}if(any){g.strokeStyle=g.fillStyle='#b4d67a';g.lineWidth=15/mpp;g.stroke(q)}}
+  // in the middle of a town the ground between the houses is paved, not grass
+  if(!T.vil&&z>=14&&T.building){if(!T.dense){const G=20,A=new Float32Array(G*G),um=C*Math.cos(lat)/2**vz/4096,ar=f=>{let a=0;for(const r of f.g)for(let i=1;i<r.length;i++)a+=r[i-1].x*r[i].y-r[i].x*r[i-1].y;return Math.abs(a)/2},at=f=>{const i=Math.floor((f.x0+f.x1)/8192*G),j=Math.floor((f.y0+f.y1)/8192*G);return i<0||j<0||i>=G||j>=G?-1:j*G+i};for(const f of T.building)if(f.t===3&&!f.p.part){const k=at(f);if(k>=0)A[k]+=ar(f)}const cell=(4096/G)**2;T.dense=T.building.filter(f=>f.t===3&&A[at(f)]>cell*.27)}
+    if(T.dense.length){const q=new Path2D();for(const f of T.dense)if(vis(f))add(q,f);g.strokeStyle=g.fillStyle='#c2aec2';g.lineJoin='round';g.lineWidth=22/mpp;g.stroke(q);g.fill(q)}}
   const cover=group('landcover',f=>f.p.class,f=>f.t===3)
   if(cover.has('farmland')){const p=cover.get('farmland');g.fillStyle=COVER.farmland;g.globalAlpha=.75;g.fill(p);g.globalAlpha=1
     if(z>=10){ // patchwork fields, fixed to the real ground

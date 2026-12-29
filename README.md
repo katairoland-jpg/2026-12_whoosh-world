@@ -9,7 +9,7 @@ Education is the goal, the game is what you earn.
 
 ## Earn the world
 The world is cut into about 3,500 areas: counties, provinces, states (`src/areas.js`, `data/areas.json`, built by `tools/areas.mjs` from Natural Earth). Each area has four badges: geography, nature, famous places, geology. A badge is a test of 5 questions about that area, 4 must be right.
-- first badge: the real look opens there
+- two badges: the real look opens there. Before that the area looks like a comic (`src/comic.js`) and a card says how to unlock it
 - all four: driving opens there
 - the home area of a player is open from the start
 

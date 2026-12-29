@@ -1,3 +1,4 @@
+import {makeComic} from './comic.js'
 import PAINT from '../data/colours.json'
 import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
 import{makePlay}from'./play.js'
@@ -644,7 +645,7 @@ function puff(){gust(.6);$('#c').animate([{transform:'translateY(5px)'},{transfo
 /* ===== labels ===== */
 let labelsOn=true;try{labelsOn=PD.Names!=='0'}catch(e){}const setNames=on=>{labelsOn=on;try{PD.Names=on?'1':'0'}catch(e){}toast(on?_L('Names on','Nevek be'):_L('Names off','Nevek ki'));if(!$('#skyP').hidden)chips()};const lb=$('#labels'),pool=Array.from({length:16},()=>{const e=document.createElement('div');lb.append(e);return e})
 const capCities=world.cities
-const mixK=(a,b,t)=>a+(b-a)*t;let hudL=[],hudT=0;const hudBoxes=()=>{const t=performance.now();if(t-hudT>400){hudT=t;hudL=['#mapBox','#mInfo','#tools','#read','#bAsk','#bMenu','#bCar'].map(q=>$(q)).filter(e=>e&&e.offsetParent!==null||e&&getComputedStyle(e).position==='fixed'&&getComputedStyle(e).display!=='none').map(e=>e.getBoundingClientRect()).filter(r=>r.width)}return hudL}
+const mixK=(a,b,t)=>a+(b-a)*t;let hudL=[],hudT=0;const hudBoxes=()=>{const t=performance.now();if(t-hudT>400){hudT=t;hudL=['#lock','#mapBox','#mInfo','#tools','#read','#bAsk','#bMenu','#bCar'].map(q=>$(q)).filter(e=>e&&e.offsetParent!==null||e&&getComputedStyle(e).position==='fixed'&&getComputedStyle(e).display!=='none').map(e=>e.getBoundingClientRect()).filter(r=>r.width)}return hudL}
 function labels(){const on=labelsOn&&mode==='fly'&&!S.auto;const out=[];if(on){const seen=new Set(),push=(n,la,lo,rk,cl)=>{if(seen.has(n))return;seen.add(n);const q=mul(dirOf(la,lo),R+(cl==='street'||cl==='car'?groundAt(la,lo)+(cl==='car'?2.6:3.2):groundLab(la,lo))),d=add(q,camPos,-1),l=len(d);if(dot(d,camLook)<0)return
       if(camAlt>8000&&l>Math.sqrt(2*R*camAlt)*.93)return;const v=V3(d).project(cam);if(Math.abs(v.x)>.95||Math.abs(v.y)>.9)return;out.push({n,l,rk,x:(v.x+1)/2*VW,y:(1-v.y)/2*VH-(cl==='rink'?16:0),city:cl!=='rink'&&cl!=='car'&&rk<4,cl})}
     if(camAlt-S.gnd<45);else if(camAlt>45000){const m=camAlt>150000?3:6;for(const c of capCities){if(c[3]>m)break;push(_t(c[0]),c[1]*DEG,c[2]*DEG,c[3])}}
@@ -749,7 +750,7 @@ function compass(g,x,y,r,an){g.save();g.translate(x,y);g.beginPath();g.arc(0,0,r
   g.textAlign='center';g.textBaseline='middle';for(const[t,a,c]of[[_L('N','É'),0,'#d63a26'],[_L('E','K'),1,'#231d4d'],[_L('S','D'),2,'#231d4d'],[_L('W','Ny'),3,'#231d4d']]){g.font=`900 ${Math.round(r*(a?.33:.42))}px Nunito,system-ui,sans-serif`;g.fillStyle=c;g.fillText(t,Math.sin(a*Math.PI/2)*r*.71,-Math.cos(a*Math.PI/2)*r*.71+r*.03)}
   g.rotate(an);g.beginPath();g.moveTo(0,-r*1.24);g.lineTo(r*.24,-r*.86);g.lineTo(-r*.24,-r*.86);g.closePath();g.fillStyle='#ff5d47';g.fill();g.lineWidth=Math.max(1.4,r*.07);g.strokeStyle='#fff';g.stroke();g.restore();g.textBaseline='alphabetic'}
 const flag=(g,x,y,c)=>{g.beginPath();g.arc(x,y-12,7.5,2.6,.54);g.lineTo(x,y);g.closePath();g.fillStyle=c;g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.beginPath();g.arc(x,y-12,2.6,0,7);g.fillStyle='#fff';g.fill()}
-function mapInfo(){const[a,b,sea]=whereAmI();let near='',nd=1e9;if(S.alt-S.gnd<20000)for(const n of shown)if(n.labels)for(const[t,la,lo,c]of n.labels){if(!/city|town|village/.test(c)||!t)continue;const d=Math.hypot((la-S.lat)*R,(lo-S.lon)*R*Math.cos(S.lat))*(/city/.test(c)?.3:/town/.test(c)?.65:1);if(d<nd){nd=d;near=t}} // a city reaches further than the village next to it
+function mapInfo(){const[a,b,sea]=whereAmI();let near='',nd=1e9;if(S.alt-S.gnd<20000)for(const n of shown)if(n.labels)for(const[t,la,lo,c]of n.labels){if(!/city|town|village/.test(c)||!t)continue;const d=Math.hypot((la-S.lat)*R,(lo-S.lon)*R*Math.cos(S.lat))*(/city/.test(c)?.3:/town/.test(c)?.65:1);if(d<nd){nd=d;near=t}}if(S.alt-S.gnd<20000)for(const c of capCities){const d=Math.hypot((c[1]*DEG-S.lat)*R,(c[2]*DEG-S.lon)*R*Math.cos(S.lat))*(c[3]<4?.3:.45);if(d<nd&&d<3600){nd=d;near=_t(c[0])}} // a city reaches further than the village next to it
   $('#mA').textContent=mode==='seek'?'':nd<6000&&sea?near:(nd<9000?near:b||'')+((nd<9000?near:b)?', ':'')+a;const H=SKY.hour,cl=SKY.time==='real'||realm==='learn'?'':`${String(H|0).padStart(2,'0')}:${String((H%1*60)|0).padStart(2,'0')} · `;$('#mB').textContent=realm==='learn'?'':cl+(_t(WNAMES[SKY.now])||'')+(SKY.wind?sea&&SKY.sea?_L(` · sea ${Math.round(SKY.sea.t)} °C, waves ${SKY.sea.h.toFixed(1)} m`,` · tenger ${Math.round(SKY.sea.t)} °C, hullám ${SKY.sea.h.toFixed(1).replace('.',',')} m`):_L(` · ${Math.round(SKY.temp)} °C, wind ${Math.round(SKY.wind[0]*3.6)} km/h`,` · ${Math.round(SKY.temp)} °C, szél ${Math.round(SKY.wind[0]*3.6)} km/h`):'')}
 function bigMap(on){if(MP.big===on)return;if(on){if(document.pointerLockElement)document.exitPointerLock();closePanels();MP.z0=clamp(MP.z,2,15);MP.dz=0}else{MP.c=null;MP.dz=0;MP.pin=null}MP.big=on;document.body.classList.toggle('bigmap',on);pinBar();minimap()}
 function pinBar(){const p=MP.pin,ar=p&&realm==='world'&&UN.areaAt(p.la,p.lo,9);$('#mBad').hidden=!ar;$('#mBad').onclick=()=>UN.show(ar);$('#mPin').hidden=!p;if(p)$('#mName').textContent=`${_t(p.name)}, ${fmtKm(kmBetween(S.p,p.la,p.lo))}`}
@@ -875,7 +876,7 @@ cv.addEventListener('pointerdown',()=>{if(document.pointerLockElement&&DS.aim)DS
 
 /* ===== the games ===== */
 const UN=makeUnlock({$,toast,MP,countries,countryAt,PL:()=>PL,lv:()=>PL.lv,realm:()=>realm,mode:()=>mode,begin,wipe,closeAll:()=>{bigMap(false);closePanels()},closePanels,bigMap,goTo,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),pos:()=>[S.lat/DEG,S.lon/DEG],high:()=>S.alt-S.gnd,auto:()=>!!S.auto,driving:()=>DR.on,carAt:()=>({p:S.p,f:DR.F||S.f,alt:S.alt}),carBack:g=>{S.p=g.p;S.f=DR.F=mul(g.f,-1);[S.lat,S.lon]=geo(S.p);S.alt=g.alt;Object.assign(DR,{v:0,vy:0,beta:0,cam:null,blend:1})},finds:()=>Object.keys(DS.finds()).length,home:()=>home()})
-$('#bArea').onclick=()=>UN.show(UN.at||UN.home())
+$('#bArea').onclick=()=>UN.show(UN.at||UN.home());$('#lkB').onclick=e=>{e.currentTarget.blur();startSound();UN.show(UN.at)}
 const PL=makePlay({points:n=>UN.points(n),pts:()=>UN.ME.pts,areaRows:()=>UN.rows(),$,S,Q,Game,RC,DR,MP,TOUCH,toast,countries,countryAt,kmBetween,fmtKm,setRealm,setMode,setPlace,setGear,setAim,raceOff,startRace,colourMap,bigMap,toggleGlobe,flyTo,groundAt,goTo,wipe,begin,closePanels,draw:()=>draw(),canvas:ren.domElement,vw:()=>VW,vh:()=>VH,get mode(){return mode},ding,buzz:()=>tone2([[220,0],[165,.12]]),find:q=>DS.add(q),fresh:()=>{covered=0},idle:()=>want.length<25&&!detWant&&!dinbox.length,
   bearing:(la,lo)=>{const a=basisOf(S.lat,S.lon),d=dirOf(la*DEG,lo*DEG);return(Math.atan2(dot(d,a.e),dot(d,a.n))/DEG+360)%360},head:()=>{const B=basisOf(S.lat,S.lon);return Math.atan2(dot(S.f,B.e),dot(S.f,B.n))/DEG},quit:()=>PL.ch?wipe(toWorld):toHub()})
 
@@ -897,7 +898,8 @@ function adapt(f){const now=performance.now();if(want.length>12||now<6000)return
 ren.autoClear=false
 // the night extras: 2 glow and mirror, 1 glow only, 0 none. Slow devices step down by themselves
 let NQ=2;const night=makeNight(ren,U,LOW)
-function draw(){const u0=U.uUp.value;MIR.draw(camPos,[u0.x,u0.y,u0.z],camAlt,Math.max(0,camAlt-S.gnd),mode!=='show'&&SKY.nite<.5&&AD.l<3&&U.uCov.value<.5&&!CM.on&&!DR.inside&&!(DR.on&&U.uWet.value>.15),Math.min(.05,lastDt));ren.clear();ren.render(scene,cam);DR.post();if(mode==='show'){night.off();return}
+let comicK=0;const COMIC=makeComic(ren,LOW)
+function draw(){const u0=U.uUp.value;MIR.draw(camPos,[u0.x,u0.y,u0.z],camAlt,Math.max(0,camAlt-S.gnd),mode!=='show'&&SKY.nite<.5&&AD.l<3&&U.uCov.value<.5&&!CM.on&&!DR.inside&&!(DR.on&&U.uWet.value>.15),Math.min(.05,lastDt));ren.clear();ren.render(scene,cam);DR.post();comicK+=((realm==='world'&&mode==='fly'&&!CM.on&&UN.locked?1-smooth(14000,28000,camAlt):0)-comicK)*.12;COMIC(comicK);if(mode==='show'){night.off();return}
   const nk=SKY.nite*(1-smooth(20000,45000,camAlt)),wm2=DR.on?smooth(.15,.6,U.uWet.value):0,ng=NQ>0&&(nk>.06||wm2>.05);if(ng)night.grab(cam,NQ>1?Math.max(nk,wm2):0);else if(night.ready())night.off();drawFront();if(ng)night.lay(nk*.72)}
 function drawFront(){
   if(cam.near>.9||inView()){const n=cam.near,f=cam.far;cam.near=inView()?.12:.6;cam.far=400;cam.updateProjectionMatrix();ren.clearDepth();ren.render(front,cam);cam.near=n;cam.far=f;cam.updateProjectionMatrix()}else ren.render(front,cam)}

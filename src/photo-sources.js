@@ -15,8 +15,8 @@ export const PHOTO={
 export const LOCAL=[
   {id:'by',b:[47.27,8.98,50.56,13.84],c:'Germany',u:'https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}',max:18,by:'Bayerische Vermessungsverwaltung',link:'https://geodaten.bayern.de'},
   {id:'be',b:[52.34,13.09,52.67,13.76],c:'Germany',u:'https://gdi.berlin.de/services/wms/truedop_2024?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=truedop_2024&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox}',max:19,by:'Geoportal Berlin',link:'https://gdi.berlin.de'},
-  {id:'vl',b:[50.68,2.54,51.51,5.92],c:'Belgium',u:'https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=Ortho&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox}',max:19,by:'Digitaal Vlaanderen',link:'https://www.vlaanderen.be/digitaal-vlaanderen'}].map(o=>({...o,gain:.8}))
-for(const k in PHOTO)Object.assign(PHOTO[k],{id:k,gain:.8})
+  {id:'vl',b:[50.68,2.54,51.51,5.92],c:'Belgium',u:'https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=Ortho&STYLES=&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BBOX={bbox}',max:19,by:'Digitaal Vlaanderen',link:'https://www.vlaanderen.be/digitaal-vlaanderen'}].map(o=>({...o,gain:.62}))
+for(const k in PHOTO)Object.assign(PHOTO[k],{id:k,gain:.62})
 export const fill=(s,z,x,y)=>{const w=40075016.686/2**z;return s.u.replace('{z}',z).replace('{x}',x).replace('{y}',y).replace('{bbox}',()=>[x*w-20037508.343,20037508.343-(y+1)*w,(x+1)*w-20037508.343,20037508.343-y*w].join(','))}
 const lonAt=(x,z)=>x/2**z*360-180,latAt=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*57.29578
 // the air photo for a tile that lies completely in country c, or null

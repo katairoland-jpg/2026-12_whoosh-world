@@ -24,7 +24,7 @@ export function makeSat({LOW,countryAt,aniso,test,off}){
   function ask(s,n,pr){const z=Math.min(n.z,s.max-(s===EOX?1:0)),d=n.z-z,k=key(s,z,n.x>>d,n.y>>d);let t=T.get(k);if(!t)T.set(k,t={s,z,x:n.x>>d,y:n.y>>d,st:0});t.used=tick;if(t.st===0||t.st===3&&t.next<performance.now()){t.pr=pr;queue.push(t)}return t}
   X.step=(shown,pieces,on)=>{if(off||!on)return;tick++;queue=[];const ph=new Set(),L=new Set(shown);for(const o of pieces)L.add(o.n);let i=0
     for(const n of L){i++;let s=source(n);if(s!==EOX&&ask(s,n,n.z<16?i:i*.5).bad)s=EOX;if(s===EOX)ask(EOX,n,i);const t=find(s,n)||(s!==EOX?find(EOX,n):null),u=n.mesh.material.uniforms;if(!t){u.uSt.value.w=0;continue}
-      if(t.s!==EOX)ph.add(t.s);const k=2**(n.z-t.z);u.uSat.value=t.tex;u.uSt.value.set(n.x/k-t.x,n.y/k-t.y,1/k,n.sw=Math.min(1,(n.sw||0)+.2));u.uSr.value.set(t.res*(t.s===EOX?Math.max(1,9/t.res):1),t.s.gain)}
+      if(t.s!==EOX)ph.add(t.s);const k=2**(n.z-t.z);u.uSat.value=t.tex;u.uSt.value.set(n.x/k-t.x,n.y/k-t.y,1/k,n.sw=Math.min(1,(n.sw||0)+.2));u.uSr.value.set(t.s===EOX?Math.max(t.res,9):Math.max(t.res,1.6),t.s.gain)}
     queue.sort((a,b)=>a.pr-b.pr);for(const t of queue){if(busy>=(LOW?5:8))break;t.st=1;load(t)}
     if(T.size>MAX){const a=[...T.values()].filter(t=>t.st!==1&&t.used<tick&&t.z>2).sort((a,b)=>a.used-b.used);for(const t of a.slice(0,T.size-MAX)){t.tex?.dispose();T.delete(key(t.s,t.z,t.x,t.y))}}
     const by=[...ph].map(s=>`<a href="${s.link}" target="_blank" rel="noopener">${s.by}</a>`).join(', ');if(by!==X.by){X.by=by;const e=document.getElementById('satBy');if(e)e.innerHTML=by?', '+by:''}

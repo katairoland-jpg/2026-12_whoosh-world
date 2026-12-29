@@ -12,7 +12,7 @@ export function readBuildings(b){const t=tile(b),out=[],par={},L=n=>{const l=t.l
   for(const f of P){const q=f.properties;if(!(q.height||q.num_floors))q.height=Math.min(own[q.building_id]||9,16);if(!((q.min_height||0)>4||q.min_floor>1))sum[q.building_id]=(sum[q.building_id]||0)+ar(f)*(ps/bs)**2;add(f,ps,1)}
   for(const f of Bu){const q=f.properties;if(q.has_parts&&sum[q.id]){if(sum[q.id]>ar(f)*.45)continue;q.height=Math.min(q.height||12,16)}add(f,bs,0)}
   return out}
-const KEEP=/^(artwork|memorial|statue|monument|fountain|flagpole|bollard|bus_stop|ferris_wheel|tree|tree_row|fence|wall|city_wall|retaining_wall|hedge|power_tower|power_pole|power_line|minor_line|generator|water_tower|mobile_phone_tower|communication_tower|observation|observation_tower|cooling|cooling_tower|chimney|silo|storage_tank|street_lamp|bench|waste_basket|fire_hydrant|post_box|pitch)$/
+const KEEP=/^(crossing|traffic_signals|platform|artwork|memorial|statue|monument|fountain|flagpole|bollard|bus_stop|ferris_wheel|tree|tree_row|fence|wall|city_wall|retaining_wall|hedge|power_tower|power_pole|power_line|minor_line|generator|water_tower|mobile_phone_tower|communication_tower|observation|observation_tower|cooling|cooling_tower|chimney|silo|storage_tank|street_lamp|bench|waste_basket|fire_hydrant|post_box|pitch)$/
 export function readSmall(b){const t=tile(b),out=[];for(const n of['infrastructure','land','land_use']){const l=t.layers[n];if(l)for(let i=0;i<l.length;i++){const f=l.feature(i),q=f.properties;if(!KEEP.test(q.class)||q.level<0)continue;let g={};try{g=JSON.parse(q.source_tags||'{}')}catch(e){}const s=8192/l.extent;out.push({c:q.class,h:+q.height||0,s:g,t:f.type,g:f.loadGeometry().map(r=>r.map(p=>({x:p.x*s,y:p.y*s})))})}}return out}
 // a zoom 13 list cut to one zoom 14 tile
 export const cut=(l,x,y)=>{const ox=(x&1)*4096,oy=(y&1)*4096;return l.map(f=>({...f,g:f.g.map(r=>r.map(p=>({x:p.x-ox,y:p.y-oy})))})).filter(f=>f.g.some(r=>r.some(p=>p.x>-400&&p.y>-400&&p.x<4496&&p.y<4496)))}
@@ -20,4 +20,6 @@ export const cut=(l,x,y)=>{const ox=(x&1)*4096,oy=(y&1)*4096;return l.map(f=>({.
 export const pack=g=>g.map(r=>{let a=0,b=0;const o=[];for(const p of r){const x=Math.round(p.x),y=Math.round(p.y);o.push(x-a,y-b);a=x;b=y}return o})
 export const unpack=g=>g.map(r=>{let a=0,b=0;const o=[];for(let i=0;i<r.length;i+=2)o.push({x:a+=r[i],y:b+=r[i+1]});return o})
 export const withBox=(p,t,g)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of g)for(const q of r){if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}return{p,t,g,x0,y0,x1,y1}}
+// widths in metres for streets the map gives no width for, the same ones the collector uses
+export const WIDE={residential:5.6,living_street:4.6,unclassified:5.4,road:5,pedestrian:6,service:3.6,track:2.6,path:1.4,footway:1.9,steps:2.2,cycleway:2.2,bridleway:1.6,busway:6.5,raceway:10,minor:5.4},ONE={motorway:10.6,trunk:8,primary:6.8,secondary:6,tertiary:4.8},TWO={motorway:14,trunk:9,primary:8,secondary:7.2,tertiary:6.4}
 export const SC=['path','track','service','minor','raceway','busway','tertiary','secondary','primary','trunk','motorway','transit','rail'],SURF=['','sett','unpaved','paving']

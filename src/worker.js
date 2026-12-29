@@ -3,7 +3,7 @@ import {PbfReader} from 'pbf'
 import earcut from 'earcut'
 import {PMTiles,FetchSource} from 'pmtiles'
 import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
-import {readBuildings,readSmall,cut,unpack,withBox,SC} from './over.js'
+import {readBuildings,readSmall,cut,unpack,withBox,SC,WIDE,ONE,TWO} from './over.js'
 import {region,isMuslimStyle,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
 import village from '../data/szentkiralyszabadja.json'
 import plotData from '../data/szentkiralyszabadja-plots.json'
@@ -50,6 +50,12 @@ function official(out,x,y){const mine=[];for(const p of VIL){const r=p.map(([a,b
     const g=[];for(const q of polys){const[cx,cy]=mid(q[0]);if(!mine.some(m=>cx>m.x0-60&&cx<m.x1+60&&cy>m.y0-60&&cy<m.y1+60&&(inRing(m.g[0],cx,cy)||inRing(q[0],...mid(m.g[0])))))g.push(...q)}
     if(g.length)keep.push(boxed({...f,g}))}
   out.building=[...keep,...mine];out.vil=1}
+// a square nobody collected: the streets of the live map get the usual width of their kind
+const live=T=>{for(const f of T.transportation||[]){const p=f.p,c=p.class;if(f.t!==2||!RD.test(c)||p.w)continue;const o=p.oneway===1||p.oneway===-1;if(c==='rail'||c==='transit')p.w=1.4;else p.w=p.ramp?5:(o?ONE[c]:TWO[c])||(c==='service'&&/driveway|alley|parking_aisle/.test(p.service||'')?2.9:WIDE[p.subclass]||WIDE[c]||4);if(p.surface==='unpaved'&&/minor|service/.test(c))p.surf=2;if(c==='minor'&&p.subclass==='pedestrian'){p.surf=3;p.nos=1}}}
+// crossings and traffic lights of the live map get the direction and the width of the street they lie on
+function onStreet(T,ST,mk){if(T.cross||!ST)return;const X=[],P=ST.filter(f=>f.t===1&&(f.c==='crossing'||f.c==='traffic_signals'));T.cross=X;if(!P.length)return;const G=new Map(),K=v=>Math.floor(v/128);for(const f of T.transportation||[])if(f.t===2&&/^(motorway|trunk|primary|secondary|tertiary|minor|service)$/.test(f.p.class)&&f.p.brunnel!=='tunnel')for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],s=[a.x,a.y,b.x,b.y,rwd(f)*1.1];for(let u=K(Math.min(a.x,b.x));u<=K(Math.max(a.x,b.x));u++)for(let v=K(Math.min(a.y,b.y));v<=K(Math.max(a.y,b.y));v++){const k=u+','+v;G.has(k)?G.get(k).push(s):G.set(k,[s])}}
+  for(const f of P){const q=f.g[0][0];if(q.x<-40||q.y<-40||q.x>4136||q.y>4136)continue;let bd=4/mk,be=null;for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)for(const s of G.get((K(q.x)+u)+','+(K(q.y)+v))||[]){const dx=s[2]-s[0],dy=s[3]-s[1],t=Math.max(0,Math.min(1,((q.x-s[0])*dx+(q.y-s[1])*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(s[0]+dx*t-q.x,s[1]+dy*t-q.y);if(d<bd){bd=d;be=[Math.atan2(dy,dx),s[4]]}}
+    if(!be){f.c='';continue}const m=f.s['crossing:markings']||f.s.crossing||'';if(f.c==='traffic_signals'||m==='traffic_signals'||f.s['crossing:signals']==='yes')Object.assign(f.s,{a:be[0],w:be[1]});if(f.c==='crossing'&&!/^(no|unmarked|informal)$/.test(m))X.push([q.x,q.y,...be]);if(f.c==='crossing'&&f.s.a!==undefined)f.c='traffic_signals'}}
 const RD=/^(motorway|trunk|primary|secondary|tertiary|minor|service|track|path|busway|raceway|rail|transit)$/
 const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).then(async r=>{
   const b=r&&await r.arrayBuffer(),has=z===14&&cfg.world?.set?.has(x+'/'+y);if(!b?.byteLength&&!has)return{none:1}
@@ -62,7 +68,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       const o={p:f.properties,t:f.type,g,x0,y0,x1,y1}
       if(n==='transportation'&&o.t===2&&o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}
       a.push(o)}}
-  if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}}
+  if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}else live(out)}
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
@@ -397,7 +403,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     if(p.ov){if(p.wc)wc=p.wc;if(p.rc)rc=p.rc;else if(p.part&&p.wc&&(!p.rs||p.rs==='flat'))rc=p.wc.map(v=>v*.92)}
     // the roof has the colour it has in the picture
     if(EY&&!p.own&&!p.syn&&!p.rc&&A>(EY.sat?800:35)){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}const S=[];for(let j=0;j<6;j++)for(let i=0;i<6;i++){const X=x0+(x1-x0)*(i+.5)/6,Y=y0+(y1-y0)*(j+.5)/6;if(!inRing(o,X,Y))continue;const c=EY.at(X,Y);if(!blank(c)&&!leafy(c,EY.sat))S.push(c)}
-      if(S.length>4){S.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const m=S.slice(S.length*.4|0,Math.ceil(S.length*.85)),c=[0,1,2].map(i=>m.reduce((s,v)=>s+v[i],0)/m.length),k=EY.sat?.4:.8,l=(c[0]+c[1]+c[2])/3;rc=rc.map((v,i)=>Math.max(30,Math.min(245,v*(1-k)+((l+(c[i]-l)*1.25)*1.08+6)*k)))}}
+      if(S.length>4){S.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const m=S.slice(S.length*.4|0,Math.ceil(S.length*.85)),c=[0,1,2].map(i=>m.reduce((s,v)=>s+v[i],0)/m.length),k=EY.sat?.4:.8,l=(c[0]+c[1]+c[2])/3;rc=rc.map((v,i)=>Math.max(30,Math.min(245,v*(1-k)+((l+(c[i]-l)*1.45)*.95)*k)))}}
     const slim=!p.ov&&h1>20&&h1<62&&mn===0&&A<95;if(slim){wc=[[244,226,190],[250,238,214],[230,206,176]][rn*3|0];rc=[[96,190,160],[206,84,56],[110,100,140]][rn2*3|0]} // church towers and chimneys, not offices
     if(p.own){wc=[[255,246,222],[255,232,178],[255,250,240],[255,221,164],[244,238,214],[255,214,190],[232,240,214],[250,226,140]][rn*8|0];rc=[[214,84,52],[226,104,62],[196,72,50],[168,82,62],[232,120,74],[150,92,78]][rn2*6|0]}
     if(dead){wc=[[196,190,186],[178,176,172],[208,200,188],[186,180,190]][rn*4|0];rc=[150,146,150]} // the abandoned Soviet garrison
@@ -506,7 +512,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     else if(k==='memorial'||k==='monument'||k==='wayside_cross'){crate(q.x,q.y,g0-.3,1.7,1.7,.8,[214,202,220],a);crate(q.x,q.y,g0+.5,.8,.8,2.3,[240,230,214],a)}}
 
   // the real small things, each where the map has it
-  const wood=[];if(ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk}),IN=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096&&!near(q.x,q.y)
+  if(!T.own)onStreet(T,ST,mk);const wood=[];if(ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk}),IN=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096&&!near(q.x,q.y)
     // a bar between two points in space
     const bar=(p,h0,q,h1,w,c)=>{idx=fine[blk(Math.max(1,Math.min(4095,(p.x+q.x)/2)),Math.max(1,Math.min(4095,(p.y+q.y)/2)))];let d=[(q.x-p.x)*mk,(p.y-q.y)*mk,h1-h0];const l=Math.hypot(...d);if(l<.01)return;d=d.map(v=>v/l);const g=Math.hypot(d[0],d[1]),a=g>.02?[d[1]/g,-d[0]/g,0]:[1,0,0],e=[a[1]*d[2]-a[2]*d[1],a[2]*d[0]-a[0]*d[2],a[0]*d[1]-a[1]*d[0]]
       for(const[n,s]of[[a,e],[e,a.map(v=>-v)],[a.map(v=>-v),e.map(v=>-v)],[e.map(v=>-v),a]]){const P=(o,h,k)=>V(o.x+(n[0]+s[0]*k)*w/2/mk,o.y-(n[1]+s[1]*k)*w/2/mk,h+(n[2]+s[2]*k)*w/2,n[0],n[1],n[2],c,0,0,0),v0=P(p,h0,-1);P(q,h1,-1);P(q,h1,1);P(p,h0,1);const x=[d[1]*s[2]-d[2]*s[1],d[2]*s[0]-d[0]*s[2],d[0]*s[1]-d[1]*s[0]];x[0]*n[0]+x[1]*n[1]+x[2]*n[2]>0?idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3):idx.push(v0,v0+2,v0+1,v0,v0+3,v0+2)}}
@@ -638,8 +644,8 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
 /* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
 const RANK={track:0,service:1,minor:2,raceway:2,busway:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7}
 async function roads({x,y}){
-  const z=14,n=2**z,[T,H]=await Promise.all([vectorTile(z,x,y),heights(z,x,y)]),c0=performance.now()
-  const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096,h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
+  const z=14,n=2**z,[T,H,ST]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),cfg.ba||cfg.world?inTime(street(x,y),5000):null]),c0=performance.now()
+  const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096;onStreet(T,ST,mk);const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX,ex=p=>(p-2048)*mk,ny=p=>(2048-p)*mk
   const P=[],A=[],J=[],shoulder=[],asphalt=Array.from({length:8},()=>[]),qP=[],qN=[],qC=[],qA=[],qI=[]
   const xyz=(px,py,h)=>{const la=latOf((y+py/4096)/n),lo=lonOf((x+px/4096)/n),cl=Math.cos(la),r=R+h;return[cl*Math.cos(lo)*r-cen[0],Math.sin(la)*r-cen[1],-cl*Math.sin(lo)*r-cen[2]]}

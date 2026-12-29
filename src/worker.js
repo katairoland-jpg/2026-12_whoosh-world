@@ -65,16 +65,19 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
 // Overture Maps: the same buildings with their real roof forms, colours, materials and parts. If it does not answer, the simple ones stay
-const ovs=new LRU(10);let ovP=null
+const ovs=new LRU(4);let ovP=null
 const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ov.includes('{z}')){const r=await get(url(cfg.ov,z,x,y));b=r&&await r.arrayBuffer()}else{ovP??=new PMTiles(cfg.ov);b=(await ovP.getZxy(z,x,y))?.data}
-    if(!b||!b.byteLength)return[];const t=new VectorTile(new PbfReader(new Uint8Array(b))),out=[],parted=new Set(),par={},L=n=>{const l=t.layers[n],o=[];if(l)for(let i=0;i<l.length;i++)o.push(l.feature(i));return[o,l?4096/l.extent:1]}
+    if(!b||!b.byteLength)return[];const t=new VectorTile(new PbfReader(new Uint8Array(b))),out=[],par={},L=n=>{const l=t.layers[n],o=[];if(l)for(let i=0;i<l.length;i++)o.push(l.feature(i));return[o,l?4096/l.extent:1]}
     const[P,ps]=L('building_part'),[Bu,bs]=L('building');const add=(f,s,part)=>{const q=f.properties;if(q.is_underground||f.type!==3||q.level<0)return;const g=f.loadGeometry();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const r of g)for(const p of r){p.x*=s;p.y*=s;if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
       out.push({p:{ov:1,part,render_height:q.height||(q.num_floors?q.num_floors*3.15+(q.roof_height||1):0),render_min_height:q.min_height||(q.min_floor?q.min_floor*3.15:0),floors:q.num_floors,rs:q.roof_shape||(!part&&/^(church|chapel|cathedral|barn|farm|house|detached)$/.test(q.class||'')&&!q.is_underground&&/^(church|chapel|cathedral)$/.test(q.class)?'gabled':undefined),rhh:q.roof_height,rd:q.roof_direction,ro:q.roof_orientation,rc:tagColour(q.roof_color)||MAT[q.roof_material],rm:q.roof_material,wc:tagColour(q.facade_color)||MAT[q.facade_material],wm:q.facade_material,cls:q.class||par[q.building_id],shape:q.roof_shape,sub:q.subtype},t:3,g,x0,y0,x1,y1})}
     for(const f of Bu)if(f.properties.has_parts)par[f.properties.id]=f.properties.class
-    for(const f of P){parted.add(f.properties.building_id);add(f,ps,1)}for(const f of Bu)if(!(f.properties.has_parts&&parted.has(f.properties.id)))add(f,bs,0)
+    // the parts replace the outline only where they really stand on most of it. Parts without a height take the one of their building
+    const own={},sum={},ar=f=>{const q=f.bbox();return Math.max(1,(q[2]-q[0])*(q[3]-q[1]))};for(const f of Bu)if(f.properties.has_parts)own[f.properties.id]=f.properties.height||(f.properties.num_floors||0)*3.15
+    for(const f of P){const q=f.properties;if(!(q.height||q.num_floors))q.height=Math.min(own[q.building_id]||9,16);if(!((q.min_height||0)>4||q.min_floor>1))sum[q.building_id]=(sum[q.building_id]||0)+ar(f)*(ps/bs)**2;add(f,ps,1)}
+    for(const f of Bu){const q=f.properties;if(q.has_parts&&sum[q.id]){if(sum[q.id]>ar(f)*.45)continue;q.height=Math.min(q.height||12,16)}add(f,bs,0)}
     return out})().catch(e=>{ovs.m.delete(x+'/'+y);return null}))
 // the picture of a whole detail tile, read as numbers: roof colours, and where trees stand
-const eyes=new LRU(6),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{const s=photoOf(land,z,x,y)||EOX,sat=s===EOX,up=sat?0:low?1:2,n=2**up,N=n*256,c=new OffscreenCanvas(N,N),g=c.getContext('2d',{willReadFrequently:true}),one=async(i,j)=>{const r=await fetch(cfg.sat?url(cfg.sat,z+up,x*n+i,y*n+j):picUrl(s,z+up,x*n+i,y*n+j));if(!r.ok)throw Error(r.status);const b=await createImageBitmap(await r.blob());g.drawImage(b,i*256,j*256,256,256);b.close()}
+const eyes=new LRU(2),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{const s=photoOf(land,z,x,y)||EOX,sat=s===EOX,up=sat?0:low?1:2,n=2**up,N=n*256,c=new OffscreenCanvas(N,N),g=c.getContext('2d',{willReadFrequently:true}),one=async(i,j)=>{const r=await fetch(cfg.sat?url(cfg.sat,z+up,x*n+i,y*n+j):picUrl(s,z+up,x*n+i,y*n+j));if(!r.ok)throw Error(r.status);const b=await createImageBitmap(await r.blob());g.drawImage(b,i*256,j*256,256,256);b.close()}
     const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;return{d,N,sat,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
 const leafy=(c,sat)=>{const l=(c[0]*.3+c[1]*.6+c[2]*.1);return sat?l<54&&c[1]>=c[0]&&c[1]>c[2]+4:l<104&&l>18&&c[1]>=c[0]+2&&c[1]>c[2]+7},blank=c=>c[0]>250&&c[1]>250&&c[2]>250||c[0]+c[1]+c[2]<6
 const inTime=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(()=>s(null),ms))])
@@ -370,7 +373,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
     const known=p.render_height&&Math.abs(p.render_height-5)>.01 // 5 m is the map's "height unknown": guess from the shape instead
     const guess=p.cls==='roof'?5:/garage|shed/.test(p.cls||'')?2.9:A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
-    const h1=Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||(p.cls==='roof'?Math.max(2.4,h1-.7):0));if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
+    const hall=p.ov&&!p.part&&known&&p.render_height>22&&A>120&&/^(church|chapel|cathedral)$/.test(p.cls||'')?p.render_height:0,h1=hall?Math.max(7,Math.min(26,hall*.4,Math.sqrt(A)*.75)):Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height||(p.cls==='roof'?Math.max(2.4,h1-.7):0));if(h1>30)tallN++;const base=mn>0?gc+mn:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]
     if(typeof p.colour==='string'&&/^#[0-9a-f]{6}$/i.test(p.colour)){const c=hex(p.colour),m=(c[0]+c[1]+c[2])/3;wc=c.map(v=>Math.max(40,Math.min(255,(m+(v-m)*1.7)*1.12+14)))}
     let rc=ht>32||A>2600&&ht<16&&clean.length===1?FLAT[rn2*5|0]:ROOF[rn2<.95?rn2/.95*6|0:6+(rn2*90|0)%2]
@@ -440,9 +443,9 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     let rf=null;if(kind==='gable'){const q=[0,1,2,3].map(i=>o[(i+E0)%4]),M=(a,b)=>[(ex(a.x)+ex(b.x))/2,(ny(a.y)+ny(b.y))/2],r1=M(q[1],q[2]),r0=M(q[3],q[0]),l=Math.hypot(r1[0]-r0[0],r1[1]-r0[1])||1,nx=-(r1[1]-r0[1])/l,nn=(r1[0]-r0[0])/l;rf=[1,top,rh,Math.max(.5,Math.abs((ex(q[0].x)-r0[0])*nx+(ny(q[0].y)-r0[1])*nn)),r0[0],r0[1],nx,nn]}else if(kind==='mansard')rf=[2,top,rh,rh/.95,0,0,0,0];else if(kind==='planes'&&RS==='gabled'){const g=Math.hypot(PL[0][0],PL[0][1]);rf=[1,top,rh,rh/g,OB.c[0],OB.c[1],PL[0][0]/g,PL[0][1]/g]}
     solids.push({r:clean.map(r=>r.flatMap(q=>[ex(q.x),ny(q.y)])),b:mn>0?base:-1e4,t:top+(kind==='planes'&&!rf?rh*.5:kind==='fan'?rh*.35:rh),rf})
     // a church without mapped parts gets its tower, a mosque its dome and minaret: that is how you know a village from far away
-    if(p.ov&&!p.part&&!p.syn&&mn===0&&A>70&&A<4500&&/^(church|chapel|cathedral|mosque)$/.test(p.cls||'')&&!(known&&h1>24)){const Bx=obox(clean[0].map(q=>[ex(q.x),ny(q.y)]));if(Bx){const mos=p.cls==='mosque',W=Math.min(Bx.W*2,Bx.L*2),west=Bx.u[0]>0?-1:1,s=mos?1.5:Math.max(2.6,Math.min(W*.62,p.cls==='chapel'?3.4:7)),H1=ht*(p.cls==='chapel'?1.35:1.9)+(mos?8:5),e0=Bx.c[0]+Bx.u[0]*west*(Bx.L-s*.55)+(mos?Bx.v[0]*Bx.W*.9:0),n1=Bx.c[1]+Bx.u[1]*west*(Bx.L-s*.55)+(mos?Bx.v[1]*Bx.W*.9:0)
+    if(p.ov&&!p.part&&!p.syn&&mn===0&&A>70&&A<4500&&/^(church|chapel|cathedral|mosque)$/.test(p.cls||'')&&(hall||!(known&&h1>24))){const Bx=obox(clean[0].map(q=>[ex(q.x),ny(q.y)]));if(Bx){const mos=p.cls==='mosque',W=Math.min(Bx.W*2,Bx.L*2),west=Bx.u[0]>0?-1:1,s=mos?1.5:Math.max(2.6,Math.min(W*.62,p.cls==='chapel'?3.4:7)),H1=hall?hall*.68:ht*(p.cls==='chapel'?1.35:1.9)+(mos?8:5),e0=Bx.c[0]+Bx.u[0]*west*(Bx.L-s*.55)+(mos?Bx.v[0]*Bx.W*.9:0),n1=Bx.c[1]+Bx.u[1]*west*(Bx.L-s*.55)+(mos?Bx.v[1]*Bx.W*.9:0)
       const ring=(cx2,cy2,r2,k,u)=>{const a0=Math.atan2(u[1],u[0])+(k===4?Math.PI/4:0),q=[];for(let i=0;i<=k;i++){const a=a0+(i%k)/k*Math.PI*2;q.push({x:(cx2+Math.cos(a)*r2)/mk+2048,y:2048-(cy2+Math.sin(a)*r2)/mk})}return q}
-      const sty=REG?.k,on=/central|east/.test(sty||'')&&rn>.35,cap=mos?'cone':on?'onion':'pyramidal',rh2=mos?s*2.2:on?s*1.6:/med|latin/.test(sty||'')?s*.45:s*(1.5+rn2)
+      const sty=REG?.k,on=/central|east/.test(sty||'')&&rn>.35,cap=mos?'cone':on&&hall<60?'onion':'pyramidal',rh2=hall?hall*.32:mos?s*2.2:on?s*1.6:/med|latin/.test(sty||'')?s*.45:s*(1.5+rn2)
       building([ring(e0,n1,mos?s*.6:s*.707,mos?10:4,Bx.u)],{ov:1,syn:1,part:1,cls:p.cls,render_height:H1+rh2,rhh:rh2,rs:cap,wc,rc:mos?[120,140,150]:on?rn2>.5?[98,150,132]:[96,92,96]:rc,rm:on?'copper':null})
       if(mos&&!p.rs)building([ring(Bx.c[0],Bx.c[1],Bx.W*.62,16,Bx.u)],{ov:1,syn:1,part:1,render_min_height:ht-.2,render_height:ht+1.2+Bx.W*.62,rhh:Bx.W*.62,rs:'dome',wc,rc:rn2>.5?[150,176,178]:wc,rm:'metal'})}}}
 

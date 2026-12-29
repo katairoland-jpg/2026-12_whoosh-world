@@ -7,13 +7,13 @@ const none=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);none.nee
 export const satUniforms=()=>({uSat:{value:none},uSt:{value:new THREE.Vector4(0,0,1,0)},uSr:{value:new THREE.Vector2(10,1)}})
 export function makeSat({LOW,countryAt,aniso,test,off}){
   if(test){EOX.u=test;for(const k in PHOTO)PHOTO[k].u=test;for(const o of LOCAL)o.u=test}
-  const T=new Map(),MAX=LOW?64:190,X={T,by:'',loaded:0,failed:0};let busy=0,tick=0,queue=[]
+  const T=new Map(),MAX=LOW?48:180,X={T,by:'',loaded:0,failed:0};let busy=0,tick=0,queue=[]
   const px=document.createElement('canvas');px.width=px.height=6;const pg=px.getContext('2d',{willReadFrequently:true})
   const lonAt=(x,z)=>x/2**z*360-180,latAt=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*57.29578
   // an air photo is only used where the whole tile lies in its country: over the border the pictures are white
   const source=n=>n.sat??=(()=>{if(n.z<13)return EOX;let c=null;for(const[a,b]of[[.5,.5],[.02,.02],[.98,.02],[.02,.98],[.98,.98]]){const k=countryAt(latAt(n.y+b,n.z),lonAt(n.x+a,n.z));if(!k||c&&k!==c)return EOX;c=k}return photoOf(c,n.z,n.x,n.y)||EOX})()
   const get=async(s,z,x,y)=>{const r=await fetch(fill(s,z,x,y));if(!r.ok)throw Error(r.status);return createImageBitmap(await r.blob())}
-  async function load(t){const{s,z,x,y}=t;busy++;try{const four=z<s.max,W=four?512:256,c=document.createElement('canvas');c.width=c.height=W;const g=c.getContext('2d',{alpha:false})
+  async function load(t){const{s,z,x,y}=t;busy++;try{const four=z<s.max&&(!LOW||z>10),W=four?512:256,c=document.createElement('canvas');c.width=c.height=W;const g=c.getContext('2d',{alpha:false})
       const P=four?[0,1,2,3].map(k=>get(s,z+1,x*2+(k&1),y*2+(k>>1)).then(b=>{g.drawImage(b,(k&1)*256,(k>>1)*256,256,256);b.close()})):[get(s,z,x,y).then(b=>{g.drawImage(b,0,0,256,256);b.close()})];await Promise.all(P)
       // an empty picture (all white or all black) counts as missing
       if(s!==EOX){pg.drawImage(c,0,0,6,6);const d=pg.getImageData(0,0,6,6).data;let e=0;for(let i=0;i<144;i+=4){const v=d[i]+d[i+1]+d[i+2];if(v>756||v<6)e++}if(e>5)throw Error('empty')}

@@ -431,7 +431,7 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(DR.on&&(e.code==='KeyC'||e.code==='KeyB')){DR.sit();return}if(DR.on&&e.code==='KeyR'){DR.repair();return}
   if(DR.on&&!/^(KeyM|KeyT|KeyY|KeyH|Tab|Escape)$/.test(e.code))return
   if(e.code==='Space')In.jump=true
-  if(/^Digit[1-4]$/.test(e.code)){setGear(+e.code[5]-1)}
+  if(/^Digit[1-4]$/.test(e.code)){if(S.globe)toggleGlobe();setGear(+e.code[5]-1)}
   if(e.code==='KeyG'||e.code==='Digit5')toggleGlobe();if(e.code==='KeyL')setNames(!labelsOn);if(e.code==='KeyJ')openChallenges();if(e.code==='KeyR')openRinks();if(e.code==='KeyN'&&mode==='fly'&&realm==='world'){const a=newest($('#rC').value)[0];a&&goRink(a[1])}if(e.code==='KeyH')help();if(e.code==='KeyV')toggleArrow();if(e.code==='Tab')bigMap(!MP.big);if(e.code==='KeyM')toggleSound();if(realm==='world'&&e.code==='KeyT')cycle('time',TIMES);if(realm==='world'&&e.code==='KeyY')cycle('weather',WNAMES)
   if(e.code==='Slash'||e.code==='KeyF'){e.preventDefault();openSearch()}
   if(e.code==='Enter'){if(mode==='seek')PL.guess();else if(mode==='show')PL.goSeek();else if(mode==='score')PL.next()}

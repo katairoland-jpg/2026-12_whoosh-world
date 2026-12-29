@@ -366,8 +366,8 @@ const TALL=['#4fc3f7','#7fd8ff','#5ce0d0','#ffe27a','#ff9d7a','#b7c4ff','#f4f8ff
 const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
 // famous buildings the map gives no colour for: the building at this point and its parts get the colours from data/colours.json
-function paintAt(B,px,py,wc,rc,m){let b=null,bd=45*m;for(const f of B){if(f.p.part||px<f.x0-bd||px>f.x1+bd||py<f.y0-bd||py>f.y1+bd)continue;if(inRing(f.g[0],px,py)){b=f;break}const d=Math.hypot(Math.max(f.x0-px,0,px-f.x1),Math.max(f.y0-py,0,py-f.y1));if(d<bd&&(f.x1-f.x0)*(f.y1-f.y0)>300*m*m){bd=d;b=f}}
-  const x0=b?b.x0:px-35*m,x1=b?b.x1:px+35*m,y0=b?b.y0:py-35*m,y1=b?b.y1:py+35*m;for(const f of B){if(f!==b){if(!f.p.part)continue;const X=(f.x0+f.x1)/2,Y=(f.y0+f.y1)/2;if(X<x0||X>x1||Y<y0||Y>y1)continue}if(wc&&!f.p.wc)f.p.wc=wc;if(rc&&!f.p.rc&&!f.p.rm)f.p.rc=rc}}
+function paintAt(B,px,py,wc,rc,h,cls,m){let b=null,bd=45*m;for(const f of B){if(f.p.part||px<f.x0-bd||px>f.x1+bd||py<f.y0-bd||py>f.y1+bd)continue;if(inRing(f.g[0],px,py)){b=f;break}const d=Math.hypot(Math.max(f.x0-px,0,px-f.x1),Math.max(f.y0-py,0,py-f.y1));if(d<bd&&(f.x1-f.x0)*(f.y1-f.y0)>300*m*m){bd=d;b=f}}
+  const x0=b?b.x0:px-35*m,x1=b?b.x1:px+35*m,y0=b?b.y0:py-35*m,y1=b?b.y1:py+35*m;for(const f of B){if(f!==b){if(!f.p.part)continue;const X=(f.x0+f.x1)/2,Y=(f.y0+f.y1)/2;if(X<x0||X>x1||Y<y0||Y>y1)continue}if(f===b){if(h&&!f.p.render_height)f.p.render_height=h;if(cls&&!GRAND.test(f.p.cls||''))f.p.cls=cls}if(wc&&!f.p.wc)f.p.wc=wc;if(rc&&!f.p.rc&&!f.p.rm)f.p.rc=rc}}
 // roads as line pieces in a grid of 40 x 40. Gives back the place itself where it is free, a place next to the road (move), or null
 function offRoad(fs,mk){const N=40,k=N/4096,cells=Array.from({length:N*N},()=>[]),ci=v=>Math.max(0,Math.min(N-1,Math.floor(v*k)))
   for(const f of fs){if(f.t!==2||f.p.brunnel==='tunnel')continue;const c=f.p.class,w=(rwd(f)*.55+(c==='path'?.9:c==='track'?1.2:c==='rail'||c==='transit'?1.6:2.3))/mk;for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],s=[a.x,a.y,b.x,b.y,w];if(Math.max(a.x,b.x)<-w||Math.max(a.y,b.y)<-w||Math.min(a.x,b.x)>4096+w||Math.min(a.y,b.y)>4096+w)continue
@@ -376,11 +376,13 @@ function offRoad(fs,mk){const N=40,k=N/4096,cells=Array.from({length:N*N},()=>[]
   return(x,y,move)=>{const h=hit(x,y);if(!h)return[x,y];if(!move)return null;const[[ex,ey,d,s,dx,dy],by]=h;let ux=ex/d,uy=ey/d;if(d<1e-3){const l=Math.hypot(dx,dy)||1;ux=-dy/l;uy=dx/l}const q=[x+ux*(by+.3/mk),y+uy*(by+.3/mk)];return by*mk>6||hit(...q)?null:q}}
 // usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
 const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
+// churches, palaces and public houses: tall arched windows, no shops and no flower boxes
+const GRAND=/^(church|chapel|cathedral|monastery|mosque|temple|castle|palace|museum|library|government|courthouse|townhall|theatre|parliament|train_station|synagogue|shrine|presbytery)$/
 async function detail({x,y,maxTrees,tall,ov,land,low}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
   const z=14,n=2**z,[T0,H,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
   const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
-  {const P=cfg.paint?.[x+'/'+y];if(P&&T.building)for(const[px,py,wc,rc]of P)paintAt(T.building,px,py,wc,rc,1/mk)}
+  {const P=cfg.paint?.[x+'/'+y];if(P&&T.building)for(const q of P)paintAt(T.building,...q,1/mk)}
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
   let cap=1<<15,pos=new Float32Array(cap*3),nor=new Int8Array(cap*4),col=new Uint8Array(cap*4),aux=new Float32Array(cap*3),vn=0,idx=null
@@ -425,6 +427,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})
     const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=hash(seed,sd2),rn2=hash(sd2,seed)
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
+    if(p.cls==='roof'&&p.floors&&!p.syn&&Math.abs(p.render_height-(p.floors*3.15+(p.rhh||1)))<.12)p.render_height=0 // floors, but no height: a low roof over a yard
     const known=p.render_height&&Math.abs(p.render_height-5)>.01 // 5 m is the map's "height unknown": guess from the shape instead
     let guess=p.cls==='roof'?5:/garage|shed/.test(p.cls||'')?2.9:A<110?4.4:A<260?6.2:clean.length>1||o.length>8?A>6000?9:10.5+rn*5:A>3500?8:7.5
     // no height in the map: take the usual one of this neighbourhood (checked against 23,000 buildings with a known height)
@@ -457,15 +460,16 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
           let mx=-uy-vy,my=ux+vx;const q=1+ux*vx+uy*vy;if(q<.25)return null;return{x:b.x+mx*d/q/mk,y:b.y-my*d/q/mk}}))
         const ok=ins.every((r,k)=>r.every((b,i)=>{const c=r[(i+1)%r.length],a0=clean[k][i],c0=clean[k][(i+1)%r.length];return b&&c&&((c.x-b.x)*(c0.x-a0.x)+(c.y-b.y)*(c0.y-a0.y))>0}))
         if(ok){kind='mansard';rh=d*.95;break}}}
+    if(p.cls==='roof'&&mn>1.2&&!p.syn){const r=clean[0],st=Math.max(1,Math.ceil(r.length/8));for(let i=0;i<r.length;i+=st){const X=r[i].x+(cx-r[i].x)*.06,Y=r[i].y+(cy-r[i].y)*.06,g0=gh(X,Y),q=.22/mk;building([[{x:X-q,y:Y-q},{x:X-q,y:Y+q},{x:X+q,y:Y+q},{x:X+q,y:Y-q}]],{ov:1,syn:1,part:1,wm:'plain',render_height:base+.3-g0,wc:[176,178,182],rc:[176,178,182]})}}
     const top=mn>0||p.part?gc+Math.max(ht-rh,mn+.05):gc+Math.max(ht-rh,2.2),wh=top-(mn>0?base:gc)
     // walls
     idx=big9[blk(cx,cy)]
     for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<.05)continue
-      const ne=dy/l,nn=-dx/l,holy=/^(church|chapel|cathedral|monastery|mosque|temple|castle)$/.test(p.cls||''),cols=l<2.2||slim||p.cls==='roof'||p.wm==='plain'||p.part&&(wh<2.4||A<14)||/shed|garage/.test(p.cls||'')?0:Math.max(1,Math.round(l/(holy?4.6:3.3))),off=(mn>0?0:base-gc),t=cols?holy?-wh:wh:p.wm==='metal'?.4:p.wm==='glass'?.48:p.wm==='stone'&&p.part?.3:0
+      const ne=dy/l,nn=-dx/l,holy=GRAND.test(p.cls||''),cols=l<2.2||slim||p.cls==='roof'||p.wm==='plain'||p.part&&(wh<2.4||A<14)||/shed|garage/.test(p.cls||'')?0:Math.max(1,Math.round(l/(holy?4.6:3.3))),off=(mn>0?0:base-gc),t=cols?holy?-wh:wh:p.wm==='metal'?.4:p.wm==='glass'?.48:p.wm==='stone'&&p.part?.3:0
       const v0=V(a.x,a.y,base,ne,nn,0,wc,0,off,t);V(b.x,b.y,base,ne,nn,0,wc,cols,off,t);V(b.x,b.y,top,ne,nn,0,wc,cols,wh,t);V(a.x,a.y,top,ne,nn,0,wc,0,wh,t)
       idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
     // shop signs that only light up at night: boards over the windows and narrow ones that stick out. The letters are invented shapes
-    if(!T.vil&&!dead&&!p.own&&!slim&&mn===0&&ht>8.6&&A>120&&signN<2600)for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<7)continue;const h=hash(a.x|0,a.y|0),h2=hash(b.y|0,a.x|0);if(h>.66)continue
+    if(!T.vil&&!dead&&!p.own&&!slim&&mn===0&&ht>8.6&&A>120&&signN<2600&&!GRAND.test(p.cls||''))for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<7)continue;const h=hash(a.x|0,a.y|0),h2=hash(b.y|0,a.x|0);if(h>.66)continue
         const ne=dy/l,nn=-dx/l,sc=SIGN[h2*SIGN.length|0],P=(u,o)=>[a.x+(b.x-a.x)*u/l+ne*o/mk,a.y+(b.y-a.y)*u/l-nn*o/mk],keepI=idx;idx=fine[blk(cx,cy)];signN++
         const quad=(q,z,n)=>{const v0=vn;for(const[pt,y,u,v]of q)V(...pt,gc+y,n[0],n[1],0,sc,u,v,z);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
         if(h<.46){const w=Math.min(l-2,2.6+h2*3.4),u=1+(l-2-w)*((h*7)%1),y=2.95+.25*((h*13)%1),k=w/.62;quad([[P(u,.14),y,0,0],[P(u+w,.14),y,k,0],[P(u+w,.14),y+.72,k,1],[P(u,.14),y+.72,0,1]],.22,[ne,nn])}

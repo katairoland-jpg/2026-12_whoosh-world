@@ -50,10 +50,16 @@ export const roadMat=({U,FOG,CSH})=>new THREE.ShaderMaterial({uniforms:U,depthWr
   vec4 T(vec2 p){return texture2D(uNz,p);}
   float ln(float d,float w,float px){return 1.-smoothstep(w-px*.5,w+px*.5+.004,d);}
   void main(){if(uReal<.01)discard;float u=R.x,s=R.y,h=R.z,au=abs(u),rk=J.z,px=max(fwidth(u),.0005),py=max(fwidth(s),.0005);vec2 g=vec2(u,s);float big=T(g*vec2(.031,.0113)).r,mid2=T(g*vec2(.21,.083)+.3).g,near=1.-smoothstep(9.,38.,vD),fine=near>0.?H(floor(g*95.))*.6+N(g*31.)*.4:.5,a=1.,ro=1.;vec3 al,n=uUp;
-    if(R.w<.5){ // the strip beside the asphalt: gravel, dust, trodden grass
+    if(R.w>1.5){ro=.3;
+      if(R.w<2.5){float n=max(3.,floor(h*2./1.05+.5)),q=fract((u+h)/(2.*h)*n),w=fwidth(u/(2.*h)*n);a=mix(smoothstep(.24-w,.24+w,q)*(1.-smoothstep(.76-w,.76+w,q)),.52,smoothstep(.25,.7,w))*(.80+.2*smoothstep(.3,.6,T(g*vec2(.9,.5)).r+.12*fine));al=vec3(.62,.61,.57)*(.86+.2*fine);}
+      else{float r=abs(au-.7525),wr=.036,st=1.-smoothstep(wr-px*.5,wr+px*.5+.003,r),nb=1.-smoothstep(.05,.13,r);st*=min(1.,.085/max(px,.001)+.2);
+        if(R.w<3.5){al=vec3(.165,.160,.152)*(.75+.35*fine+.3*big);a=1.-smoothstep(1.12,1.18,au);al*=1.-.45*nb;}
+        else{float q=fract(s/.62),sl=mix((1.-smoothstep(.20-py,.20+py,abs(q-.5)))*step(au,1.28),.36*step(au,1.28),smoothstep(.12,.35,py));al=vec3(.200,.182,.162)*(.55+.55*fine+.45*mid2);al=mix(al,vec3(.120,.098,.078)*(.8+.4*fine),sl);al*=1.-.3*nb;a=1.-smoothstep(1.45,1.88,au+(mid2-.5)*.35);}
+        al=mix(al,vec3(.36,.35,.35),st);ro=.3+.7*st;}}
+    else if(R.w<.5){ // the strip beside the asphalt: gravel, dust, trodden grass
       float t=(au-h)/1.5,e=T(g*vec2(.35,.16)).r*.7+mid2*.3;a=(1.-smoothstep(.15,.85,t+(e-.5)*1.1))*.92;al=mix(vec3(.105,.092,.066),vec3(.195,.175,.140),fine*.6+big*.4)*(.8+.4*mid2);ro=.2;}
     else if(rk<.5){float e=T(g*vec2(.4,.12)).r;float tr=1.-smoothstep(.22,.55,abs(au-h*.52)+(e-.5)*.5);al=mix(vec3(.16,.125,.08),vec3(.29,.235,.16),fine*.5+big*.5)*(.85+.3*mid2);a=clamp(max(tr,1.-smoothstep(.1,.9,au/h+e*.5))*.95,0.,1.)*(1.-smoothstep(h*.85,h,au+e*.3));ro=.15;}
-    else{float lanes=J.w,mainr=step(2.5,rk);
+    else{float sf=floor(J.w/100.+.001),lanes=J.w-sf*100.,two=step(19.5,lanes),mainr=step(2.5,rk);lanes-=two*20.;
       // asphalt: stones, bleached and dark patches, two polished wheel tracks in each lane
       al=mix(vec3(.118,.115,.112),vec3(.092,.093,.097),mainr)*(.62+.42*fine+.42*big)*(.86+.28*mid2);
       float lw=lanes>.5?2.*h/max(lanes,1.):h,lp=lanes>.5?mod(u+h,lw)-lw*.5:au-h*.5,tr=1.-smoothstep(.12,.42,abs(abs(lp)-.78)+(mid2-.5)*.25);al*=1.-.20*tr;ro=1.-.35*tr;
@@ -64,7 +70,8 @@ export const roadMat=({U,FOG,CSH})=>new THREE.ShaderMaterial({uniforms:U,depthWr
       // painted lines, worn where the wheels cross them
       float wear=smoothstep(.20,.42,T(g*vec2(.9,.35)).r+.12*fine),L=0.,edge=h-(rk>5.5?1.0:.42);if(rk>2.5){L=ln(abs(au-edge),.07+.02*step(4.5,rk),px)*J.x*step(3.5,rk);
         if(lanes<.5){float P=rk>3.5?12.:9.,on=rk>3.5?4.:3.,q=mod(s,P);float ds=clamp((min(q,on-q)+py*.5)/py,0.,1.);ds=mix(ds,on/P,smoothstep(1.5,5.,py));L=max(L,ln(au,.065,px)*ds*J.y);}
-        else for(float k=1.;k<lanes;k+=1.){float q=mod(s,18.),ds=mix(clamp((min(q,6.-q)+py*.5)/py,0.,1.),.333,smoothstep(2.,7.,py));L=max(L,ln(abs(u+h-k*lw),.075,px)*ds*J.y);}}
+        else for(float k=1.;k<lanes;k+=1.){float q=mod(s,18.),ds=mix(clamp((min(q,6.-q)+py*.5)/py,0.,1.),.333,smoothstep(2.,7.,py));float mid=two*step(abs(k-lanes*.5),.1);L=max(L,ln(abs(u+h-k*lw),.075,px)*mix(ds,1.,mid)*J.y);}}
+      if(sf>.5&&(sf<1.5||sf>2.5)){float sz=sf<1.5?.17:.42;vec2 c=vec2(u/sz,s/(sz*(sf<1.5?.75:1.)));c.x+=.5*mod(floor(c.y),2.);vec2 f=abs(fract(c)-.5);float w=max(fwidth(c.x),fwidth(c.y)),jn=smoothstep(.40,.47,max(f.x,f.y))*(1.-smoothstep(.25,.8,w)),t=mix(.5,H(floor(c)),1.-smoothstep(.4,1.2,w));al=(sf<1.5?vec3(.150,.142,.134):vec3(.300,.280,.250))*(.72+.5*t)*(.8+.4*mid2)*(1.-.55*jn);}
       L*=min(1.,.14/max(px,.001)+.25);al=mix(al,vec3(.62,.61,.57)*(.86+.2*fine),L*mix(.55,1.,wear)*.92);
       a=1.-smoothstep(h-.16,h,au+(T(g*vec2(.8,.31)).g-.5)*.34*step(rk,3.5));}
     if(near>0.){vec2 e=vec2(.012,0.);float k=N(g*42.);n=normalize(n+(uAx*(N((g+e.xy)*42.)-k)+uAz*(N((g+e.yx)*42.)-k))*.32*near*ro);}

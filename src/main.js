@@ -142,17 +142,17 @@ const terrainMat=(map,n)=>{const m=C/2**n.z*.7;return new THREE.ShaderMaterial({
   return fog(c,vD);}
   // the same ground in natural colours: the painted map says what is where, the rest is grass, soil, asphalt and real light
   vec3 natural(vec3 c){vec3 n=normalize(vN);vec2 p=uO+vUv*uM;float px=max(fwidth(p.x),fwidth(p.y)),fr=smoothstep(60.,500.,px),w=1.-smoothstep(.08,.2+.35*fr,distance(c,vec3(.11,.706,.96))),up=dot(n,uUp),land=1.-w,nr=1.-smoothstep(.04,.16,px);
-    float gb=c.g-c.b,gn=smoothstep(.05,.15,c.g-max(c.r,c.b)),gold=smoothstep(.22,.32,gb)*(1.-gn),pave=smoothstep(.022,.036,c.b-c.g)*(1.-smoothstep(.10,.16,c.b-c.g))*step(c.g,c.r+.02),wh=smoothstep(.93,.98,min(c.r,min(c.g,c.b))),bei=(1.-gn)*smoothstep(.07,.10,gb)*(1.-smoothstep(.16,.21,gb))*(1.-gold);
+    float gb=c.g-c.b,gn=smoothstep(.05,.15,c.g-max(c.r,c.b)),gold=smoothstep(.22,.32,gb)*(1.-gn),pave=smoothstep(.022,.036,c.b-c.g)*(1.-smoothstep(.10,.16,c.b-c.g))*step(c.g,c.r+.02)*step(c.r,c.g+.045),lt=smoothstep(.045,.060,min(c.r,c.b)-c.g)*(1.-smoothstep(.090,.105,max(c.r,c.b)-c.g))*(1.-smoothstep(.015,.03,abs(c.r-c.b))),wh=smoothstep(.93,.98,min(c.r,min(c.g,c.b))),bei=(1.-gn)*smoothstep(.07,.10,gb)*(1.-smoothstep(.16,.21,gb))*(1.-gold);
     float b1=mix(.5,N(p/37.,14.),1.-smoothstep(9.,26.,px)),b2=mix(.5,N(p/6.,85.3333),1.-smoothstep(1.6,5.,px)),b3=mix(.5,N(p*1.7,870.4),1.-smoothstep(.12,.45,px)),f1=nr>0.?N(p*9.,4608.):.5,f2=nr>0.?N(p*34.,17408.):.5;
     vec3 al=nat(c,.62,.33);vec3 gr=nat(c,.60,.225)*mix(vec3(1.12,1.,.72),vec3(.86,1.,.92),b1);gr*=(.62+.42*b2+.34*b3)*mix(1.,.55+.9*f1*.7+.35*f2,nr);gr=mix(gr,vec3(.145,.115,.070)*(.7+.6*f2),smoothstep(.66,.86,b2*.6+b3*.4)*.45);al=mix(al,gr,gn);
     al=mix(al,nat(c,.72,.36)*(.7+.35*b2+.3*b3)*mix(1.,.6+.8*f1,nr),gold);
     vec3 yard=mix(vec3(.115,.140,.052)*(.65+.7*b3),vec3(.245,.215,.170)*(.7+.35*f1+.25*f2),smoothstep(.45,.68,b2*.55+b1*.45));al=mix(al,yard,bei);
-    al=mix(al,vec3(.075,.076,.080)*(.72+.35*b2+.30*f2)*mix(1.,1.6,smoothstep(.80,.88,c.g)),pave);al=mix(al,vec3(.55)*(.8+.3*f2),wh*land*step(vH,uSnow-400.));
+    al=mix(al,vec3(.075,.076,.080)*(.72+.35*b2+.30*f2)*mix(1.,1.6,smoothstep(.80,.88,c.g)),pave);al=mix(al,vec3(.55)*(.8+.3*f2),wh*land*step(vH,uSnow-400.));al=mix(al,pow(vec3(c.g*1.08,c.g*1.02,c.g*.95),vec3(2.2))*.62*(.72+.3*b2+.26*f2),lt);
     // from high up: woods, steppe and mountains tint the land in large soft patches, and flying the greens are calmer than close to the road
     if(uFly>0.){al=mix(al,al*vec3(.90,.80,.76),uFly*gn);float hi=smoothstep(12.,160.,px)*gn*uFly;if(hi>0.){vec3 d=normalize(uCamR+vP*1.5696e-7);float la=abs(d.y),q=texture2D(uNz,d.xz*2.3+d.y).r*.5+texture2D(uNz,d.xy*7.1-d.z).r*.3+texture2D(uNz,d.zy*19.).g*.2;vec3 t=mix(vec3(.030,.055,.020),vec3(.150,.135,.070),smoothstep(.43,.72,q));t=mix(t,vec3(.022,.048,.018),smoothstep(.16,.04,la)*.8);t=mix(t,vec3(.050,.062,.040),smoothstep(.76,.90,la)*.7);t=mix(t,vec3(.17,.145,.11),smoothstep(900.,2600.,vH)*.75);al=mix(al,t,hi*.86);}}
     // the real colours of this very place: from far away the photo itself, near the ground it tints grass, soil and stone
     float ph=0.;if(uSt.w>0.){vec2 sv=uSt.xy+vUv*uSt.z;ph=smoothstep(uSr.x*.10,uSr.x*.5,px)*uSt.w;vec3 q=pow(texture2D(uSat,sv).rgb,vec3(2.2));q=mix(vec3(dot(q,vec3(.25,.65,.10))),q,.94)*uSr.y;q/=1.+.25*q;
-      vec3 q2=q;if(ph<1.){q2=pow(textureLod(uSat,sv,1.5).rgb,vec3(2.2))*uSr.y;float D=(.62+.42*b2+.34*b3)*mix(1.,.55+.9*f1*.7+.35*f2,nr);al=mix(al,q2*D,.62*uSt.w*(1.-pave)*(1.-wh)*(1.-bei*.5));}al=mix(al,q,ph*(1.-.55*pave));}
+      vec3 q2=q;if(ph<1.){q2=pow(textureLod(uSat,sv,1.5).rgb,vec3(2.2))*uSr.y;float D=(.62+.42*b2+.34*b3)*mix(1.,.55+.9*f1*.7+.35*f2,nr);al=mix(al,q2*D,.62*uSt.w*(1.-max(pave,lt))*(1.-wh)*(1.-bei*.5));}al=mix(al,q,ph*(1.-.55*max(pave,lt)));}
     float rk=bare(c,land,up)*(1.-ph*.9);if(rk>.01){vec4 r=rocky(c,p,n,up);al=mix(al,pow(r.rgb,vec3(2.2))*.52*(.8+.4*b3),rk);vec3 sx=dFdx(vP),sy=dFdy(vP),r1=cross(sy,n),r2=cross(n,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(r.w)*r1+dFdy(r.w)*r2);n=normalize(max(abs(dt),1e-6)*n-gd*rk*.75*(1.-smoothstep(90.,420.,vD)));}
     float s=max(smoothstep(uSnow-180.,uSnow+320.,vH+up*350.-300.),0.)*land*(1.-ph*.85);al=mix(al,vec3(.82,.86,.92),s*smoothstep(.45,.75,up));float cov=uCov*land*smoothstep(.5,.8,up)*clamp(.75+(b2-.5)*.8,0.,1.);al=mix(al,vec3(.80,.84,.90),cov);
     if(uSea.x>.01)al=mix(al,al*vec3(1.25,.95,.6),uSea.x*gn*(.5-.35*ph));al*=1.-.35*uWet*land;
@@ -271,7 +271,9 @@ const inSec=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(s,ms))])
 const landOf=o=>o.land??=countryAt(latOf((o.y+.5)/16384)/DEG,lonOf((o.x+.5)/16384)/DEG)||''
 // Overture keeps only its newest two releases, so ask which one is there
 const OVB='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';async function findOverture(){if(CFG.ov!=null)return;try{const r=await fetch(OVB+'?list-type=2&prefix=tiles/&delimiter=/'),v=[...(await r.text()).matchAll(/<Prefix>tiles\/([^<\/]+)\//g)].map(m=>m[1]).sort().pop();CFG.ov=v?OVB+'tiles/'+v+'/buildings.pmtiles':'';CFG.ba??=v?OVB+'tiles/'+v+'/base.pmtiles':''}catch(e){CFG.ov=''}}
-async function connect(){const fo=inSec(findOverture(),3000);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
+// squares that the collector has prepared (docs/world)
+async function findWorld(){const u=new URL(Q.get('world')||'world/',location.href).href;try{const r=await fetch(u+'index.json',{cache:'no-cache'});if(r.ok){const j=await r.json();CFG.world={url:u,v:j.v,set:new Set(j.tiles)}}}catch(e){}}
+async function connect(){const fo=Promise.all([inSec(findOverture(),3000),inSec(findWorld(),4000)]);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,world:CFG.world,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
   if(!ready){init('');ready=true}
   for(let k=0;;k++)try{const r=await fetch(CFG.tilejson);if(!r.ok)throw r.status;const t=(await r.json()).tiles[0];await fo;init(t);if(CFG.ov==null)findOverture().then(()=>init(t));CFG.tiles=t;return}catch(e){if(k>0)$('#net').hidden=false;await new Promise(s=>setTimeout(s,3000))}}
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 // A tiny cartoon kit. x = right, y = up, z = towards the front of the building. Metres.
-const P={cream:'#fff0cf',stone:'#f2ddb8',white:'#fffaf0',red:'#e84e33',brick:'#f08a5a',green:'#3fc6a0',copper:'#58cbb0',grey:'#cfc6dc',dark:'#6d6188',gold:'#ffc928',blue:'#45aef0',steel:'#a9b6cf',sand:'#ffd98a',lawn:'#7fdc55',glass:'#7fd8ff',wood:'#c98b55',black:'#4a4163',pink:'#ffb3a0',
+const P={cream:'#fff0cf',stone:'#f2ddb8',white:'#fffaf0',red:'#e84e33',brick:'#f08a5a',green:'#3fc6a0',copper:'#7fb09a',grey:'#cfc6dc',dark:'#6d6188',gold:'#ffc928',blue:'#45aef0',steel:'#a9b6cf',sand:'#ffd98a',lawn:'#7fdc55',glass:'#7fd8ff',wood:'#c98b55',black:'#4a4163',pink:'#ffb3a0',
   lime:'#f2e3c1',chalk:'#fbf3e0',granite:'#cfb894',slate:'#6c7a94',lead:'#93a3b3',patina:'#62bba2',bronze:'#8f7350',tile:'#b8503f',iron:'#6f8f88'}
 const TAU=Math.PI*2,HP=Math.PI/2,MET={gold:1,copper:1,steel:1,patina:1,bronze:1,iron:1}
 // surface code for the shader: metal .4, smooth glass .48, stone .3. Windows: 1 arched, 2 modern (glass above 38 m), 3 tall stone tower

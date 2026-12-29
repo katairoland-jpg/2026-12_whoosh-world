@@ -1,7 +1,7 @@
 import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
-import {PMTiles} from 'pmtiles'
+import {PMTiles,FetchSource} from 'pmtiles'
 import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
 import {region,isMuslimStyle,MAT,tagColour,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
 import village from '../data/szentkiralyszabadja.json'
@@ -76,6 +76,13 @@ const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ov.includes(
     for(const f of P){const q=f.properties;if(!(q.height||q.num_floors))q.height=Math.min(own[q.building_id]||9,16);if(!((q.min_height||0)>4||q.min_floor>1))sum[q.building_id]=(sum[q.building_id]||0)+ar(f)*(ps/bs)**2;add(f,ps,1)}
     for(const f of Bu){const q=f.properties;if(q.has_parts&&sum[q.id]){if(sum[q.id]>ar(f)*.45)continue;q.height=Math.min(q.height||12,16)}add(f,bs,0)}
     return out})().catch(e=>{ovs.m.delete(x+'/'+y);return null}))
+// the small real things: single trees, hedges, walls, power lines, masts, benches. One picture of the map (zoom 13) covers four detail tiles
+const KEEP=/^(tree|tree_row|fence|wall|city_wall|retaining_wall|hedge|power_tower|power_pole|power_line|minor_line|generator|water_tower|mobile_phone_tower|communication_tower|observation|observation_tower|cooling|cooling_tower|chimney|silo|storage_tank|street_lamp|bench|waste_basket|fire_hydrant|post_box|pitch)$/
+class Capped extends FetchSource{getBytes(o,l,...r){return l>cfg.big?Promise.reject(Error('too big')):super.getBytes(o,l,...r)}}
+const bases=new LRU(3);let baP=null
+const base13=(x,y)=>bases.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ba.includes('{z}')){const r=await get(url(cfg.ba,13,x,y));b=r&&await r.arrayBuffer()}else{baP??=new PMTiles(new Capped(cfg.ba));b=(await baP.getZxy(13,x,y))?.data}
+    if(!b||!b.byteLength)return[];const t=new VectorTile(new PbfReader(new Uint8Array(b))),out=[];for(const n of['infrastructure','land','land_use']){const l=t.layers[n];if(l)for(let i=0;i<l.length;i++){const f=l.feature(i),q=f.properties;if(!KEEP.test(q.class)||q.level<0)continue;let g={};try{g=JSON.parse(q.source_tags||'{}')}catch(e){}const s=8192/l.extent;out.push({c:q.class,h:+q.height||0,s:g,t:f.type,g:f.loadGeometry().map(r=>r.map(p=>({x:p.x*s,y:p.y*s})))})}}return out})().catch(e=>{if(e.message!=='too big')bases.m.delete(x+'/'+y);return null}))
+const street=async(x,y)=>{const l=await base13(x>>1,y>>1),ox=(x&1)*4096,oy=(y&1)*4096;return l&&l.map(f=>({...f,g:f.g.map(r=>r.map(p=>({x:p.x-ox,y:p.y-oy})))})).filter(f=>f.g.some(r=>r.some(p=>p.x>-400&&p.y>-400&&p.x<4496&&p.y<4496)))}
 // the picture of a whole detail tile, read as numbers: roof colours, and where trees stand
 const eyes=new LRU(2),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{const s=photoOf(land,z,x,y)||EOX,sat=s===EOX,up=sat?0:low?1:2,n=2**up,N=n*256,c=new OffscreenCanvas(N,N),g=c.getContext('2d',{willReadFrequently:true}),one=async(i,j)=>{const r=await fetch(cfg.sat?url(cfg.sat,z+up,x*n+i,y*n+j):picUrl(s,z+up,x*n+i,y*n+j));if(!r.ok)throw Error(r.status);const b=await createImageBitmap(await r.blob());g.drawImage(b,i*256,j*256,256,256);b.close()}
     const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;return{d,N,sat,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
@@ -332,7 +339,7 @@ const FLAT=['#f3e9dc','#e4dcef','#d5ecf5','#ffe3c2','#cfe9c4'].map(hex)
 
 async function detail({x,y,maxTrees,tall,ov,land,low}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
-  const z=14,n=2**z,[T0,H,OV,EY]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&cfg.ov?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null])
+  const z=14,n=2**z,[T0,H,OV,EY,ST]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&cfg.ov?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&cfg.ba?inTime(street(x,y),7000):null])
   const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
@@ -389,8 +396,8 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     let kind='flat',rh=0,ins=null,E0=0
     let PL=null,fan=null,OB=null,M=null;const RS=p.ov&&({gable:'gabled','side_hipped':'hipped','quadruple_saltbox':'gabled','double_saltbox':'gabled',spherical:'dome',cone:'cone',conical:'cone'}[p.rs]||p.rs),FLT=RS==='flat'||p.cls==='roof'||!RS&&(p.part||REG&&rn2<REG.flat&&A<2600)
     if(RS&&RS!=='flat'&&p.cls!=='roof'){M=clean.map(r=>r.map(q=>[ex(q.x),ny(q.y)]));OB=obox(M[0]);const sh=OB?Math.min(OB.W,OB.L)*2:0,fill=OB?A/(4*OB.W*OB.L):0,room=Math.max(1,ht-mn)
-      if(OB){const def={gabled:sh*.42,hipped:sh*.36,half_hipped:sh*.42,pyramidal:p.part?sh*.8:sh*.45,skillion:Math.min(sh*.25,2.5),gambrel:sh*.5,mansard:Math.min(4,sh*.4),saltbox:sh*.4,round:sh*.4,dome:sh*.5,onion:sh*1.15,cone:sh*.9}[RS]
-        if(def){rh=Math.min(p.rhh||Math.min(def,ht*.55+1),room);if(/dome|onion|cone/.test(RS)||RS==='pyramidal'&&(o.length!==4||fill<.93)){kind='fan';fan=PROFILE[RS]||PROFILE.cone}else if(/hipped|mansard/.test(RS)&&fill<.86&&!p.part)rh=0;else{PL=planes(RS,OB,rh,p.rd,p.ro==='across');kind=PL?'planes':'flat'}}}
+      if(OB){const def={gabled:sh*.42,hipped:sh*.36,half_hipped:sh*.42,pyramidal:p.part?sh*.8:sh*.45,skillion:Math.min(sh*.25,2.5),gambrel:sh*.5,mansard:Math.min(4,sh*.4),saltbox:sh*.4,round:sh*.4,dome:sh*.5,onion:sh*1.15,cone:sh*.9,globe:sh}[RS]
+        if(def){rh=Math.min(p.rhh||Math.min(def,ht*.55+1),room);if(/dome|onion|cone|globe/.test(RS)||RS==='pyramidal'&&(o.length!==4||fill<.93)){kind='fan';fan=PROFILE[RS]||PROFILE.cone}else if(/hipped|mansard/.test(RS)&&fill<.86&&!p.part)rh=0;else{PL=planes(RS,OB,rh,p.rd,p.ro==='across');kind=PL?'planes':'flat'}}}
       if(kind==='flat')rh=0}
     if(kind==='flat'&&!FLT&&ht<34&&mn===0){
       if(o.length===4&&clean.length===1){const L=o.map((a,i)=>{const b=o[(i+1)%4];return[ex(b.x)-ex(a.x),ny(b.y)-ny(a.y)]}),l=L.map(v=>Math.hypot(...v))
@@ -405,7 +412,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     // walls
     idx=big9[blk(cx,cy)]
     for(const r of clean)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy);if(l<.05)continue
-      const ne=dy/l,nn=-dx/l,holy=/^(church|chapel|cathedral|monastery|mosque|temple|castle)$/.test(p.cls||''),cols=l<2.2||slim||p.cls==='roof'||p.part&&(wh<2.4||A<14)||/shed|garage/.test(p.cls||'')?0:Math.max(1,Math.round(l/(holy?4.6:3.3))),off=(mn>0?0:base-gc),t=cols?holy?-wh:wh:p.wm==='metal'?.4:p.wm==='glass'?.48:p.wm==='stone'&&p.part?.3:0
+      const ne=dy/l,nn=-dx/l,holy=/^(church|chapel|cathedral|monastery|mosque|temple|castle)$/.test(p.cls||''),cols=l<2.2||slim||p.cls==='roof'||p.wm==='plain'||p.part&&(wh<2.4||A<14)||/shed|garage/.test(p.cls||'')?0:Math.max(1,Math.round(l/(holy?4.6:3.3))),off=(mn>0?0:base-gc),t=cols?holy?-wh:wh:p.wm==='metal'?.4:p.wm==='glass'?.48:p.wm==='stone'&&p.part?.3:0
       const v0=V(a.x,a.y,base,ne,nn,0,wc,0,off,t);V(b.x,b.y,base,ne,nn,0,wc,cols,off,t);V(b.x,b.y,top,ne,nn,0,wc,cols,wh,t);V(a.x,a.y,top,ne,nn,0,wc,0,wh,t)
       idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
     // shop signs that only light up at night: boards over the windows and narrow ones that stick out. The letters are invented shapes
@@ -432,7 +439,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     else if(kind==='fan'){const r=M[0],n0=r.length;let gx=0,gy=0,ga=0;for(let i=0;i<n0;i++){const a=r[i],b=r[(i+1)%n0],k=a[0]*b[1]-b[0]*a[1];ga+=k;gx+=(a[0]+b[0])*k;gy+=(a[1]+b[1])*k}gx/=3*ga;gy/=3*ga;const rt=p.rm==='glass'?.48:rc[0]>200&&rc[2]<110?.4:p.rm==='roof_tiles'||fan===PROFILE.cone&&p.rm!=='metal'&&p.rm!=='copper'?.1:0,sm=fan!==PROFILE.cone||n0>9
       for(let k=1;k<fan.length;k++){const[r0,z0]=fan[k-1],[r1,z1]=fan[k];for(let i=0;i<n0;i++){const a=r[i],b=r[(i+1)%n0],P=(q,f)=>[gx+(q[0]-gx)*f,gy+(q[1]-gy)*f],NN=(q)=>{let e=q[0]-gx,m=q[1]-gy;const l=Math.hypot(e,m)||1,dz=(z1-z0)*rh,dr=(r0-r1)*l,k2=Math.hypot(dz,dr)||1;return[e/l*dz/k2,m/l*dz/k2,dr/k2]},mid2=[(a[0]+b[0])/2,(a[1]+b[1])/2],na=sm?NN(a):NN(mid2),nb2=sm?NN(b):NN(mid2),l=Math.hypot(b[0]-a[0],b[1]-a[1])
           const Q=(q,z,nn,u)=>V(q[0]/mk+2048,2048-q[1]/mk,top+z*rh,nn[0],nn[1],nn[2],rc,u,wh+z*rh,rt),v0=Q(P(a,r0),z0,na,0);Q(P(b,r0),z0,nb2,l);Q(P(b,r1),z1,nb2,l);Q(P(a,r1),z1,na,0);idx.push(v0,v0+1,v0+2);if(r1>0)idx.push(v0,v0+2,v0+3)}}
-      if(fan[0][0]<1)capAt(clean,top,rc)}
+      if(fan[0][0]<1&&RS!=='globe')capAt(clean,top,rc)}
     else if(kind==='mansard'){clean.forEach((r,k)=>r.forEach((a,i)=>{const b=r[(i+1)%r.length],c=ins[k][(i+1)%r.length],d=ins[k][i],dx=ex(b.x)-ex(a.x),dy=ny(b.y)-ny(a.y),l=Math.hypot(dx,dy)||1,v=[.69*dy/l,-.69*dx/l,.72]
         const al=q=>((ex(q.x)-ex(a.x))*dx+(ny(q.y)-ny(a.y))*dy)/l,v0=V(a.x,a.y,top,...v,rc,0,wh,.1);V(b.x,b.y,top,...v,rc,l,wh,.1);V(c.x,c.y,top+rh,...v,rc,al(c),wh+rh,.1);V(d.x,d.y,top+rh,...v,rc,al(d),wh+rh,.1);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}));capAt(ins,top+rh,rc.map(v=>v*.93+12))}
     else capAt(clean,top,rc)
@@ -469,6 +476,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   const CAR=[[232,62,52],[46,134,222],[255,255,255],[255,200,40],[60,60,84],[96,190,110],[236,130,50],[150,190,220]]
   const lampL=[],XYZ=(px,py,h)=>{const la=latOf((y+py/4096)/n),lo=lonOf((x+px/4096)/n),cl=Math.cos(la),r=R+h;return[cl*Math.cos(lo)*r-cen[0],Math.sin(la)*r-cen[1],-cl*Math.sin(lo)*r-cen[2]]},lampAt=(px,py,h)=>lampL.push(...XYZ(px,py,h))
   // things on the pavement: benches, bins, planters, post boxes, signs, hydrants, bollards
+  const many=(c,n)=>{let k=0;if(ST)for(const f of ST)if(f.c===c&&++k>=n)return true;return false},realProps=many('bench',12),realLamps=many('street_lamp',15)
   let props=0;const prop=(px,py,an,ux,uy,h,h2)=>{if(props>380||near(px,py)||px<0||py<0||px>=4096||py>=4096)return;const g0=gh(px,py),P=(a,b)=>[px+ux*a+uy*b,py+uy*a-ux*b];props++
     if(h<.16){crate(...P(0,0),g0+.42,1.7,.46,.08,[186,112,62],an);crate(...P(0,.24),g0+.62,1.7,.07,.38,[186,112,62],an);for(const s of[-.65,.65])crate(...P(s,0),g0,.09,.42,.44,[74,72,100],an);if(h2>.4){crate(...P(1.35,0),g0,.42,.42,.8,[52,150,110],an);crate(...P(1.35,0),g0+.8,.48,.48,.08,[40,110,86],an)}}
     else if(h<.30){crate(...P(0,0),g0,1.5,.6,.5,[214,150,110],an,[120,84,60]);for(let i=0;i<5;i++)crate(...P(-.55+i*.28,(i%2-.5)*.2),g0+.48,.2,.2,.2+.12*hash(i,h*99),[[255,92,120],[255,206,60],[255,255,255],[200,120,240],[96,186,84]][(i+h2*50|0)%5],an+i)}
@@ -479,14 +487,58 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     else if(h<.90)for(let i=0;i<3;i++){const s=.5+.35*hash(i,h*77);crate(...P(i*.8-.8,.25),g0-.1,.9*s,.8*s,1.05*s,[86,172,78],an+i,[118,204,96])}}
   if(nb>.08)for(const f of T.transportation||[]){if(f.t!==2||!/^(minor|tertiary|secondary)$/.test(f.p.class)||f.p.brunnel)continue;const rw=ROAD[f.p.class][0]*.55
     for(const g of f.g){let acc=hash(Math.round(g[0].x),Math.round(g[0].y))*20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.5)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=19){const px=a.x+ux*acc,py=a.y+uy*acc;if(px<0||py<0||px>=4096||py>=4096||near(px,py))continue;const h=hash(Math.round(px),Math.round(py)),an=Math.atan2(-uy,ux),sd=h*100%1>.5?1:-1,k=kk++
-        if(k%2===0&&lamps<420){lamps++;const lx=px+uy*(rw+1),ly=py-ux*(rw+1),g0=gh(lx,ly);crate(lx,ly,g0-.3,.14,.14,5.2,[120,116,146]);kind0=.2;crate(lx-uy*.7,ly+ux*.7,g0+4.8,.34,1.3,.16,[255,240,170],an);kind0=0;lampAt(lx-uy*.7,ly+ux*.7,g0+4.75)}
-        else if(k%2)prop(px+uy*(rw+1.1),py-ux*(rw+1.1),an,ux,uy,hash(Math.round(py),Math.round(px)+3),h)
+        if(k%2===0&&lamps<420&&!realLamps){lamps++;const lx=px+uy*(rw+1),ly=py-ux*(rw+1),g0=gh(lx,ly);crate(lx,ly,g0-.3,.14,.14,5.2,[120,116,146]);kind0=.2;crate(lx-uy*.7,ly+ux*.7,g0+4.8,.34,1.3,.16,[255,240,170],an);kind0=0;lampAt(lx-uy*.7,ly+ux*.7,g0+4.75)}
+        else if(k%2&&!realProps)prop(px+uy*(rw+1.1),py-ux*(rw+1.1),an,ux,uy,hash(Math.round(py),Math.round(px)+3),h)
 }acc-=l}}}
   for(const f of T.poi||[]){const q=f.g[0][0],k=f.p.subclass,h=hash(Math.round(q.x),Math.round(q.y)),a=h*3.1;if(q.x<0||q.y<0||q.x>=4096||q.y>=4096||near(q.x,q.y))continue;const g0=gh(q.x,q.y)
     if(k==='bus_stop'){crate(q.x,q.y,g0-.3,3.4,.12,2.7,[127,208,236],a);crate(q.x,q.y,g0+2.4,3.8,1.7,.16,[255,200,40],a);crate(q.x+2.6/mk,q.y,g0-.2,.12,.12,2.9,[90,86,120]);crate(q.x+2.6/mk,q.y,g0+2.6,.1,.75,.75,[31,107,224],a)}
     else if(k==='playground'){crate(q.x,q.y,g0-.2,1.5,1.5,1.7,[255,200,40],a,[232,62,52]);for(const s of[-1,1])crate(q.x+s*3.4/mk,q.y+2/mk,g0-.2,.14,.14,2.5,[232,62,52]);crate(q.x,q.y+2/mk,g0+2.2,6.9,.16,.16,[46,134,222]);for(const s of[-1,1])crate(q.x+s*1.5/mk,q.y+2/mk,g0+.45,.6,.3,.08,[255,140,40]);for(let i=0;i<5;i++)crate(q.x+(1.1+i*.55)/mk,q.y,g0-.2,.56,.7,1.55-i*.3,[96,190,240])}
     else if(k==='drinking_water'||k==='fountain'){crate(q.x,q.y,g0-.2,k==='fountain'?3:.5,k==='fountain'?3:.4,k==='fountain'?.7:1.25,k==='fountain'?[226,214,240]:[46,134,222],a,k==='fountain'?[28,180,245]:[46,134,222]);if(k==='fountain')crate(q.x,q.y,g0,.6,.6,1.6,[240,232,250],a,[150,220,255])}
     else if(k==='memorial'||k==='monument'||k==='wayside_cross'){crate(q.x,q.y,g0-.3,1.7,1.7,.8,[214,202,220],a);crate(q.x,q.y,g0+.5,.8,.8,2.3,[240,230,214],a)}}
+
+  // the real small things, each where the map has it
+  const wood=[];if(ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk}),IN=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096&&!near(q.x,q.y)
+    // a bar between two points in space
+    const bar=(p,h0,q,h1,w,c)=>{idx=fine[blk(Math.max(1,Math.min(4095,(p.x+q.x)/2)),Math.max(1,Math.min(4095,(p.y+q.y)/2)))];let d=[(q.x-p.x)*mk,(p.y-q.y)*mk,h1-h0];const l=Math.hypot(...d);if(l<.01)return;d=d.map(v=>v/l);const g=Math.hypot(d[0],d[1]),a=g>.02?[d[1]/g,-d[0]/g,0]:[1,0,0],e=[a[1]*d[2]-a[2]*d[1],a[2]*d[0]-a[0]*d[2],a[0]*d[1]-a[1]*d[0]]
+      for(const[n,s]of[[a,e],[e,a.map(v=>-v)],[a.map(v=>-v),e.map(v=>-v)],[e.map(v=>-v),a]]){const P=(o,h,k)=>V(o.x+(n[0]+s[0]*k)*w/2/mk,o.y-(n[1]+s[1]*k)*w/2/mk,h+(n[2]+s[2]*k)*w/2,n[0],n[1],n[2],c,0,0,0),v0=P(p,h0,-1);P(q,h1,-1);P(q,h1,1);P(p,h0,1);const x=[d[1]*s[2]-d[2]*s[1],d[2]*s[0]-d[0]*s[2],d[0]*s[1]-d[1]*s[0]];x[0]*n[0]+x[1]*n[1]+x[2]*n[2]>0?idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3):idx.push(v0,v0+2,v0+1,v0,v0+3,v0+2)}}
+    const round=(q,r,h0,h1,wc,o={})=>{const a=[];for(let i=0;i<=14;i++)a.push(M(q,Math.cos(i%14/14*6.2832)*r,Math.sin(i%14/14*6.2832)*r));building([a],{ov:1,syn:1,part:1,wm:'plain',render_min_height:h0,render_height:h1,wc,rc:wc,...o})}
+    const steel=[150,156,164],GN=REG?.k,seen=new Set();let bars=0
+    // which way a pole or a tower looks: along its line
+    const dirs=new Map(),kk2=q=>Math.round(q.x/6)+','+Math.round(q.y/6),ends=new Map();for(const f of ST)if(f.t===1&&(f.c==='power_tower'||f.c==='power_pole'))ends.set(kk2(f.g[0][0]),f.c)
+    for(const f of ST)if(f.c==='power_line'||f.c==='minor_line'){const big=f.c==='power_line',H=big?27:7.6,arms=big?[[-7,H-8],[7,H-8],[-4.5,H-1],[4.5,H-1]]:[[-.8,H],[0,H+.35],[.8,H]]
+      for(const g of f.g)for(let i=1;i<g.length;i++){const p=g[i-1],q=g[i],E=(q.x-p.x)*mk,N=(p.y-q.y)*mk,l=Math.hypot(E,N);if(l<4)continue;const s=[N/l,-E/l];for(const o of[p,q])dirs.set(kk2(o),s);const m={x:(p.x+q.x)/2,y:(p.y+q.y)/2};if(!IN(m)||l>700||bars>(low?700:1800))continue
+        const a0=gh(p.x,p.y),a1=gh(q.x,q.y),sag=Math.min(l*(big?.028:.014),big?9:1.1),n=low?3:5;for(const[o,h]of arms){for(let k=0;k<n;k++){const A=k/n,B2=(k+1)/n,at=u=>[{x:M(p,s[0]*o,s[1]*o).x+(q.x-p.x)*u,y:M(p,s[0]*o,s[1]*o).y+(q.y-p.y)*u},a0+(a1-a0)*u+h-sag*4*u*(1-u)],[P,h0]=at(A),[Q,h1]=at(B2);bar(P,h0,Q,h1,big?.10:.05,[92,94,102]);bars++}}}}
+    let small=0;for(const f of ST){const q=f.g[0]?.[0];if(!q)continue;const pt=f.t===1,g0=pt?gh(Math.max(0,Math.min(4095,q.x)),Math.max(0,Math.min(4095,q.y))):0
+      if(pt){if(!IN(q))continue;const s=dirs.get(kk2(q))||[1,0],an=Math.atan2(s[1],s[0])
+        if(f.c==='tree'){if(wood.length<(low?500:1600))wood.push([q.x,q.y,/needle/.test(f.s.leaf_type)?1:0,+f.s.height||0])}
+        else if(f.c==='power_pole'){const w=/wood/.test(f.s.material)||GN==='us'||GN==='brick';crate(q.x,q.y,g0-.4,.26,.26,8.5,w?[118,92,70]:[186,182,174]);crate(q.x,q.y,g0+7.5,2,.12,.14,w?[104,82,62]:[120,122,130],an)}
+        else if(f.c==='power_tower'){const H=30,b2=3,P=(a,c,h)=>[M(q,s[0]*a-s[1]*c,s[1]*a+s[0]*c),g0+h];for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){bar(...P(u*b2,v*b2,-.5),...P(u*.55,v*.55,18),.26,steel);bar(...P(u*.55,v*.55,18),...P(0,0,H+2),.2,steel)}
+          for(const[h,w]of[[4,2.45],[9,1.75],[14,1.1]]){const c=[[-w,-w],[w,-w],[w,w],[-w,w]];for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];bar(...P(...a,h),...P(...b,h),.14,steel);if(!low)bar(...P(...a,h),...P(b[0]*.7,b[1]*.7,h+4.6),.12,steel)}}
+          for(const[h,w]of[[20.5,7.4],[27.5,4.9]]){bar(...P(-w,0,h),...P(w,0,h),.24,steel);for(const u of[-1,1])bar(...P(u*w,0,h),...P(0,0,h+2.2),.16,steel)}}
+        else if(f.c==='generator'&&/wind/.test(f.s['generator:source']||f.s['generator:method']||'')||/wind/.test(f.s['generator:method']||'')){const H=f.h||95,white=[244,246,248],yaw=.6,u=[Math.cos(yaw),Math.sin(yaw)];round(q,2.1,0,H*.5,white);round(q,1.6,H*.5,H,white);crate(q.x,q.y,g0+H-1.6,3.4,9,3.4,white,yaw);const hub=M(q,u[1]*5.4,-u[0]*5.4),h=g0+H,ph=hash(Math.round(q.x),Math.round(q.y))*2;for(let i=0;i<3;i++){const a=ph+i*2.0944,L=H*.46,at=(k)=>[M(hub,u[0]*Math.cos(a)*L*k,u[1]*Math.cos(a)*L*k),h+Math.sin(a)*L*k];bar(...at(0),...at(.45),2.1,white);bar(...at(.45),...at(1),1.0,white)}}
+        else if(f.c==='water_tower'){const w=[222,230,234];if(GN==='central'||GN==='east'){round(q,1.5,0,26,w);round(q,4.6,25,34.4,w,{rs:'globe',rhh:9.3})}else{const H=f.h||30;round(q,H*.12,0,H*.62,[214,206,192]);round(q,H*.26,H*.6,H,[226,220,208],{rs:'cone',rhh:2.2})}}
+        else if(f.c==='cooling'||f.c==='cooling_tower')round(q,28,0,f.h||90,[206,204,200])
+        else if(f.c==='chimney'){const H=f.h||45;round(q,Math.max(1.2,H*.03),0,H*.8,[186,116,92]);round(q,Math.max(1,H*.026),H*.8,H,[214,206,200])}
+        else if(f.c==='silo'||f.c==='storage_tank')round(q,3.4,0,f.h||(f.c==='silo'?14:9),[206,210,214],{rs:'cone',rhh:1.4})
+        else if(/observation/.test(f.c)){const H=f.h||18;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]])bar(M(q,a*2.2,c*2.2),g0-.3,M(q,a*1.4,c*1.4),g0+H,.3,[142,104,72]);crate(q.x,q.y,g0+H,4,4,.25,[160,120,84]);crate(q.x,q.y,g0+H+2.3,4.6,4.6,.3,[116,82,60]);for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]])bar(M(q,a*1.7,c*1.7),g0+H,M(q,a*1.7,c*1.7),g0+H+2.4,.16,[142,104,72])}
+        else if(f.c==='communication_tower'||f.c==='mobile_phone_tower'&&/mast|tower/.test(f.s.man_made||'')){const H=f.h||(f.c==='communication_tower'?55:34);if(seen.has(kk2(q)))continue;seen.add(kk2(q));for(let i=0;i<7;i++){const c=i%2?[240,240,240]:[206,62,50],r=k=>1.5*(1-k*.75);for(let j=0;j<3;j++){const a=j*2.0944,p=k=>[M(q,Math.cos(a)*r(k),Math.sin(a)*r(k)),g0+H*k];bar(...p(i/7),...p((i+1)/7),.2,c)}}for(let j=0;j<3;j++){const a=j*2.0944+.5;crate(M(q,Math.cos(a)*1.1,0).x,M(q,0,Math.sin(a)*1.1).y,g0+H*.88,.35,.2,2.2,[236,238,240],a)}}
+        else if(small<(low?500:1500)){const a=hash(Math.round(q.x),Math.round(q.y))*3.1;small++
+          if(f.c==='street_lamp'){crate(q.x,q.y,g0-.3,.14,.14,5.2,[110,112,122]);kind0=.2;crate(q.x,q.y,g0+4.8,.9,.34,.16,[255,240,190],a);kind0=0;if(lampL.length<1500)lampAt(q.x,q.y,g0+4.75)}
+          else if(f.c==='bench'){crate(q.x,q.y,g0+.4,1.7,.46,.08,[150,104,66],a);crate(q.x,q.y,g0,1.4,.12,.4,[84,84,92],a);const o=M(q,-Math.sin(a)*.24,Math.cos(a)*.24);crate(o.x,o.y,g0+.55,1.7,.06,.36,[150,104,66],a)}
+          else if(f.c==='waste_basket')crate(q.x,q.y,g0,.4,.4,.85,[74,96,82],a,[52,66,58])
+          else if(f.c==='fire_hydrant'){crate(q.x,q.y,g0,.24,.24,.8,[196,48,40]);crate(q.x,q.y,g0+.5,.44,.12,.12,[196,48,40],a)}
+          else if(f.c==='post_box')crate(q.x,q.y,g0,.5,.42,1.25,GN==='brick'||GN==='central'||GN==='japan'?[200,40,34]:GN==='us'?[44,78,140]:[240,190,30],a)}}
+      else if(f.c==='tree_row')for(const g of f.g){let acc=2;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;for(;acc<l;acc+=8.5){const p={x:a.x+(b.x-a.x)*acc/l,y:a.y+(b.y-a.y)*acc/l};if(IN(p)&&wood.length<(low?700:2200))wood.push([p.x,p.y,/needle/.test(f.s.leaf_type)?1:0,0])}acc-=l}}
+      else if(/wall|fence|hedge/.test(f.c)){const cw=f.c==='city_wall',[w,h,c,tc]=cw?[2.2,f.h||8,[204,188,156],[190,174,144]]:f.c==='hedge'?[1.1,Math.min(3.5,f.h||1.8),[84,136,52],[112,164,68]]:f.c==='fence'?[.07,Math.min(3,f.h||+f.s.height||1.3),/wood/.test(f.s.fence_type||f.s.material)?[158,122,86]:[132,142,140]]:[.4,Math.min(6,f.h||+f.s.height||1.6),/brick/.test(f.s.material||'')?[164,98,76]:[190,180,160]]
+        for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.3)continue;const n=Math.max(1,Math.ceil(l/(f.c==='fence'?2.6:f.c==='hedge'?1.6:low?6:4))),an=Math.atan2(a.y-b.y,b.x-a.x);for(let k=0;k<n;k++){const p={x:a.x+(b.x-a.x)*(k+.5)/n,y:a.y+(b.y-a.y)*(k+.5)/n};if(!IN(p)||small>(low?1600:5200))continue;small++;const z0=gh(p.x,p.y)
+            if(f.c==='fence'){const e={x:a.x+(b.x-a.x)*k/n,y:a.y+(b.y-a.y)*k/n};crate(e.x,e.y,gh(e.x,e.y)-.3,.1,.1,h+.4,c);for(const r of[.45,.95])crate(p.x,p.y,z0+h*r-.08,l/n,.05,.1,c,an)}
+            else{const v=f.c==='hedge'?hash(k,Math.round(p.x)):.5,q=t=>t&&t.map(e=>e*(.86+.28*v));crate(p.x,p.y,z0-.6,l/n+(f.c==='hedge'?.5:.05),w*(.8+.4*v),h*(f.c==='hedge'?.86+.28*v:1)+.6,q(c),an+(f.c==='hedge'?(v-.5)*.5:0),q(tc||c));if(cw)for(let j=0;j<4;j++){const e={x:a.x+(b.x-a.x)*(k+(j+.25)/4)/n,y:a.y+(b.y-a.y)*(k+(j+.25)/4)/n};crate(e.x,e.y,z0+h,l/n/8,w,1,c,an)}}}}}
+      else if(f.c==='pitch'&&f.t===3){const g=f.g[0].map(p=>[p.x*mk,-p.y*mk]),B2=obox(g);if(!B2)continue;const c={x:B2.c[0]/mk,y:-B2.c[1]/mk},L=B2.L-1,W=B2.W-1,sp=f.s.sport||'';if(!IN(c)||L<5||W<3)continue;const P=(s,t)=>({x:(B2.c[0]+B2.u[0]*s+B2.v[0]*t)/mk,y:-(B2.c[1]+B2.u[1]*s+B2.v[1]*t)/mk}),hh=p=>gh(Math.max(0,Math.min(4095,p.x)),Math.max(0,Math.min(4095,p.y))),wt=[248,248,244]
+        const ln=(s0,t0,s1,t1)=>{const n=Math.max(1,Math.ceil(Math.hypot(s1-s0,t1-t0)/9));for(let i=0;i<n;i++){const p=P(s0+(s1-s0)*i/n,t0+(t1-t0)*i/n),q=P(s0+(s1-s0)*(i+1)/n,t0+(t1-t0)*(i+1)/n);bar(p,hh(p)+.03,q,hh(q)+.03,.14,wt)}},rect=(a,b,c2,d)=>{ln(a,b,c2,b);ln(c2,b,c2,d);ln(c2,d,a,d);ln(a,d,a,b)}
+        const post=(s,t,h)=>{const p=P(s,t);bar(p,hh(p)-.2,p,hh(p)+h,.12,wt)},goal=(s,w,h)=>{post(s,-w,h);post(s,w,h);const a=P(s,-w),b=P(s,w);bar(a,hh(a)+h,b,hh(b)+h,.12,wt)}
+        if(/soccer|football|handball|multi/.test(sp)||!sp&&L>35){rect(-L,-W,L,W);ln(0,-W,0,W);const r=Math.min(9.15,W*.3);for(let i=0;i<16;i++){const a=i/16*6.2832,b=(i+1)/16*6.2832;ln(Math.cos(a)*r,Math.sin(a)*r,Math.cos(b)*r,Math.sin(b)*r)}const bx=Math.min(16.5,L*.32),bw=Math.min(20.1,W*.62);for(const s of[-1,1]){rect(s*L,-bw,s*(L-bx),bw);goal(s*L,Math.min(3.66,W*.2),L>35?2.44:2)}}
+        else if(/tennis/.test(sp)){const l=Math.min(11.9,L),w=Math.min(5.5,W);rect(-l,-w,l,w);ln(-l,-w*.75,l,-w*.75);ln(-l,w*.75,l,w*.75);for(const s of[-1,1])ln(s*l*.54,-w*.75,s*l*.54,w*.75);ln(-l*.54,0,l*.54,0);const a=P(0,-w-.4),b=P(0,w+.4);bar(a,hh(a)+.95,b,hh(b)+.95,.1,wt);post(0,-w-.4,1.05);post(0,w+.4,1.05)}
+        else if(/basketball/.test(sp)){rect(-L,-W,L,W);ln(0,-W,0,W);for(const s of[-1,1]){rect(s*L,-2.4,s*(L-5.8),2.4);const p=P(s*(L-.3),0),q=P(s*(L-1.3),0);bar(p,hh(p)-.2,p,hh(p)+3.1,.18,[90,94,104]);bar(p,hh(p)+3.1,q,hh(p)+3.3,.12,[90,94,104]);crate(q.x,q.y,hh(p)+2.9,.06,1.8,1.05,wt,Math.atan2(B2.u[1],B2.u[0]))}}}}}
 
   // bridges as raised decks you can fly under and stand on
   let bi=0
@@ -521,17 +573,21 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   line(pick('aeroway',null,2),0,60);const bp=pick('building');line(bp,0,5);fill(bp,0)
   for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);const wp=pick('water');line(wp,0,4);fill(wp,0)
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
+  if(ST){g.fillStyle='rgb(0,0,0)';g.fill(path(ST.filter(f=>f.c==='pitch'&&f.t===3)))}
   const md=g.getImageData(0,0,MS,MS).data,la=Math.abs(cla*57.3),cl=climate(cla*57.3,clo*57.3),dry=cl[0]>212&&cl[1]>170&&cl[2]>112&&cl[2]<150
   // trees where the picture shows trees
   // tinted or leafless pictures show no green at all: then the map decides alone
   let gr=0;if(EY)for(let j=4;j<4096;j+=32)for(let i=4;i<4096;i+=32)gr+=leafy(EY.at(i,j),EY.sat)?1:0
   if(EY&&(EY.sat||gr>650))for(let j=0;j<MS;j++)for(let i=0;i<MS;i++){const o=(j*MS+i)*4,v=md[o];if(!v||T.vil&&v===200||v===215||v===222)continue;const c=EY.at((i+.5)*8,(j+.5)*8);if(blank(c))continue;const t=leafy(c,EY.sat);if(EY.sat){if(t&&v<230)md[o]=236;else if(!t&&v<=95)md[o]=v*.55}else md[o]=t?(v>250?255:240):v>250?110:Math.min(v,v===170?22:5)}
+  // a tree the map knows stands exactly there, so nothing is planted by chance around it
+  for(const[X,Y]of wood){const r=Math.ceil(6*m2),a=X*k|0,b=Y*k|0;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const u=a+i,v=b+j;if(u>=0&&v>=0&&u<MS&&v<MS)md[(v*MS+u)*4]=0}}
   const G=Math.round(4096*mk/6.6),cand=[]
   for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=hash(x*G+i,y*G+j),b=hash(y*G+j+99,x*G+i),px=(i+.15+a*.7)/G,py=(j+.15+b*.7)/G,v=md[((py*MS|0)*MS+(px*MS|0))*4]
     if(hash(i*7+x,j*13+y)*(dry&&v<200?1400:v>250?300:T.vil&&v===200?1150:v>150?480:900)<v&&!near(px*4096,py*4096))cand.push([px*4096,py*4096,a,b,v])}
   for(let i=cand.length-1;i>0;i--){const j=hash(i,x)*(i+1)|0,t=cand[i];cand[i]=cand[j];cand[j]=t} // shuffled, so any first part of the list is an even thinning
   const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.35,1/Math.sqrt(keep)),out=Array.from({length:7},()=>[]),cols=Array.from({length:7},()=>[]);let n1=0
-  for(const[px,py,a,b,v]of cand){if(n1++>=maxTrees)break
+  for(let i=0;i<wood.length;i++){const[X,Y,t,h]=wood[i];cand.unshift([X,Y,h?Math.min(1,h/22):hash(Math.round(X),Math.round(Y)),hash(Math.round(Y),Math.round(X)),160,t+1])}
+  for(const[px,py,a,b,v,fix]of cand){if(n1++>=maxTrees)break
     const gz=gh(px,py),hr=gz/EX;if(hr>2300&&la>30||hr>3800)continue
     // 0 leafy, 1 conifer, 2 palm, 3 poplar or cypress, 4 umbrella thorn, 5 bush, 6 cactus
     const q=hash(px|0,py|0),w=v>250,sav=la<23&&!w&&cl[0]>150,med=la>=30&&la<44.5&&(clo*57.3>-12&&clo*57.3<40||clo*57.3<-114);let ty=0
@@ -539,7 +595,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     else if(dry)ty=clo<-.5?q<.55?6:5:q<.35?2:5
     else if(la<24)ty=sav?q<.62?4:5:q<.28?2:0
     else if(la>57)ty=q<.78?1:q<.93?0:5
-    else{const pine=w?.10+.85*ss(500,1050,hr)+(la>50?.18:0):.05+.4*ss(500,1000,hr);ty=q<pine?1:v===170&&q>.80||med&&q>.76?3:q>.93&&!w?5:0}
+    else{const pine=w?.10+.85*ss(500,1050,hr)+(la>50?.18:0):.05+.4*ss(500,1000,hr);ty=fix?fix===2?1:0:q<pine?1:v===170&&q>.80||med&&q>.76?3:q>.93&&!w?5:0}
     const my=(y+py/4096)/n,mx=(x+px/4096)/n,d=dirOf(latOf(my),lonOf(mx)),r=R+gz-.15
     const s0=ty===5?v===222?2.1:2.2+a*2:ty===6?3.2+a*2.5:ty===3?15+a*9:ty===4?8+a*4:v===215?5:(5.5+a*5)*(w?Math.max(1.25,big)*(ty===1?1.95:1.72):T.vil&&v===200?.85:Math.min(big,1.2)*(ty===1?1.6:1.42))
     out[ty].push(d[0]*r-cen[0],d[1]*r-cen[1],d[2]*r-cen[2],s0)

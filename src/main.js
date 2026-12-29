@@ -32,7 +32,7 @@ for(const k of['land','lakes','borders','ice'])world[k]=world[k].flatMap(a=>{let
 const Q=new URLSearchParams(location.search)
 const TOUCH=matchMedia('(pointer:coarse)').matches||Q.has('touch')
 const LOW=Q.get('q')==='low'||(TOUCH&&Q.get('q')!=='high')
-const CFG={ov:Q.get('ov')??undefined,tilejson:Q.get('tilejson')||'https://tiles.openfreemap.org/planet',elev:Q.get('elev')||'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',search:'https://photon.komoot.io/api/'}
+const CFG={ov:Q.get('ov')??undefined,ba:Q.get('ba')??undefined,tilejson:Q.get('tilejson')||'https://tiles.openfreemap.org/planet',elev:Q.get('elev')||'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',search:'https://photon.komoot.io/api/'}
 const G=LOW?{K:1.35,S:384,zmax:20,detail:1500,small:240,trees:13000,far:1700,nodes:230,dpr:2,clouds:150}:{K:1.8,S:512,zmax:21,detail:3300,small:460,trees:52000,far:5200,nodes:480,dpr:2,clouds:420}
 // mesh cells per ground tile: the height data has about 26 m between points, finer cells would only cost time
 const Nz=z=>z>=19?4:z>=17?8:z>=16?16:LOW?24:32
@@ -270,8 +270,8 @@ const markList=[...markInfo,...ARENAS].map(m=>{const b=m.arena?[m.arena.W/2+4,m.
 const inSec=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(s,ms))])
 const landOf=o=>o.land??=countryAt(latOf((o.y+.5)/16384)/DEG,lonOf((o.x+.5)/16384)/DEG)||''
 // Overture keeps only its newest two releases, so ask which one is there
-const OVB='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';async function findOverture(){if(CFG.ov!=null)return;try{const r=await fetch(OVB+'?list-type=2&prefix=tiles/&delimiter=/'),v=[...(await r.text()).matchAll(/<Prefix>tiles\/([^<\/]+)\//g)].map(m=>m[1]).sort().pop();CFG.ov=v?OVB+'tiles/'+v+'/buildings.pmtiles':''}catch(e){CFG.ov=''}}
-async function connect(){const fo=inSec(findOverture(),3000);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
+const OVB='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';async function findOverture(){if(CFG.ov!=null)return;try{const r=await fetch(OVB+'?list-type=2&prefix=tiles/&delimiter=/'),v=[...(await r.text()).matchAll(/<Prefix>tiles\/([^<\/]+)\//g)].map(m=>m[1]).sort().pop();CFG.ov=v?OVB+'tiles/'+v+'/buildings.pmtiles':'';CFG.ba??=v?OVB+'tiles/'+v+'/base.pmtiles':''}catch(e){CFG.ov=''}}
+async function connect(){const fo=inSec(findOverture(),3000);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
   if(!ready){init('');ready=true}
   for(let k=0;;k++)try{const r=await fetch(CFG.tilejson);if(!r.ok)throw r.status;const t=(await r.json()).tiles[0];await fo;init(t);if(CFG.ov==null)findOverture().then(()=>init(t));CFG.tiles=t;return}catch(e){if(k>0)$('#net').hidden=false;await new Promise(s=>setTimeout(s,3000))}}
 
@@ -322,7 +322,7 @@ function stream(now){
   for(const o of pieces)o.mesh.visible=false;pieces=[];visit(0,0,0,null);covered=want.length===0&&!pieces.length?covered+1:0
   for(const n of nodes.values())if(n.mesh)n.mesh.visible=false
   for(const n of shown)n.mesh.visible=true
-  SAT.step(shown,pieces,isReal());if(PH.on){mode==='fly'?PH.tick():PH.close()}want.sort((a,b)=>a.pr-b.pr)
+  SAT.step(shown,pieces,isReal());document.body.classList.toggle('real',isReal());if(PH.on){mode==='fly'?PH.tick():PH.close()}want.sort((a,b)=>a.pr-b.pr)
   for(const n of want){if(run('node',n.z,n.x,n.y,{N:Nz(n.z),S:G.S,pol:CM.on},r=>{if(nodes.get(n.key)===n)inbox.push([n,r])},()=>{n.st=0;n.retry=performance.now()+4000}))n.st=1}
   if(nodes.size>G.nodes){const a=[...nodes.values()].filter(n=>n.st!==1&&n.used<tick-12&&n.z>2).sort((a,b)=>a.used-b.used);for(let i=0;i<Math.min(a.length,nodes.size-G.nodes,40);i++)dropNode(a[i])}}
 function groundAt(la,lo){const mx=((mxOf(lo)%1)+1)%1,my=myOf(la);for(let z=G.zmax;z>=0;z--){const n2=2**z,x=Math.floor(mx*n2),y=Math.floor(my*n2),n=nodes.get(keyOf(z,x,y));if(!n||n.st!==2)continue
@@ -858,7 +858,7 @@ const DS=makeDiscover({flowers:()=>FLW.near(DS_head()),falls:FL.list,goFall:n=>{
   project:(la,lo,h)=>{const d=add(mul(dirOf(la,lo),R+h),camPos,-1);if(dot(d,camLook)<=0||camAlt>8000&&len(d)>Math.sqrt(2*R*camAlt)*.97)return null;const v=V3(d).project(cam);return{x:(v.x+1)/2*VW,y:(1-v.y)/2*VH}}})
 const DS_head=()=>{const B=basisOf(S.lat,S.lon),f=DR.on?DR.F||S.f:S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))}
 const lookFree=()=>mode==='fly'&&!RC.on&&!S.auto&&!S.globe&&!MP.big&&ready&&PANELS.every(q=>$(q).hidden)&&realm==='world'
-$('#bFinds').onclick=()=>{openPanel('#finds');DS.album()};$('#fClose').onclick=()=>closePanels();$('#bReal').onclick=()=>DS.unlock?.()
+$('#bFinds').onclick=()=>{openPanel('#finds');DS.album()};$('#fClose').onclick=()=>closePanels();$('#bAsk').onclick=e=>{const on=document.body.classList.toggle('ask');e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.blur();if(!on)PH.close()};$('#bReal').onclick=()=>DS.unlock?.()
 cv.addEventListener('pointerdown',()=>{if(document.pointerLockElement&&DS.aim)DS.openCard(DS.aim.q)})
 
 /* ===== the games ===== */

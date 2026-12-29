@@ -1,6 +1,6 @@
 # Real world data plan
 
-Goal: a world you recognise. The game stays a game, the map stays true. Every source was asked from the live page (docs/sources.html, sources2.html, sources3.html, sources4.html) on 2026-12-29.
+Goal: a world you recognise. The game stays a game, the map stays true. The data builds the world itself: you should recognise a place by looking at it. Links, photos and name cards are not the goal of the realistic view, they wait behind one "?" button. Every source was asked from the live page (docs/sources.html, sources2.html, sources3.html, sources4.html, sources5.html) on 2026-12-29.
 
 ## Sources and rating
 
@@ -15,7 +15,7 @@ Goal: a world you recognise. The game stays a game, the map stays true. Every so
 | Wikipedia, Wikidata | stories and numbers | world | no | 4 | in |
 | Panoramax | street photos | best in France, some in Hungary | no | 3 | in |
 | Mapillary | street photos | world | free token | 4 | next |
-| Overture base | single trees, benches, power poles, land cover | world | no | 4 | next, about 1 MB a tile |
+| Overture base | single trees, tree rows, hedges, walls, fences, power lines, wind turbines, water towers, masts, lamps, benches, pitches | world | no | 5 | in, too big for phones in the centre of big cities |
 | Windy webcams | live cameras | world | key for pictures | 3 | link only |
 | NASA city lights | night view | world | no | 3 | later |
 | USGS earthquakes, space station | live events to learn from | world | no | 3 | later |
@@ -28,8 +28,8 @@ Did not answer in the check: Slovakia, Poland, North Rhine-Westphalia, Croatia, 
 ## Work packages, one chat each
 
 1. Check on the real map: Veszprem castle, Budapest, Paris, a US suburb, a village without data. Fix what looks wrong.
-2. Street photos: Mapillary token, more photos per spot, a "which direction was this taken" game.
-3. Street details: real trees, benches, lamps and power lines from Overture base, only near the player.
+2. Use street photos to build, not to show: wall colours and materials of real streets (Mapillary token, Panoramax).
+3. Street details for phones in big cities: the map file is about 6 MB there, so it needs a smaller way in.
 4. Landmarks without 3D parts: Potala, Himeji, Golden Temple, Borobudur, Karnak, Machu Picchu, Temple of Heaven, Djenne, Petra. Build by hand.
 5. Night and live world: city lights, earthquakes, space station as learning cards.
 6. Hungary first: more detail where the home county is. No open air photo of Hungary found yet.

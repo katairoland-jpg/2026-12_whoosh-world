@@ -42,6 +42,7 @@ Picture=Kép
 A nickname, not your full name=Becenév, ne a teljes neved
 Home area, open from the start=Otthon, már az elején nyitva
 Real photos=Igazi fotók
+What is around me?=Mi van körülöttem?
 Cologne Cathedral=Kölni dóm
 Milan Cathedral=Milánói dóm
 Florence Cathedral=Firenzei dóm

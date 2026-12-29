@@ -380,13 +380,15 @@ function offRoad(fs,mk,side=BESIDE){const N=40,k=N/4096,cells=Array.from({length
       for(let v=ci(Math.min(a.y,b.y)-w);v<=ci(Math.max(a.y,b.y)+w);v++)for(let u=ci(Math.min(a.x,b.x)-w);u<=ci(Math.max(a.x,b.x)+w);u++)cells[v*N+u].push(s)}}
   const hit=(x,y)=>{let m=null,md=0;for(const s of cells[ci(y)*N+ci(x)]){const dx=s[2]-s[0],dy=s[3]-s[1],t=Math.max(0,Math.min(1,((x-s[0])*dx+(y-s[1])*dy)/(dx*dx+dy*dy||1))),ex=x-s[0]-dx*t,ey=y-s[1]-dy*t,d=Math.hypot(ex,ey),in0=s[4]-d;if(in0>md){md=in0;m=[ex,ey,d,s,dx,dy]}}return m&&[m,md]}
   return(x,y,move)=>{const h=hit(x,y);if(!h)return[x,y];if(!move)return null;const[[ex,ey,d,s,dx,dy],by]=h;let ux=ex/d,uy=ey/d;if(d<1e-3){const l=Math.hypot(dx,dy)||1;ux=-dy/l;uy=dx/l}const q=[x+ux*(by+.3/mk),y+uy*(by+.3/mk)];return by*mk>6||hit(...q)?null:[...q,Math.atan2(-dy,dx)]}}
-// the roads and heights of the four squares beside this one, for bridges and ramps that cross the edge
-async function beside(T,x,y,mk,H){const n=16384,D=[[-1,0],[1,0],[0,-1],[0,1]];if(!(T.transportation||[]).length)return planSpans({T,sides:[],mk,gh:()=>0,wide:rwd,known:c=>ROAD[c]})
-  const S=(await Promise.all(D.map(async([ox,oy])=>{if(y+oy<0||y+oy>=n)return null;const X=(x+ox+n)%n;try{const t=await inTime(vectorTile(14,X,y+oy),6000);return t&&{T:t,ox,oy,H:null,X}}catch(e){return null}}))).filter(Boolean)
-  // heights beside us only where a bridge comes near
-  if(S.some(s=>(s.T.transportation||[]).some(f=>f.L))||T.transportation.some(f=>f.L))await Promise.all(S.map(async s=>{try{s.H=await inTime(heights(14,s.X,y+s.oy),6000)}catch(e){}}))
-  const gh=(px,py)=>{const ox=px<0?-1:px>4096?1:0,oy=ox?0:py<0?-1:py>4096?1:0,s=(ox||oy)&&S.find(s=>s.ox===ox&&s.oy===oy),h=s&&s.H||H;return h((x+px/4096)/n,(y+py/4096)/n)*EX}
-  return planSpans({T,sides:S,mk,gh,wide:rwd,known:c=>ROAD[c]})}
+// only the roads of a square, for bridges that come from far away. A collected square has no layers, so its bridges take them from the live map
+const nets=new LRU(60),netOf=(x,y)=>nets.get(x+'/'+y,()=>(async()=>{const r=await get(url(cfg.tiles,14,x,y)),b=r&&await r.arrayBuffer(),l=b?.byteLength&&new VectorTile(new PbfReader(new Uint8Array(b))).layers.transportation,a=[];if(l){const s=4096/l.extent;for(let i=0;i<l.length;i++){const f=l.feature(i);if(f.type!==2)continue;const p=f.properties;a.push(roadLen(withBox({class:p.class,brunnel:p.brunnel,layer:p.layer,oneway:p.oneway,ramp:p.ramp,service:p.service,subclass:p.subclass},2,f.loadGeometry().map(r=>r.map(q=>({x:q.x*s,y:q.y*s}))))))}}
+    const w=await collected(x,y);if(!w?.s){live({transportation:a});return a}
+    const own=streets(w),up=a.filter(f=>f.L&&f.p.layer>1);for(const f of own)if(f.L&&up.length){const g=f.g[0],q=g[g.length>>1],p=g[(g.length>>1)-1],mx=(q.x+p.x)/2,my=(q.y+p.y)/2;let m=9;for(const u of up)if(u.p.class===f.p.class)for(const r of u.g)for(let i=1;i<r.length;i++){const A=r[i-1],dx=r[i].x-A.x,dy=r[i].y-A.y,t=Math.max(0,Math.min(1,((mx-A.x)*dx+(my-A.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(A.x+dx*t-mx,A.y+dy*t-my);if(d<m){m=d;f.p.layer=u.p.layer}}}
+    return own.concat(a.filter(f=>!RD.test(f.p.class)))})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
+const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o}
+// the plan of all bridges and ramps in one square. detail() and roads() use the same one
+const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
+  return planSpans({mk,wide:rwd,known:c=>ROAD[c],load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(heights(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
 // usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
 const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
 // churches, palaces and public houses: tall arched windows, no shops and no flower boxes
@@ -414,7 +416,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
     if(ok>=P.length*.5)return true;if(m>9)return false;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
     for(const f of rdL)for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];if(Math.max(a.x,b.x)<x0||Math.min(a.x,b.x)>x1||Math.max(a.y,b.y)<y0||Math.min(a.y,b.y)>y1)continue;for(let t=.1;t<1;t+=.2)if(inRing(o,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return true}
     return false}
-  const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await beside(T,x,y,mk,H)
+  const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await bridges(x,y,mk)
   const ghost=x===9010
   let kind0=0 // what small boxes are made of: 0 plain, .2 shines at night
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
@@ -639,14 +641,17 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
       const w=rwd(f)*.55+.6,c=hex(ASPH[f.p.class]||ROAD[f.p.class][2]),edge=c.map(v=>v*.62),jit=(bi++%7)*.02
       // resample long pieces so they follow the curve
       const pts=[];for(let i=0;i<g.length-1;i++){const s=Math.max(1,Math.ceil((d[i+1]-d[i])/9));for(let k=0;k<s;k++)pts.push([g[i].x+(g[i+1].x-g[i].x)*k/s,g[i].y+(g[i+1].y-g[i].y)*k/s,d[i]+(d[i+1]-d[i])*k/s])}pts.push([a1.x,a1.y,L])
-      const top=pts.map(([px,py])=>topAt(px,py)-.2+jit)
+      const top=pts.map(([px,py,s])=>topAt(px,py,s)-.2+jit)
       let prev=null;idx=big9[blk(Math.max(0,Math.min(4095,mid.x)),Math.max(0,Math.min(4095,mid.y)))]
       for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
-        const[px,py]=pts[i],q=w/mk,lx=px+dy*q,ly=py-dx*q,rx=px-dy*q,ry=py+dx*q,t=top[i],u=t-1.1 // left, right
+        const[px,py]=pts[i],q=w/mk,lx=px+dy*q,ly=py-dx*q,rx=px-dy*q,ry=py+dx*q,t=top[i],u=t-1.1-Math.max(0,Math.min(3.6,(t-gh(px,py)-10)*.06)) // left, right, and a thicker beam high above a valley
         const s=[V(lx,ly,t,0,0,1,c,0,8,0),V(rx,ry,t,0,0,1,c,0,8,0),V(lx,ly,t+.5,dy,dx,.3,edge,0,8,0),V(lx,ly,u,dy,dx,0,edge,0,8,0),V(rx,ry,t+.5,-dy,-dx,.3,edge,0,8,0),V(rx,ry,u,-dy,-dx,0,edge,0,8,0),V(lx,ly,u,0,0,-1,edge,0,8,0),V(rx,ry,u,0,0,-1,edge,0,8,0)]
         if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7])
           solids.push({r:[[ex(prev.lx),ny(prev.ly),ex(prev.rx),ny(prev.ry),ex(rx),ny(ry),ex(lx),ny(ly)]],b:Math.min(u,prev.u),t:(t+prev.t)/2,deck:1})}
         prev={s,lx,ly,rx,ry,u,t,px,py}}}}
+  // pillars below every high deck
+  for(const[px,py,dir,h,g0,w]of SPN.piers()){const H1=h-1.2-g0;if(H1<3.2||near(px,py))continue;const a=Math.min(5.5,1.3+H1*.05),b=Math.min(w*1.5,11),c=[172,170,178];crate(px,py,g0-1.5,a,b,H1+1.5,c,-dir);crate(px,py,h-2.5,a+.8,Math.min(w*1.85,b+5),1.35,c,-dir)
+    const s=Math.sin(-dir),o=Math.cos(-dir);solids.push({r:[[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([i,j])=>[ex(px)+(i*a*o-j*b*s)/2,ny(py)+(i*a*s+j*b*o)/2])],b:-1e4,t:h-1.2})}
   // the ramps: earth walls with grass, the road lies on top
   if(SPN.any)for(const f of T.transportation||[]){if(f.t!==2||f.p.brunnel==='tunnel'||!ROAD[f.p.class]||f.p.class==='path')continue;const w=rwd(f)*.55+1.3,grass=[126,144,80],road=f.p.class==='rail'?[150,140,140]:hex(ASPH[f.p.class]||ROAD[f.p.class][2])
     for(const g of f.g){if(SPN.has(f,g))continue;for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.2)continue;const n=Math.max(1,Math.ceil(l/6)),dx=(b.x-a.x)*mk/l,dy=(b.y-a.y)*mk/l;let p=null
@@ -733,7 +738,7 @@ async function roads({x,y}){
   // how built-up each corner of the tile is
   const TG=20,town=new Float32Array(TG*TG);for(const f of T.building||[]){const i=Math.floor((f.x0+f.x1)/8192*TG),j=Math.floor((f.y0+f.y1)/8192*TG);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(i+a>=0&&j+b>=0&&i+a<TG&&j+b<TG)town[(j+b)*TG+i+a]+=1}
   const townAt=(px,py)=>town[Math.max(0,Math.min(TG-1,Math.floor(py/4096*TG)))*TG+Math.max(0,Math.min(TG-1,Math.floor(px/4096*TG)))]
-  const SPN=await beside(T,x,y,mk,H),use=[];for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c];if(f.t!==2||k===undefined||f.p.brunnel==='tunnel')continue;for(const g of f.g)if(g.length>1)use.push({f,g,c,k,half:rwd(f)*.55,deck:SPN.has(f,g),lost:f.L*mk>=14})}
+  const SPN=await bridges(x,y,mk),use=[];for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c];if(f.t!==2||k===undefined||f.p.brunnel==='tunnel')continue;for(const g of f.g)if(g.length>1)use.push({f,g,c,k,half:rwd(f)*.55,deck:SPN.has(f,g),lost:f.L*mk>=14})}
   // junctions: points where more than two road ends meet. The markings stop there
   const deg=new Map();for(const o of use)if(o.k>1)o.g.forEach((q,i)=>{const id=Math.round(q.x)*9000+Math.round(q.y);let a=deg.get(id);if(!a)deg.set(id,a=[]);a.push([o.k,o.half,i&&i<o.g.length-1?2:1])})
   const RP=[],RO=[0],RM=[],spots=[]
@@ -741,14 +746,14 @@ async function roads({x,y}){
     if(k>1)g.forEach((q,i)=>{const a=deg.get(Math.round(q.x)*9000+Math.round(q.y));if(!a||a.reduce((s,v)=>s+v[2],0)<3)return;let w=0,big=0;for(const v of a){if(v[1]>w)w=v[1];if(v[0]>=k)big+=v[2]}cut.push([ds[i],w+2.5,big>2?w+3:0])})
     if(o.lost&&!deck)continue // a bridge that only touches this square from outside
     // the same height as the bridge deck in detail()
-    const span=deck&&SPN.top(o.f,g),top=(px,py,lf)=>deck?span(px,py)+.02:gh(px,py)+lf
+    const span=deck&&SPN.top(o.f,g),top=(px,py,lf,s)=>deck?span(px,py,s)+.02:gh(px,py)+lf
     const at=[];for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],l=ds[i+1]-ds[i];if(l<.02)continue;const m=Math.max(1,Math.ceil(l/9));for(let q=0;q<m;q++)at.push([a.x+(b.x-a.x)*q/m,a.y+(b.y-a.y)*q/m,ds[i]+l*q/m])}at.push([g[g.length-1].x,g[g.length-1].y,L])
     let prev=null,run=[],rail=[null,null];const flush=()=>{if(run.length>1){for(const q of run)RP.push(ex(q[0]),ny(q[1]),q[2]);RO.push(RP.length/3);RM.push(half,k,deck?1:0,o.f.p.oneway?1:0)}run=[]}
     for(let i=0;i<at.length;i++){const[px,py,s]=at[i],lf=deck?0:SPN.lift(o.f,px,py);if(px<-24||py<-24||px>4120||py>4120){prev=null;rail=[null,null];flush();continue}
       const a=at[Math.max(0,i-1)],b=at[Math.min(at.length-1,i+1)],d1=[px-a[0],py-a[1]],d2=[b[0]-px,b[1]-py],l1=Math.hypot(...d1)||1,l2=Math.hypot(...d2)||1;let dx=(i?d1[0]/l1:0)+(i<at.length-1?d2[0]/l2:0),dy=(i?d1[1]/l1:0)+(i<at.length-1?d2[1]/l2:0);const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
       const mt=i&&i<at.length-1?Math.min(1.35,1/Math.max(.5,Math.abs(d1[0]/l1*dx+d1[1]/l1*dy))):1 // wider in a bend, so the ribbon keeps its width
       let e=1,c=1;for(const q of cut){const d=Math.abs(s-q[0]);e=Math.min(e,ss(q[1],q[1]+1.2,d));if(q[2])c=Math.min(c,ss(q[2],q[2]+1.2,d))}
-      const W=half/mk*mt,X=(half+1.5)/mk*mt,pt=o=>[px-dy*o,py+dx*o],h=top(px,py,lf),hh=q=>deck||lf>.15?h:gh(q[0],q[1])+lf,r=pt(W),q=pt(-W),r2=pt(X),q2=pt(-X),ln=(o.f.p.lanes&&k>2?o.f.p.oneway?Math.min(8,o.f.p.lanes):o.f.p.lanes>2?20+Math.min(10,o.f.p.lanes):0:o.f.p.oneway?k>5?3:k>3?2:1:0)+100*(o.f.p.surf||0)
+      const W=half/mk*mt,X=(half+1.5)/mk*mt,pt=o=>[px-dy*o,py+dx*o],h=top(px,py,lf,s),hh=q=>deck||lf>.15?h:gh(q[0],q[1])+lf,r=pt(W),q=pt(-W),r2=pt(X),q2=pt(-X),ln=(o.f.p.lanes&&k>2?o.f.p.oneway?Math.min(8,o.f.p.lanes):o.f.p.lanes>2?20+Math.min(10,o.f.p.lanes):0:o.f.p.oneway?k>5?3:k>3?2:1:0)+100*(o.f.p.surf||0)
       const v=[V(...q2,hh(q2),-half-1.5,s,half,0,e,c,k,ln),V(...q,hh(q),-half,s,half,0,e,c,k,ln),V(...r,hh(r),half,s,half,0,e,c,k,ln),V(...r2,hh(r2),half+1.5,s,half,0,e,c,k,ln),V(...q,hh(q),-half,s,half,1,e,c,k,ln),V(px,py,h,0,s,half,1,e,c,k,ln),V(...r,hh(r),half,s,half,1,e,c,k,ln)]
       if(prev){const p=prev;if(!deck)shoulder.push(p[0],p[1],v[1],p[0],v[1],v[0],p[2],p[3],v[3],p[2],v[3],v[2]);asphalt[k].push(p[4],p[5],v[5],p[4],v[5],v[4],p[5],p[6],v[6],p[5],v[6],v[5])}prev=v;run.push([px,py,h])
       if(px<0||py<0||px>4096||py>4096)continue

@@ -59,7 +59,12 @@ Beyond about 140 m (80 m on a phone) every tree in the real look is one flat car
 Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 
 ## Bridges and the roadside
-`src/spans.js` plans every bridge once, end to end, also across the edge of a map square (each square reads the roads of the four beside it). A bridge over a road or a railway gets 5.5 to 6.4 m of room, and the roads that lead to it climb a ramp of up to 75 m. Deck, ramp and road surface all ask this plan for their height.
+`src/spans.js` plans every bridge, and every map square finds the same heights by itself, so the pieces always meet:
+1. It follows a bridge from square to square until its real ends, up to 22 squares (Koroshegy, Millau, Oresund, Pontchartrain).
+2. The deck runs from end to end in one line. Where only bridges meet, high above the ground, their heights are balanced.
+3. A road, a railway or a lower bridge below gets 5.7 to 6.6 m of room. The map layer says which bridge is on top. The lift fades out along the roads, which gives the ramps.
+4. Larger networks (elevated roads through a whole city) ride at a fixed height for each layer.
+Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 

@@ -51,7 +51,8 @@ const G=LOW?[{K:1.35,S:384,zmax:20,detail:1500,small:240,trees:13000,far:1700,no
   {K:1.1,S:256,zmax:19,detail:700,small:160,trees:5000,far:1000,nodes:110,dpr:1.25,clouds:80,behind:.5,map:24,nw:1}][MEM.lv]:{K:1.8,S:512,zmax:21,detail:3300,small:460,trees:52000,far:5200,nodes:480,dpr:2,clouds:420,behind:1,map:90,nw:10}
 // mesh cells per ground tile: the height data has about 26 m between points, finer cells would only cost time
 const Nz=z=>z>=19?4:z>=17?8:z>=16?16:LOW?24:32
-const GEARS=[{n:'Stroll',v:24},{n:'Cruise',v:85},{n:'Jet',v:380},{n:'Rocket',v:2400}]
+// top speed in m/s along the lever: walking pace, stroll, cruise, jet, rocket. S.gear runs from -1 to 3 with everything in between. In the real world a stroll is slower, there you fly between houses
+const GEARV=[2.8,24,85,380,2400],gearV=()=>{const g=clamp(S.gear,-1,3)+1,i=Math.min(3,Math.floor(g)),v=j=>j===1&&realm==='world'?9.6:GEARV[j];return v(i)*Math.pow(v(i+1)/v(i),g-i)}
 const LAP=180,GLOBE_V=C/LAP,GLOBE_ALT=230000 // once around the planet in 3 minutes
 const $=s=>document.querySelector(s)
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mixn=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)}
@@ -480,7 +481,7 @@ const front=new THREE.Scene(),hero=makeHero(U);front.add(hero.root,streaks)
 const blobSh=new THREE.Mesh(new THREE.CircleGeometry(.5,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#2a2560',transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));scene.add(blobSh)
 
 /* ===== input ===== */
-const K={},In={fx:0,fy:0,yaw:0,up:0,boost:false,jump:false,down:false};let mode='menu',drag=null
+const K={},In={fx:0,fy:0,yaw:0,up:0,jump:false,down:false};let mode='menu',drag=null
 // two worlds: 'world' is the real-looking one to travel in, 'learn' the bright cartoon one with the games
 let realm='world';const isReal=()=>realm==='world'&&mode!=='show'&&!CM.on&&UN.open,calmNow=()=>isReal()?0:LOOK // the real look has to be earned, area by area
 const PANELS=['#help','#find','#rinks','#skyP','#pop','#clue','#finds','#chP','#chC','#arP','#alP','#repP']
@@ -498,7 +499,7 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(e.code==='Slash'||e.code==='KeyF'){e.preventDefault();openSearch()}
   if(e.code==='Enter'){if(mode==='seek')PL.guess();else if(mode==='show')PL.goSeek();else if(mode==='score')PL.next()}
   if(e.code==='Escape'&&!document.pointerLockElement){bigMap(false);closePanels()}})
-addEventListener('keyup',e=>{K[e.code]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0;In.boost=false;In.up=0})
+addEventListener('keyup',e=>{K[e.code]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0;In.up=0})
 const cv=$('#c');const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show'||mode==='quiz')return;LK.x+=dx*k;LK.y+=dy*k} // the view glides after the hand
 function glide(dt){if(!LK.x&&!LK.y)return;const q=1-Math.exp(-dt*24),x=LK.x*q,y=LK.y*q;LK.x-=x;LK.y-=y;if(Math.abs(LK.x)+Math.abs(LK.y)<1e-5)LK.x=LK.y=0;if(DR.on){DR.drag(-x,y);return}S.f=norm(rot(S.f,S.p,-x));S.pitch=clamp(S.pitch-y,-1.5,1.45);S.turn=(S.turn||0)+x}
 cv.addEventListener('pointerdown',e=>{if(mode==='menu')return;
@@ -508,27 +509,29 @@ cv.addEventListener('pointerdown',e=>{if(mode==='menu')return;
 cv.addEventListener('pointermove',e=>{for(const q in sticks)if(sticks[q].is(e)){sticks[q].mv(e);return}
   if(!TOUCH&&document.pointerLockElement!==cv&&!drag&&Math.hypot(e.movementX,e.movementY)>2)wake(1800);if(document.pointerLockElement===cv){look(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0021);return}if(drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,TOUCH?.0052:.0036);drag.m+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}})
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{for(const q in sticks)sticks[q].up(e);if(drag?.id===e.pointerId){if(TOUCH&&drag.m<12&&performance.now()-drag.t<400)wake(3000);drag=null}}) // a tap wakes the buttons, looking around does not
-addEventListener('wheel',e=>{if(mode==='menu'||DR.on||e.target!==cv&&!document.pointerLockElement)return;const n=performance.now();if(n-(look.w||0)<180)return;look.w=n;setGear(S.gear+(e.deltaY<0?1:-1))},{passive:true})
+addEventListener('wheel',e=>{if(mode==='menu'||DR.on||e.target!==cv&&!e.target.closest?.('#thr')&&!document.pointerLockElement)return;const n=performance.now();if(n-(look.w||0)<180)return;look.w=n;if(S.globe){if(e.deltaY>0)toggleGlobe()}else setGear(S.gear+(e.deltaY<0?.5:-.5))},{passive:true})
 const sticks={};function joystick(el,cb){const e0=$(el),nub=e0.firstElementChild;let id=null,cx=0,cy=0,m=70;const mv=e=>{let x=(e.clientX-cx)/m*1.25,y=(e.clientY-cy)/m*1.25;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*m*.62}px,${y*m*.62}px)`;const c=v=>{const a=Math.abs(v);return a<.14?0:Math.sign(v)*((a-.14)/.86)**1.4};cb(c(x),c(-y),l)}
   const down=(e,free)=>{if(id!==null)return false;const r=e0.getBoundingClientRect();if(r.width<20)return false;m=r.width/2;cx=free?e.clientX:r.left+m;cy=free?e.clientY:r.top+m;id=e.pointerId;e0.classList.add('on');mv(e);return true},up=e=>{if(e.pointerId!==id)return false;id=null;cb(0,0,0);e0.classList.remove('on');nub.style.transform='';e0.style.translate='';return true}
   e0.addEventListener('pointerdown',e=>{e.preventDefault();if(down(e))e0.setPointerCapture(id)});e0.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)})
   for(const t of['pointerup','pointercancel','lostpointercapture'])e0.addEventListener(t,up);e0.addEventListener('contextmenu',e=>e.preventDefault());sticks[el]={down,up,mv,is:e=>e.pointerId===id}}
 let wasUp=false;const usedSt=new Set(),stickUsed=s=>{if(usedSt.has(s))return;usedSt.add(s);if(usedSt.size===2){try{PD.Sticks=1}catch(e){}setTimeout(()=>document.body.classList.add('known'),2500)}};try{if(PD.Sticks)document.body.classList.add('known')}catch(e){} // the words on the sticks go once you know them
-joystick('#stL',(x,y)=>{In.yaw=x;In.up=y;if(Math.hypot(x,y)>.3)stickUsed('L');if(y>.25&&!wasUp)In.jump=true;wasUp=y>.25});joystick('#stR',(x,y,l)=>{In.fx=x;In.fy=y;In.push=l>1.35;if(l>.5)stickUsed('R')}) // pushing far past the edge is boost
-const hold=(s,on,off)=>{const b=$(s);b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);on();b.classList.add('on')});for(const t of['pointerup','pointercancel'])b.addEventListener(t,()=>{off();b.classList.remove('on')});b.addEventListener('contextmenu',e=>e.preventDefault())}
-hold('#bBoost',()=>In.boost=true,()=>In.boost=false)
+joystick('#stL',(x,y)=>{In.yaw=x;In.up=y;if(Math.hypot(x,y)>.3)stickUsed('L');if(y>.25&&!wasUp)In.jump=true;wasUp=y>.25});joystick('#stR',(x,y,l)=>{In.fx=x;In.fy=y;In.push=l>1.35;if(l>.5)stickUsed('R')}) // pushing far past the edge is boost, only in races
 // in flight only the menu buttons fade away, the controls and the map stay
 let zenAt=0,awake=0;const wake=ms=>{awake=Math.max(awake,performance.now()+ms)}
 function zen(now){const fly=(mode==='fly'||mode==='seek')&&(!S.ground||DR.on)&&S.speed>7&&PANELS.every(q=>$(q).hidden);if(!fly)zenAt=now;document.body.classList.toggle('zen',fly&&now-zenAt>1300&&now>awake)}
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)wake(3500)})
-const setGear=g=>{S.gear=clamp(g,0,3);document.querySelectorAll('#gears button[data-g]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gear&&!S.globe));gearName()}
-const gearName=()=>{const b=$('#bGear');b.textContent=S.globe?_L('Stop','Megállás'):_t(['Stroll','Cruise','Jet','Rocket'][S.gear]);b.classList.toggle('stop',!!S.globe)},gearBar=on=>{clearTimeout(gearBar.t);$('#gears').classList.toggle('on',on);$('#bGear').setAttribute('aria-expanded',on);if(on)gearBar.t=setTimeout(gearBar,6000,false)}
-$('#bGear').onclick=e=>{e.currentTarget.blur();if(S.globe)toggleGlobe();else gearBar(!$('#gears').classList.contains('on'))};cv.addEventListener('pointerdown',()=>{gearBar(false);$('#pop').hidden=true})
-document.querySelectorAll('#gears button[data-g]').forEach(b=>b.onclick=()=>{if(S.globe)toggleGlobe();setGear(+b.dataset.g);gearBar(false);b.blur()});$('#bGlobe').onclick=e=>{toggleGlobe();gearBar(false);e.currentTarget.blur()}
+/* the speed lever: like the thrust lever of a plane it stays where you leave it and sets the top speed. The last bit is globe speed, behind a click */
+const THR=$('#thr'),REST=.84,setGear=g=>{S.gear=clamp(g,-1,3);lever()} // REST: the highest place before the click
+function lever(){const u=S.globe?1:(S.gear+1)/4*REST;if(lever.u===u)return;lever.u=u;THR.style.setProperty('--u',u.toFixed(3));THR.setAttribute('aria-valuenow',Math.round(u*100))}
+{let id=null,off=0,y0=0;const at=e=>{const r=THR.getBoundingClientRect(),h=THR.firstElementChild.offsetHeight;return(r.bottom-3-h/2-e.clientY)/(r.height-6-h)},click=()=>{tone2([[S.globe?620:430,0]],.05);try{navigator.vibrate?.(15)}catch(_){}}
+  const mv=e=>{const u=at(e)-off;if(S.globe){if(u>.92)return;toggleGlobe(false);click()}else if(u>.97&&y0-e.clientY>6){toggleGlobe(true);if(S.globe)click();return}setGear(clamp(u/REST,0,1)*4-1)}
+  THR.addEventListener('pointerdown',e=>{e.preventDefault();if(id!==null||e.button)return;id=e.pointerId;y0=e.clientY;THR.setPointerCapture(id);THR.classList.add('on');const d=at(e)-lever.u;off=e.target===THR.firstElementChild?d:0;if(!off)mv(e)})
+  THR.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});for(const t of['pointerup','pointercancel','lostpointercapture'])THR.addEventListener(t,e=>{if(e.pointerId===id){id=null;THR.classList.remove('on')}});THR.addEventListener('contextmenu',e=>e.preventDefault())}
+cv.addEventListener('pointerdown',()=>{$('#pop').hidden=true})
 const upright=()=>TOUCH&&VH>VW
 async function fullscreen(){if(!TOUCH)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch(e){}}
 
-function toggleGlobe(on=!S.globe){if(on===S.globe||mode==='show')return;DR.leave(1);S.globe=on;S.auto=null;S.perch=null;if(on){S.lap=0;S.lapT=0;S.lapOff=false;S.swoop=false;S.ground=false;S.pitch=Math.min(S.pitch,-.1)}else{S.swoop=true}$('#bGlobe').setAttribute('aria-pressed',on);setGear(S.gear)}
+function toggleGlobe(on=!S.globe){if(on===S.globe||mode==='show')return;DR.leave(1);S.globe=on;S.auto=null;S.perch=null;if(on){S.lap=0;S.lapT=0;S.lapOff=false;S.swoop=false;S.ground=false;S.pitch=Math.min(S.pitch,-.1)}else{S.swoop=true}setGear(S.gear)}
 
 /* ===== flight and feet ===== */
 function moveBy(dir,ang){if(ang<1e-14)return;const k=norm(cross(S.p,dir));S.p=norm(rot(S.p,k,ang));S.f=rot(S.f,k,ang);S.v=rot(S.v,k,ang);S.f=norm(add(S.f,S.p,-dot(S.f,S.p)))}
@@ -554,7 +557,7 @@ function heal(){for(const k of['fx','fy','yaw','up'])if(!Number.isFinite(In[k]))
 function step(dt){const n=DR.on||S.alt-S.gnd<60?clamp(Math.round(dt*60),1,3):1;for(let i=0;i<n;i++)step1(dt/n)}
 function step1(dt){
   if(mode==='show')return
-  S.view=realm!=='world'||frame.view?frame.view||0:S.gear===0&&!S.ground&&!S.globe?2:1 // travelling you only see the world; at a stroll the small body fits between houses and trees
+  S.view=realm!=='world'||frame.view?frame.view||0:S.gear<.3&&!S.ground&&!S.globe?2:1 // travelling you only see the world; at a stroll the small body fits between houses and trees
   glide(dt)
   if(DR.on){const k=c=>K[c]?1:0,kt=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),ks=k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft');
     // keys only know all or nothing: turn them into a soft stick. A tap is a small correction, holding turns more, and only the handbrake gives full lock at speed
@@ -564,7 +567,7 @@ function step1(dt){
   if(S.auto){autopilot(dt);return}
   const active=mode!=='menu'&&mode!=='quiz',k=c=>active&&K[c]?1:0
   let fy=clamp(k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')+(active?In.fy:0),-1,1),fx=clamp(k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft')+(active?In.yaw:0),-1,1),sx=active?In.fx:0
-  let upi=clamp((k('Space')||k('KeyE'))-(k('KeyC')||k('ControlLeft')||k('KeyQ'))+(active?In.up:0),-1,1),boost=(k('ShiftLeft')||k('ShiftRight')||In.boost||In.push)&&active
+  let upi=clamp((k('Space')||k('KeyE'))-(k('KeyC')||k('ControlLeft')||k('KeyQ'))+(active?In.up:0),-1,1),boost=(k('ShiftLeft')||k('ShiftRight')||In.push&&RC.on)&&active
   if(mode==='menu')fy=.35
   S.yr=(S.yr||0)+(fx-(S.yr||0))*(1-Math.exp(-dt*7));if(Math.abs(S.yr)<.002)S.yr=0
   if(S.yr){const w=S.yr*(S.globe?.55:S.ground?2.4:1.5)*dt;S.f=norm(rot(S.f,S.p,-w));S.turn=(S.turn||0)+w}
@@ -579,18 +582,18 @@ function step1(dt){
     const vg=Math.exp(mixn(Math.log(120),Math.log(GLOBE_V),smooth(0,.97,S.g))),tgt=mul(S.f,vg);S.v=add(S.v,add(tgt,S.v,-1),1-Math.exp(-dt*3))
     if(S.globe){S.alt+=(GLOBE_ALT-S.alt)*(1-Math.exp(-dt*1.1));if(upi)S.globeUp=1}else S.alt+=(S.gnd+2500-S.alt)*(1-Math.exp(-dt*1.35))
     moveBy(norm(S.v),len(S.v)/R*dt);[S.lat,S.lon]=geo(S.p);if(S.globe&&S.g>.98){if(S.f1)S.lap+=len(S.v)/R*dt;S.f1=1;S.lapT+=dt;if(S.lap>=2*Math.PI){toast(`${_L('Around the world in','A Föld körül ennyi idő alatt:')} ${Math.floor(S.lapT/60)}:${String(Math.floor(S.lapT%60)).padStart(2,'0')}`,5000);S.lap=0;S.lapT=0}}else S.f1=0
-    S.ground=false;S.speed=len(S.v);In.jump=false;if(!S.globe&&S.g<.02){S.g=0;S.v=mul(S.f,Math.min(S.speed,GEARS[S.gear].v))}return}
+    S.ground=false;S.speed=len(S.v);In.jump=false;if(!S.globe&&S.g<.02){S.g=0;S.v=mul(S.f,Math.min(S.speed,gearV()))}return}
   if(S.swoop){if(upi||h<2700&&h>0)S.swoop=false;else S.alt+=(S.gnd+2500-S.alt)*(1-Math.exp(-dt*1.35))}
   if(S.hold){if(!S.ground||Math.abs(fy)<.12&&Math.abs(sx)<.12&&!upi)S.hold=false;else fy=sx=upi=0} // he stays standing on the roof until you let go of the stick or key once
   if(S.ground){
-    const top=(isBird()?.4:1)*(boost?17:TOUCH?Math.hypot(fy,sx)>.8?8.5:4.6:4.6),tv=add(mul(S.f,fy*top*(fy<0?.6:1)),right,sx*top*.8);vh=dot(S.v,up);const hv=add(S.v,up,-vh);S.v=add(add(hv,add(tv,hv,-1),1-Math.exp(-dt*9)),up,0)
+    const top=Math.min(gearV(),(isBird()?.4:1)*(boost?17:TOUCH?Math.hypot(fy,sx)>.8?8.5:4.6:4.6)),tv=add(mul(S.f,fy*top*(fy<0?.6:1)),right,sx*top*.8);vh=dot(S.v,up);const hv=add(S.v,up,-vh);S.v=add(add(hv,add(tv,hv,-1),1-Math.exp(-dt*9)),up,0)
     S.vu=0;if(In.jump||TOUCH&&upi>.3){S.ground=false;S.vu=8.5;S.fall=true;S.takeoff=performance.now()}}
   else if(S.fall){ // jumping or stepping off a roof; press again (or keep holding) to fly
     const tv=add(mul(S.f,fy*(boost?17:6)),right,sx*5);S.v=add(S.v,add(tv,S.v,-1),1-Math.exp(-dt*3));S.vu-=20*dt
     if(In.jump&&performance.now()-S.takeoff>80||upi>0&&performance.now()-S.takeoff>260){S.fall=false;S.v=add(S.v,up,Math.max(S.vu,6))}}
   else{
-    const bd=isBird(),gear=GEARS[S.gear].v*(bd?[.40,.34,.32,.5][S.gear]:1)*Math.pow(1+Math.max(0,h)/2600,.85)*(boost?3:1),cp=Math.cos(S.pitch),sp=Math.sin(S.pitch)
-    let tv=TOUCH&&mode!=='menu'?add(mul(S.f,fy*gear),right,sx*gear*.8):mul(add(mul(S.f,cp),up,sp),(fy<0?fy*.4:fy)*gear);tv=add(tv,up,upi*Math.max(bd?5:9,gear*(TOUCH?.6:.45)));
+    const bd=isBird(),gear=gearV()*Math.pow(1+Math.max(0,h)/2600,.85)*(boost?3:1),cp=Math.cos(S.pitch),sp=Math.sin(S.pitch)
+    let tv=TOUCH&&mode!=='menu'?add(mul(S.f,fy*gear),right,sx*gear*.8):mul(add(mul(S.f,cp),up,sp),(fy<0?fy*.4:fy)*gear);tv=add(tv,up,upi*Math.max((bd?5:9)*mixn(.4,1,clamp(S.gear+1,0,1)),gear*(TOUCH?.6:.45)));
     // carve: the direction follows quickly, the speed builds up, so turns feel like riding the air
     if(boost&&!S.wasBoost){S.kick=1;gust(1)}S.wasBoost=boost
     const cur=len(S.v),tar=len(tv);if(tar>.5&&cur>4&&dot(S.v,tv)/cur/tar>-.2){const m=cur+(tar-cur)*(1-Math.exp(-dt*(tar>cur?boost?2.6:1.9:1.35))),d=norm(add(mul(S.v,1/cur),add(mul(tv,1/tar),mul(S.v,1/cur),-1),1-Math.exp(-dt*5.2)));S.v=mul(d,m)}
@@ -856,12 +859,12 @@ function aimDraw(now){below.visible=realm==='learn'&&mode==='seek'&&S.alt-S.gnd>
 /* ===== race: fly over one target after the other ===== */
 const RC={on:false,id:'',list:[],i:0,t0:0,pen:0,best:{}};try{RC.best=JSON.parse(PD.Race||'{}')}catch(e){}
 const clock=t=>`${Math.floor(t/60)}:${dec(t%60,1).padStart(4,'0')}`,raceTime=()=>Math.max(0,(performance.now()-RC.t0)/1000)+RC.pen
-function startRace(id,lv=1){DR.leave(1);const c={...COURSES[id]};if(!lv&&c.r)c.r*=1.6;if(!lv)c.v*=.8;AIM.arrow=false;colourMap(id==='county'?false:id==='hungary'?.42:1);S.globe=false;S.g=0;S.auto=null;S.swoop=false;$('#bGlobe').setAttribute('aria-pressed',false);setMode('fly');bigMap(false);Object.assign(RC,{on:true,id,lv,bk:lv===1?id:id+lv,c,list:makeRace(id,world,countries,countryAt,[5,10,12][lv]),i:-1,pen:0,t0:performance.now()+3200,prev:null});MP.trail=[];const a=dirOf(c.start[0]*DEG,c.start[1]*DEG);setPlace(c.start[0],c.start[1],groundAt(c.start[0]*DEG,c.start[1]*DEG)+c.alt,0);S.pitch=c.alt>50000?-.5:c.alt>5000?-.32:-.2;document.body.classList.add('race');next3()
+function startRace(id,lv=1){DR.leave(1);const c={...COURSES[id]};if(!lv&&c.r)c.r*=1.6;if(!lv)c.v*=.8;AIM.arrow=false;colourMap(id==='county'?false:id==='hungary'?.42:1);S.globe=false;S.g=0;S.auto=null;S.swoop=false;setMode('fly');bigMap(false);Object.assign(RC,{on:true,id,lv,bk:lv===1?id:id+lv,c,list:makeRace(id,world,countries,countryAt,[5,10,12][lv]),i:-1,pen:0,t0:performance.now()+3200,prev:null});MP.trail=[];const a=dirOf(c.start[0]*DEG,c.start[1]*DEG);setPlace(c.start[0],c.start[1],groundAt(c.start[0]*DEG,c.start[1]*DEG)+c.alt,0);S.pitch=c.alt>50000?-.5:c.alt>5000?-.32:-.2;document.body.classList.add('race');next3()
   RC.par=RC.list.reduce((a,q,i)=>{const p=i?RC.list[i-1]:[0,...c.start];return a+Math.acos(clamp(dot(dirOf(p[1]*DEG,p[2]*DEG),dirOf(q[1]*DEG,q[2]*DEG)),-1,1))*R/c.v+[7,5,4][lv]},0);AIM.arrow=!lv;const q=RC.list[0],B=basisOf(S.lat,S.lon),u=dirOf(q[1]*DEG,q[2]*DEG);if(AIM.arrow)S.f=norm(add(u,S.p,-dot(u,S.p)));[3,2,1].forEach((n,i)=>setTimeout(()=>RC.on&&toast(String(n),700),i*1000+150));setTimeout(()=>{if(RC.on){toast(_L('Go!','Rajt!'),900);ding()}},3200)}
 function next3(skip){const o=RC.list[RC.i];RC.i++;if(o){const s=raceTime();if(!skip){ding();toast(`${_t(o[0])} ✓`,1100)}RC.last=s}const q=RC.list[RC.i];if(!q){raceEnd();return}const f=!RC.c.r;setAim({name:q[0],la:q[1],lo:q[2],r:RC.c.r||3e5,kind:f?'flag':'city'})}
 function raceTick(){if(!RC.on||mode!=='fly')return;const q=RC.list[RC.i];if(!q||performance.now()<RC.t0){RC.prev=S.p;return}const a=RC.prev||S.p,b=S.p;RC.prev=b;const n=clamp(Math.ceil(Math.acos(clamp(dot(a,b),-1,1))*R/((RC.c.r||6e4)*.5)),1,24)
   for(let i=1;i<=n;i++){const p=norm(add(mul(a,1-i/n),b,i/n));if(RC.c.r?Math.acos(clamp(dot(p,dirOf(q[1]*DEG,q[2]*DEG)),-1,1))*R<RC.c.r:(([la,lo])=>countryAt(la/DEG,lo/DEG)===q[0])(geo(p))){next3();return}}}
-function raceOff(keep){RC.on=false;if(!keep)colourMap(false);document.body.classList.remove('race');setAim(null);S.v=mul(S.f,Math.min(S.speed,GEARS[S.gear].v))}
+function raceOff(keep){RC.on=false;if(!keep)colourMap(false);document.body.classList.remove('race');setAim(null);S.v=mul(S.f,Math.min(S.speed,gearV()))}
 function raceEnd(){const t=raceTime(),k=RC.bk,b=RC.best[k],rec=!b||t<b;if(rec){RC.best[k]=t;try{PD.Race=JSON.stringify(RC.best)}catch(e){}}const c=RC.c,n=RC.list.length;raceOff(true);RC.again=RC.id;ding();PL.raceDone({q:t/RC.par,title:_t(c.n),big:clock(t),line:rec?b?_L(`New record! It was ${clock(b)}`,`Új rekord! Eddig ${clock(b)} volt`):_L('Your first time on this course','Először repülted ezt a pályát'):_L(`Your best is ${clock(b)}`,`A legjobbad: ${clock(b)}`),small:_L(`${n} targets, ${(t/n).toFixed(1)} s each`,`${n} cél, egyenként ${dec(t/n,1)} mp`)})}
 
 /* ===== globe mode: a world map with where you are ===== */
@@ -881,13 +884,13 @@ const Game={seq:0}
 const kmBetween=(p,la,lo)=>Math.acos(clamp(dot(p,dirOf(la*DEG,lo*DEG)),-1,1))*R/1000
 const fmtKm=k=>k<1?Math.round(k*1000)+' m':k<20?dec(k,1)+' km':num(Math.round(k))+' km'
 const credit=()=>{const c=$('#credit').classList;c.add('on');clearTimeout(credit.t);credit.t=setTimeout(()=>c.remove("on"),12000)};$('#crB').onclick=credit // the full credits for some seconds, then a small button
-const setMode=m=>{if(m!=='fly')DR.leave(1);mode=m;if(m!=='show')document.body.classList.remove('cover');document.body.dataset.mode=m;gearBar(false);$('#pop').hidden=$('#clue').hidden=true;if(m==='fly'||m==='seek')credit();for(const k in K)K[k]=0;if(m!=='fly'&&m!=='seek'&&document.pointerLockElement)document.exitPointerLock()}
+const setMode=m=>{if(m!=='fly')DR.leave(1);mode=m;if(m!=='show')document.body.classList.remove('cover');document.body.dataset.mode=m;$('#pop').hidden=$('#clue').hidden=true;if(m==='fly'||m==='seek')credit();for(const k in K)K[k]=0;if(m!=='fly'&&m!=='seek'&&document.pointerLockElement)document.exitPointerLock()}
 
 /* ===== menu, search, help, sound ===== */
 const toast=(t,ms=2600)=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
 const begin=f=>{closePanels();fullscreen();startSound();f()}
 const seenHelp=()=>{try{const s=PD.Help;PD.Help=1;return s}catch(e){return false}}
-const closePanels=()=>{gearBar(false);for(const q of PANELS)$(q).hidden=true}
+const closePanels=()=>{for(const q of PANELS)$(q).hidden=true}
 const opt=(id,l,on,set)=>$(id).replaceChildren(...l.map(([v,n])=>{const b=document.createElement('button');b.textContent=_t(n);b.setAttribute('aria-pressed',on===v);b.onclick=()=>{set(v);chips()};return b})),ONOFF=[[true,'On'],[false,'Off']]
 const chips=()=>{for(const[id,k,l]of[['#cT','time',TIMES],['#cW','weather',WNAMES],['#cS','season',SEASONS]])opt(id,Object.entries(l),SKY[k],v=>SKY.set(k,v));opt('#cSnd',ONOFF,sound,v=>v!==sound&&toggleSound());opt('#cNm',ONOFF,labelsOn,v=>v!==labelsOn&&setNames(v));opt('#cRk',ONOFF,rinksOn,setRinks);opt('#cPi',PICN,PIC.pick,v=>{PIC.save(v);PACE.choose?.(v)});picNow()}
 // the line under Picture follows once a second while the panel is open
@@ -900,7 +903,7 @@ const tripNow=()=>{const B=basisOf(S.lat,S.lon);return{la:S.lat/DEG,lo:S.lon/DEG
 let trip=null;const keepTrip=()=>{if(realm!=='world'||mode!=='fly')return;DR.leave(1);trip=tripNow()}
 // after the phone has closed the page, "Discover the world" goes on where the trip stopped
 const tripSafe=()=>realm==='world'&&mode==='fly'&&!S.globe?{...tripNow(),...(DR.on?{alt:S.alt+60,ground:false}:{})}:trip
-{const b=MEM.back;if(b&&['la','lo','alt','brg','pitch','gear'].every(k=>Number.isFinite(b[k]))&&Math.abs(b.la)<=85&&GEARS[b.gear])trip=b}
+{const b=MEM.back;if(b&&['la','lo','alt','brg','pitch','gear'].every(k=>Number.isFinite(b[k]))&&Math.abs(b.la)<=85&&Math.abs(b.gear-1)<=2)trip=b}
 if(LOW){setInterval(()=>MEM.beat(tripSafe,mode==='fly'||mode==='seek'),2000);ren.domElement.addEventListener('webglcontextlost',()=>MEM.lost(tripSafe))}
 function setRealm(r){if(realm===r)return;keepTrip();realm=r;document.body.dataset.realm=r;S.perch=null;MP.trail=[];MP.at=0}
 const wipe=f=>{if(Q.has('manual')||CALM){f();return}const e=$('#wipe');e.hidden=false;e.animate([{clipPath:'circle(0% at 50% 50%)'},{clipPath:'circle(75% at 50% 50%)'}],{duration:380,easing:'ease-in',fill:'forwards'}).onfinish=()=>{f();e.animate([{opacity:1},{opacity:0}],{duration:520,delay:160,fill:'forwards'}).onfinish=()=>{e.getAnimations().forEach(a=>a.cancel());e.hidden=true}}}
@@ -962,7 +965,7 @@ for(const q of['#bRep','#mRep','#hRep','#qRep'])$(q).onclick=e=>{e.currentTarget
 
 /* ===== HUD ===== */
 const fmtSpeed=v=>{const k=v*3.6;return k<1000?Math.round(k)+' km/h':k<36000?num(Math.round(k/10)*10)+' km/h':dec(v/1000,v>1e5?0:1)+' km/s'}
-function hud(){$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-S.gnd)/EX;carBtn();if(DR.on){const q=DR.road;$('#alt').textContent=DR.rev?_L('Reverse','Tolatás'):q&&q.q<.5?'':_L('Off the road','Terepen')}else $('#alt').textContent=S.ground?(S.speed>6?_L('Running','Futás'):S.speed>.6?_L('Walking','Séta'):_L('Standing','Állsz')):h<1000?Math.round(h)+_L(' m up',' m magasan'):dec(h/1000,h<1e4?1:0)+_L(' km up',' km magasan')
+function hud(){lever();$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-S.gnd)/EX;carBtn();if(DR.on){const q=DR.road;$('#alt').textContent=DR.rev?_L('Reverse','Tolatás'):q&&q.q<.5?'':_L('Off the road','Terepen')}else $('#alt').textContent=S.ground?(S.speed>6?_L('Running','Futás'):S.speed>.6?_L('Walking','Séta'):_L('Standing','Állsz')):h<1000?Math.round(h)+_L(' m up',' m magasan'):dec(h/1000,h<1e4?1:0)+_L(' km up',' km magasan')
   const l=$('#lap');l.hidden=!S.globe;if(S.globe)$('#lapB').style.width=clamp(S.lap/(2*Math.PI)*100,0,100)+'%';if(mode==='seek')PL.hintText();if(online)$('#net').hidden=true;else if(fails>6&&S.alt<60000)$('#net').hidden=false}
 
 /* ===== quality ladder and pace: the rules are in pace.js ===== */

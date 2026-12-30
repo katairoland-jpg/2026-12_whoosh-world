@@ -116,13 +116,15 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 | A D | Turn |
 | Space, C | Up, down. C at the ground lands |
 | Shift | Boost, or run |
-| 1 to 4, wheel | Stroll, Cruise, Jet, Rocket |
+| 1 to 4, wheel | Top speed: stroll, cruise, jet, rocket. The wheel also goes below and between them |
 | G | Globe speed, one lap in 3 minutes |
 | E | Into a parked car and out, where you have all four badges. W gas, S brake, A D steer, Shift fast, Space handbrake |
 | F, J | Go to a place, challenges |
 | L, M, H | Names, sound, help |
 
 **Phone:** upright or sideways, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.
+
+**Speed lever:** between the sticks, on computers at the bottom centre. It stays where you leave it and sets the top speed, from walking pace (10 km/h) at the bottom to 2,400 m/s, more when you are high up. Push it on past the click for globe speed. Hidden in races, which set their own speed, and in the car. On a phone, pushing the right stick far past its edge is a boost in races only. Code: `gearV` and `lever` in `src/main.js`, `#thr` in `src/index.html`.
 
 ## Problem or idea
 "Problem or idea?" is in the main menu, the flight menu, the games and (as "!") in every test. A player writes a few words. The game adds a picture of the world with the small map, the place, the direction, the settings, the type of device and the last faults of the page. Buttons and panels are not on the picture. The picture can be left out. No nickname is sent, and the form asks not to write personal data.

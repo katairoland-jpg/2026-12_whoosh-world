@@ -934,27 +934,34 @@ function hud(){$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-
 
 /* ===== quality ladder and pace: the rules are in pace.js ===== */
 const PACE=makePace({phone:LOW,mem:LOW?MEM.lv:undefined,pick:PIC.pick,loading:()=>want.length,
-  apply([a,b,c,k]){const top=Math.min(devicePixelRatio||1,G.dpr);dpr=Math.max(Math.min(1,top),top*a);treeQ=b;QL.det=c;QL.k=k;if(Math.abs(ren.getPixelRatio()-dpr)>.03){ren.setPixelRatio(dpr);if(!frame.skip)draw()}},
-  drive:{on:()=>DR.on,get q(){return DR.q??2},down(){DR.q=(DR.q??2)-1;DR.setQ(DR.q)}},night:{on:()=>night.ready(),get q(){return NQ},down(){NQ--}}}),AD=PACE.AD,setQ=PACE.set
+  apply([a,b,c,k]){const top=Math.min(devicePixelRatio||1,G.dpr);dpr=Math.max(Math.min(1,top),top*a);treeQ=top>1?b:Math.min(a,b);QL.det=c;QL.k=k;if(Math.abs(ren.getPixelRatio()-dpr)>.03){ren.setPixelRatio(dpr);if(!frame.skip&&frames)draw()}}, // a plain screen has no resolution to give, its first step takes trees
+  drive:{on:()=>DR.on,get q(){return DR.q??2},set q(v){DR.q=v;DR.setQ(v)}},night:{on:()=>night.ready()||NQ<1&&SKY.nite>.06,get q(){return NQ},set q(v){NQ=v}}}),AD=PACE.AD,setQ=PACE.set
 /* ===== main loop ===== */
 ren.autoClear=false
 // the night extras: 2 glow and mirror, 1 glow only, 0 none. Slow devices step down by themselves
 let NQ=2;const night=makeNight(ren,U,LOW)
 let comicK=0;const COMIC=makeComic(ren,LOW)
-function draw(){const u0=U.uUp.value;MIR.draw(camPos,[u0.x,u0.y,u0.z],camAlt,Math.max(0,camAlt-S.gnd),mode!=='show'&&SKY.nite<.5&&AD.l<3&&U.uCov.value<.5&&!CM.on&&!DR.inside&&!(DR.on&&U.uWet.value>.15),Math.min(.05,lastDt));ren.clear();ren.render(scene,cam);DR.post();comicK+=((realm==='world'&&mode==='fly'&&!CM.on&&UN.locked?1-smooth(14000,28000,camAlt):0)-comicK)*.12;COMIC(comicK);if(mode==='show'){night.off();return}
+function draw(){const u0=U.uUp.value;MIR.draw(camPos,[u0.x,u0.y,u0.z],camAlt,Math.max(0,camAlt-S.gnd),mode!=='show'&&SKY.nite<.5&&AD.l<3&&U.uCov.value<.5&&!CM.on&&!DR.inside&&!(DR.on&&U.uWet.value>.15),Math.min(.05,lastDt));ren.clear();ren.render(scene,cam);DR.post();comicK+=((realm==='world'&&mode==='fly'&&!CM.on&&UN.locked?1-smooth(14000,28000,camAlt):0)-comicK)*(1-.88**(lastDt*60));COMIC(comicK);if(mode==='show'){night.off();return}
   const nk=SKY.nite*(1-smooth(20000,45000,camAlt)),wm2=DR.on?smooth(.15,.6,U.uWet.value):0,ng=NQ>0&&(nk>.06||wm2>.05);if(ng)night.grab(cam,NQ>1?Math.max(nk,wm2):0);else if(night.ready())night.off();drawFront();if(ng)night.lay(nk*.72)}
 function drawFront(){
   if(cam.near>.9||inView()){const n=cam.near,f=cam.far;cam.near=inView()?.12:.6;cam.far=400;cam.updateProjectionMatrix();ren.clearDepth();ren.render(front,cam);cam.near=n;cam.far=f;cam.updateProjectionMatrix()}else ren.render(front,cam)}
-let last=performance.now(),acc=0,fr=0,slow=0,tHud=0,tMap=0,frames=0
-let sdt=1/60
-export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!fixed)sdt+=(raw-sdt)*(Math.abs(raw-sdt)>.012?.6:.18);const dt=fixed||sdt;last=now;frames++
-  let t=performance.now();for(let i=0;inbox.length&&(!i||i<(LOW?4:12)&&performance.now()-t<(LOW?3:5));i++){inbox.sort((a,b)=>a[0].pr-b[0].pr);const[n,r]=inbox.shift();makeNode(n,r)}
-  if(dinbox.length&&frames%2){const[o,r]=dinbox.shift();makeDetail(o,r)}
+let last=performance.now(),acc=0,fr=0,work=0,away=false,tHud=0,tMap=0,mapN=0,frames=0
+let sdt=1/60;document.addEventListener('visibilitychange',()=>{away=true})
+// jobs that do not run for every picture follow a beat of 60 in a second, whatever the rate. on(n,k): is it the turn of the kth of n beats?
+// two waits for a picture without the ground search if one comes soon, and only one of the smaller jobs runs in a picture
+let beat=0,was=0,wait=0;const on=(n,k)=>Math.floor((beat-k)/n)>Math.floor((was-k)/n),jobs2=[],JOB={2:details,3:landmarks,4:t=>FL.tick(t,camPos,camAlt,U.uSpace.value)}
+const count=b=>{was=beat;beat+=Math.abs(b-1)<.15?1:Math.min(3,b)}
+function turns(now){const s=on(3,0);if(s)stream(now);for(const[j,n,k]of[[2,12,1],[3,9,2],[4,9,5]])if(on(n,k)&&!jobs2.includes(j))jobs2.push(j)
+  if(jobs2.length){const i=s&&jobs2[0]===2&&wait++<2?1:0,j=jobs2.splice(i,1)[0];if(j===2)wait=0;if(j)JOB[j](now)}}
+PACE.choose(PIC.pick)
+export function frame(now,fixed){const real=(now-last)/1000,raw=clamp(real,.001,.05);if(!fixed)sdt+=(raw-sdt)*(Math.abs(raw-sdt)>.012?.6:.18);const dt=fixed||sdt;last=now;frames++;count((fixed||raw)*60)
+  const t=performance.now();for(let i=0;inbox.length&&(!i||i<(LOW?4:12)&&performance.now()-t<(LOW?3:5));i++){inbox.sort((a,b)=>a[0].pr-b[0].pr);const[n,r]=inbox.shift();makeNode(n,r)}
+  if(dinbox.length&&on(2,1)){const[o,r]=dinbox.shift();makeDetail(o,r)}
   heal();step(dt);S.gnd=groundAt(S.lat,S.lon);if(mode==='show'){[S.lat,S.lon]=geo(S.p)}camera(dt)
-  if(frames%3===0){stream(now)}if(frames%12===1){details(now)}if(frames%9===2)landmarks(now);if(frames%9===5)FL.tick(now,camPos,camAlt,U.uSpace.value);MIR.pick(shown,camPos,camLook,U.uUp.value,Math.max(0,camAlt-S.gnd),now);if(now-RK.at>420){RK.at=now;rinkScan(now)}
+  turns(now);MIR.pick(shown,camPos,camLook,U.uUp.value,Math.max(0,camAlt-S.gnd),now);if(now-RK.at>420){RK.at=now;rinkScan(now)}
   place(now,dt);aimDraw(now);rinkDraw();hallTick(now);if(!frame.skip)draw()
-  DS.tick(now,dt,lookFree());if(frames%2)labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(frames%4<2)mapInfo()}aimCard();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3)&&!MP.big;document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
-  if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;PACE.tick(f);S.fps=f}}}
+  DS.tick(now,dt,lookFree());if(on(2,1))labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(mapN++%2)mapInfo()}aimCard();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3)&&!MP.big;document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
+  if(!fixed){if(away||real>2||real<0){away=false;acc=fr=work=0;PACE.rest()}else{acc+=real;fr++;work+=performance.now()-t;if(acc>1.2){const f=fr/acc,w=work/fr;acc=fr=work=0;PACE.tick(f,w);S.fps=f}}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);if(!PACE.skip(n))frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}if(MEM.crashed)setTimeout(()=>toast(_L('Your phone ran out of memory. The game is lighter now','A telefonod memóriája megtelt. A játék most kevesebbet használ'),6500),900);document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
 if(Q.has('debug')||Q.has('manual'))window.W={MEM,PIC,PACE,G,get roomK(){return roomK},get trip(){return trip},tripSafe,SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

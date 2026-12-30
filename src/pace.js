@@ -7,13 +7,15 @@ const KEY='whooshPace',DAYS=14*864e5,P=100/3,LAST=LAD.length-1,MIN=6e4
 export function makePace({phone,mem,pick,apply,loading,drive,night}){
   // l: step, lock: 30 pictures (phones only), cap: the browser itself gives only 30. The rest are clocks and counters
   const AD={l:0,lock:false,cap:false},t0=()=>performance.now(),X=[[drive,{no:0,gap:MIN}],[night,{no:0,gap:MIN}]]
-  let fps=0,T=null,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0
+  let fps=0,T=null,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,why=0,busyAt=-1e9,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0
   const set=l=>{AD.l=Math.max(0,Math.min(LAST,l));apply(LAD[AD.l])},more=(g,m=16*MIN)=>Math.min(g*2,m)
   const target=()=>phone&&pick==='smooth'||pick==='auto'&&AD.lock?30:0 // a computer is never held back
   /* ---------- a change is a trial: the first tick after it does not count, the next two decide ---------- */
   const test=(end,undo,free)=>{T={end,undo,free,n:0,sum:0};low=ok=0}
   const good=(g,was)=>g>=was*1.08||g>=(AD.lock||AD.cap?28.5:57)
-  const lock=now=>{if(freed&&now-freed<8*MIN)pause=more(pause,30*MIN);AD.lock=true;AD.cap=false;freed=0;freeAt=now+pause;hold=now+5000;gap=MIN;low=ok=0}
+  // what makes it hard here: 1 night, 2 the car. A lock that came with it goes with it
+  const here=()=>(night.on()?1:0)|(drive.on()?2:0)
+  const lock=now=>{why=here();if(freed&&now-freed<8*MIN)pause=more(pause,30*MIN);AD.lock=true;AD.cap=false;freed=0;freeAt=now+pause;hold=now+5000;gap=MIN;low=ok=0}
   // one step less, or two if the first alone gives nothing, the next time as far as it goes. Without a gain it all comes back
   function less(was,from){set(AD.l+1);test((g,now)=>{if(good(g,was)){gap=MIN;return}
     if(AD.l-from<(gap>MIN?LAST:2)&&AD.l<floor())return less(was,from)
@@ -32,22 +34,23 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     if(AD.lock&&work>20)return
     if(l>(AD.lock?1:0)){set(l-1);return back(()=>set(l))} // a locked phone stays off the full resolution, it keeps cooler
     for(const[x]of X)if(x.on()&&x.q<2){const q=x.q;x.q=q+1;return back(()=>{x.q=q})}}
-  function adapt(f,now,work){const busy=loading()>12
+  function adapt(f,now,work){const busy=loading()>12;if(busy)busyAt=now
     if(now<6000||now<calm)return
     if(T){if(++T.n<2)return;T.sum+=f;if(T.n<3)return;const q=T;T=null;low=1;return q.end(q.sum/2,now)}
     if(AD.cap&&(f>34||now>probeAt)){AD.cap=false;low=0;if(f>34)probeAt=0}
     const held=AD.lock||AD.cap
-    if(f<(held?26.5:50)){low++;ok=0;if(low>=(busy?5:2))down(f,now);return}
+    if(f<(held?26.5:50)){low++;ok=0;if(low>=(now-busyAt<6000?5:2))down(f,now);return} // new pieces of the map make it stumble for a moment, that is no reason
     low=Math.max(0,low-2);if(busy)return
-    if(f>(held?28:57))ok++
+    if(f>(held?28:phone?55:57))ok++
     if(freed&&now-freed>8*MIN){freed=0;pause=1.5*MIN}
+    if(AD.lock&&why&~here()){why=0;pause=1.5*MIN;freeAt=upAt=now}
     // now and then a locked phone runs free again. If the script alone needs too long for 50 there is no point
     if(AD.lock&&now>freeAt&&AD.l<3){if(work>19){freeAt=now+3e4;return}
       AD.lock=false;const again=()=>{AD.lock=true};test((g,now)=>{if(g<50){again();pause=more(pause,30*MIN);freeAt=now+pause}else freed=now},again,true);return}
     if(now>upAt&&ok>=(held?25:10)){ok=0;up(now,work)}}
   /* ---------- the device remembers what it can do ---------- */
-  function load(){try{const s=JSON.parse(localStorage[KEY]),age=Date.now()-s.t;if(age>=0&&age<DAYS&&LAD[s.l]&&+s.l===s.l)return{l:s.l,lock:!!(phone&&s.lock),pause:+s.pause||0}}catch(e){}return{l:0,lock:false,pause:0}}
-  const word=a=>a.l+'|'+a.lock+'|'+a.pause,state=()=>({l:AD.l,lock:AD.lock,pause:AD.lock?pause:0})
+  function load(){try{const s=JSON.parse(localStorage[KEY]),age=Date.now()-s.t;if(age>=0&&age<DAYS&&LAD[s.l]&&+s.l===s.l)return{l:s.l,lock:!!(phone&&s.lock),pause:+s.pause||0,why:+s.why||0}}catch(e){}return{l:0,lock:false,pause:0,why:0}}
+  const word=a=>a.l+'|'+a.lock+'|'+a.pause+'|'+a.why,state=()=>({l:AD.l,lock:AD.lock,pause:AD.lock?pause:0,why:AD.lock?why:0})
   // only a result that stood for a while, and at most three times a minute
   function save(now){if(T)return;const a=state(),w=word(a);if(w!==seen){seen=w;seenAt=now}if(w===saved||now-seenAt<1e4||now-wrote<2e4)return;saved=w;wrote=now;try{localStorage[KEY]=JSON.stringify({...a,t:Date.now()})}catch(e){}}
   const stop=()=>{if(T){const u=T.undo;T=null;u()}}
@@ -63,9 +66,9 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     rest(){low=ok=all=even=probe=0;if(T)T.n=T.sum=0},
     // live, no reload. auto goes on where it stood, or where the last visit ended
     choose(p){const now=t0();stop();if(pick==='auto'&&keep)keep=state();else keep??=load();probe=probeAt=0;pick=p;low=ok=0;calm=now+3000;AD.cap=AD.lock=false
-      if(p==='auto'){AD.lock=keep.lock;hold=upped=freed=0;gap=MIN;upGap=45e3;upAt=now+MIN;pause=Math.max(1.5*MIN,Math.min(8*MIN,keep.pause));freeAt=now+pause;saved||=word(keep)}
+      if(p==='auto'){AD.lock=keep.lock;why=keep.why;hold=upped=freed=0;gap=MIN;upGap=45e3;upAt=now+MIN;pause=Math.max(1.5*MIN,Math.min(8*MIN,keep.pause));freeAt=now+pause;saved||=word(keep)}
       for(const[x,m]of X){m.no=0;m.gap=MIN;const q=p==='smooth'?1:2;if(x.q!==q)x.q=q}
       set(p==='auto'?keep.l:p==='smooth'?3:p==='balanced'?1:0)},
     // for the settings and the ?perf display. target: 0 is no limit. auto: what Auto stands at now, in a word
     status(){const a=pick==='auto'?{l:AD.l,lock:AD.lock||!!T?.free}:keep||load()
-      return{pick,fps,target:target(),step:AD.l,steps:LAD.length,mem,phone,auto:a.lock||a.l>=3||mem===2?'smooth':!a.l&&!mem?'beautiful':'balanced'}}}}
+      return{pick,fps,night:night.q,target:target(),step:AD.l,steps:LAD.length,mem,phone,auto:a.lock||a.l>=3||mem===2?'smooth':!a.l&&!mem?'beautiful':'balanced'}}}}

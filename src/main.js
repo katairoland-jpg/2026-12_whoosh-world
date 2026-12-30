@@ -1,4 +1,5 @@
 import {makeComic} from './comic.js'
+import {MEM,startMemory} from './memory.js'
 import PAINT from '../data/colours.json'
 import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
 import{makePlay}from'./play.js'
@@ -38,7 +39,11 @@ const TOUCH=matchMedia('(pointer:coarse)').matches||Q.has('touch')
 const LOW=Q.get('q')==='low'||(TOUCH&&Q.get('q')!=='high')
 
 const CFG={ov:Q.get('ov')??undefined,ba:Q.get('ba')??undefined,tilejson:Q.get('tilejson')||'https://tiles.openfreemap.org/planet',elev:Q.get('elev')||'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',search:'https://photon.komoot.io/api/'}
-const G=LOW?{K:1.35,S:384,zmax:20,detail:1500,small:240,trees:13000,far:1700,nodes:230,dpr:2,clouds:150}:{K:1.8,S:512,zmax:21,detail:3300,small:460,trees:52000,far:5200,nodes:480,dpr:2,clouds:420}
+startMemory(LOW) // before anything large is made
+// behind: ground behind you is coarser on phones, it is the largest part of the memory and nobody sees it
+const G=LOW?[{K:1.35,S:384,zmax:20,detail:1500,small:240,trees:13000,far:1700,nodes:230,dpr:2,clouds:150,behind:.7,map:60,nw:3},
+  {K:1.25,S:320,zmax:20,detail:1000,small:200,trees:8000,far:1300,nodes:150,dpr:1.5,clouds:110,behind:.55,map:36,nw:2},
+  {K:1.1,S:256,zmax:19,detail:700,small:160,trees:5000,far:1000,nodes:110,dpr:1.25,clouds:80,behind:.5,map:24,nw:1}][MEM.lv]:{K:1.8,S:512,zmax:21,detail:3300,small:460,trees:52000,far:5200,nodes:480,dpr:2,clouds:420,behind:1,map:90,nw:10}
 // mesh cells per ground tile: the height data has about 26 m between points, finer cells would only cost time
 const Nz=z=>z>=19?4:z>=17?8:z>=16?16:LOW?24:32
 const GEARS=[{n:'Stroll',v:24},{n:'Cruise',v:85},{n:'Jet',v:380},{n:'Rocket',v:2400}]
@@ -275,7 +280,7 @@ const TREES=[merge([[trunk(.04,.42),0],...lump([[.25,0,.66,0,1.02],[.19,.17,.52,
 const TREES_FAR=[merge([[new THREE.CylinderGeometry(.036,.045,.4,3,1,true).translate(0,.2,0),0],[blob(.33,0,.62,0,1.1,0),2]]),merge([[new THREE.ConeGeometry(.26,.85,4).translate(0,.55,0),1]]),merge([[trunk(.03,.95),0],[new THREE.ConeGeometry(.4,.18,5).translate(0,.95,0),1]]),
   merge([[blob(.125,0,.55,0,3.6,0),1]]),merge([[trunk(.03,.66),0],[blob(.38,0,.75,0,.3,0),1]]),merge([[blob(.46,0,.32,0,.8,0),2]]),merge([[new THREE.CylinderGeometry(.09,.09,.9,5).translate(0,.45,0),1]])]
 /* ===== workers ===== */
-const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})),NW=clamp((navigator.hardwareConcurrency||4)-2,1,LOW?3:10),workers=[],jobs=new Map();let jid=0,online=false,fails=0,ready=false
+const blobUrl=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})),NW=clamp((navigator.hardwareConcurrency||4)-2,1,G.nw),workers=[],jobs=new Map();let jid=0,online=false,fails=0,ready=false
 for(let i=0;i<NW;i++){const w=new Worker(blobUrl);w.load=0;w.onmessage=({data:d})=>{const j=jobs.get(d.id);jobs.delete(d.id);w.load--;if(d.err){fails++;console.warn(d.err);j.no()}else{if(j.live)online=true;const q=STAT[j.kind]??=[0,0,0];q[0]++;q[1]+=d.ms[0];q[2]+=d.ms[1];j.ok(d.r)}};workers.push(w)}
 function run(kind,z,x,y,extra,ok,no){const e=Math.max(0,z-(kind==='detail'||kind==='roads'?13:14)),w=workers[Math.abs((x>>e)*31+(y>>e)*17+(z<12?z:0))%NW];if(w.load>=(kind==='detail'?11:10))return false
   w.load++;const id=++jid;jobs.set(id,{ok,no,kind,live:z>=5});w.postMessage({id,kind,z,x,y,...extra});return true}
@@ -290,7 +295,7 @@ const OVB='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';as
 // squares that the collector has prepared (docs/world)
 async function findLayers(){const u=new URL(Q.get('layers')||'layers/',location.href).href;try{const j=await(await fetch(u+'index.json',{cache:'no-cache'})).json();CFG.layers=u;CFG.layersV=j.v;if(j.h&&!Q.has('noheights'))CFG.high=new Set(j.h);if(j.terrain&&!Q.has('nofine')){const r=await fetch(u+'terrain.gz?v='+j.v),b=new Uint8Array(await r.arrayBuffer());CFG.fine=b[0]===31?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):b;CFG.fineUrl=Q.get('fine')||'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'}}catch(e){CFG.fine=null}}
 async function findWorld(){const u=new URL(Q.get('world')||'world/',location.href).href;try{const r=await fetch(u+'index.json',{cache:'no-cache'});if(r.ok){const j=await r.json();CFG.world={url:u,v:j.v,set:new Set(j.tiles)}}}catch(e){}}
-async function connect(){const fo=Promise.all([inSec(findOverture(),3000),inSec(findWorld(),4000),inSec(findLayers(),5000)]);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,world:CFG.world,layers:CFG.layers,layersV:CFG.layersV,high:CFG.high,fine:CFG.fine,fineUrl:CFG.fineUrl,low:LOW,paint:PAINT,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
+async function connect(){const fo=Promise.all([inSec(findOverture(),3000),inSec(findWorld(),4000),inSec(findLayers(),5000)]);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,world:CFG.world,layers:CFG.layers,layersV:CFG.layersV,high:CFG.high,fine:CFG.fine,fineUrl:CFG.fineUrl,low:LOW,mem:LOW?MEM.lv+1:0,paint:PAINT,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
   if(!ready){init('');ready=true}
   for(let k=0;;k++)try{const r=await fetch(CFG.tilejson);if(!r.ok)throw r.status;const t=(await r.json()).tiles[0];await fo;init(t);if(CFG.ov==null)findOverture().then(()=>init(t));CFG.tiles=t;return}catch(e){if(k>0)$('#net').hidden=false;await new Promise(s=>setTimeout(s,3000))}}
 
@@ -308,7 +313,7 @@ const idxCache={},idxG=N=>idxCache[N]??=(()=>{const M=N+1,a=[],uv=[];for(let j=0
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const o=j*M+i;a.push(o,o+M,o+1,o+1,o+M,o+M+1)}
   for(let s=0;s<4;s++)for(let i=0;i<N;i++){const p=e(s,i),q=e(s,i+1),r=M*M+s*M+i;(s===0||s===3)?a.push(p,q,r,q,r+1,r):a.push(p,r,q,q,r,r+1)}
   return{i:new THREE.BufferAttribute(new Uint16Array(a),1),uv:new THREE.BufferAttribute(new Float32Array(uv),2)}})()
-const aniso=Math.min(LOW?4:8,ren.capabilities.getMaxAnisotropy()),inbox=[],SAT=makeSat({LOW,countryAt,aniso,test:Q.get('sat'),off:Q.has('nosat')});let tick=0,shown=[],want=[],covered=0
+const aniso=Math.min(LOW?4:8,ren.capabilities.getMaxAnisotropy()),inbox=[],SAT=makeSat({LOW,lv:MEM.lv,countryAt,aniso,test:Q.get('sat'),off:Q.has('nosat')});let tick=0,shown=[],want=[],covered=0
 // The land never comes up through a bridge or a ramp. The pieces of land are coarser or finer than the heights the bridges were planned with,
 // so each piece is measured where a deck lies, and its corners go down just as far as needed
 function carve(n,D){const N=n.N,h=n.h,M=N+1,k=2**(n.z-14),K=k/4096*N,X0=n.x/k,Y0=n.y/k,tx=Math.floor(X0),ty=Math.floor(Y0),ox=(X0-tx)*4096,oy=(Y0-ty)*4096,mk=C*Math.cos(latOf((n.y+.5)/2**n.z))/16384/4096,low=new Map()
@@ -333,10 +338,10 @@ function visit(z,x,y,anc){const n2=2**z,cx=sel.mx,cy=sel.my,x0=x/n2,x1=(x+1)/n2,
   let qx=clamp(cx,x0,x1);if(cx<x0&&cx+1-x1<x0-cx)qx=x1;else if(cx>x1&&x0+1-cx<cx-x1)qx=x0
   const la=latOf(clamp(cy,y0,y1)),lo=lonOf(qx),d0=dirOf(la,lo),q=mul(d0,R+Math.min(sel.gh,sel.alt)),dx=q[0]-sel.c[0],dy=q[1]-sel.c[1],dz=q[2]-sel.c[2],dist=Math.hypot(dx,dy,dz)
   if(dist>sel.far)return
-  const size=C*Math.cos(la)/n2,split=z<sel.zmax&&dist<G.K*QL.k*size*(z<4?1.4:1),key=keyOf(z,x,y),n=nodes.get(key),ok=n&&n.st===2
+  const size=C*Math.cos(la)/n2,ahead=dx*camLook[0]+dy*camLook[1]+dz*camLook[2],split=z<sel.zmax&&dist<G.K*QL.k*roomK*size*(z<4?1.4:z>9&&dist>size*.5&&ahead<0?G.behind:1),key=keyOf(z,x,y),n=nodes.get(key),ok=n&&n.st===2
   if(split){if(z%3===2||z===0)need(key,n,z,x,y,z*.02);const a=ok?n:anc;for(let k=0;k<4;k++)visit(z+1,x*2+(k&1),y*2+(k>>1),a);return}
   if(ok){n.used=tick;shown.push(n);return}
-  const back=z>3&&dist>size&&(dx*camLook[0]+dy*camLook[1]+dz*camLook[2])<0;need(key,n,z,x,y,1+dist/size+(back?2.5:0))
+  const back=z>3&&dist>size&&ahead<0;need(key,n,z,x,y,1+dist/size+(back?2.5:0))
   if(anc)piece(anc,z,x,y)}
 const cutCache=new Map(),kmax=N=>Math.log2(N)%1?3:Math.min(4,Math.log2(N))
 function cut(N,k,i,j){const id=N*65536+k*4096+j*64+i;let b=cutCache.get(id);if(b)return b;const M=N+1,s=N>>k,a=[];for(let v=j*s;v<(j+1)*s;v++)for(let u=i*s;u<(i+1)*s;u++){const o=v*M+u;a.push(o,o+M,o+1,o+1,o+M,o+M+1)}cutCache.set(id,b=new THREE.BufferAttribute(new Uint16Array(a),1));return b}
@@ -344,12 +349,14 @@ function piece(n,z,x,y){const KMAX=kmax(n.N);let k=z-n.z;if(k>KMAX){const e=k-KM
   if(!o){const g=new THREE.BufferGeometry(),s=n.mesh.geometry;for(const a in s.attributes)g.setAttribute(a,s.attributes[a]);g.setIndex(cut(n.N,k,i,j));g.boundingSphere=s.boundingSphere;n.cuts.set(id,o={n,mesh:new THREE.Mesh(g,n.mesh.material),cen:n.cen,z:n.z});world3.add(o.mesh)}
   if(o.t!==tick){o.t=tick;o.mesh.visible=true;pieces.push(o)}}
 let pieces=[]
+// Pieces of ground in use can not be thrown away, so the limit alone does not hold. When too many are in use, all of them get a little coarser until they fit
+let roomK=1;function room(used){if(!LOW)return;if(used>G.nodes*.92)roomK=Math.max(.45,roomK*.985);else if(used<G.nodes*.76&&roomK<1&&!want.length)roomK=Math.min(1,roomK*1.004)}
 function stream(now){
   tick++;const sp=DR.on?0:S.speed;shown=[];want=[];const alt=Math.max(1,camAlt)
   const zc=sp>30?Math.floor(Math.log2(C*Math.cos(camLL[0])/(sp*(sp<1500?LOW?1:.55:.9)))):99
   sel={mx:mxOf(camLL[1]),my:myOf(camLL[0]),c:camPos,alt:camAlt,gh:S.gnd,far:Math.min(U.uFogV.value*2.3,Math.sqrt(2*R*alt)*1.02+340000),zmax:DR.on?S.speed<34?20:19:clamp(zc,4,G.zmax),now}
   for(const o of pieces)o.mesh.visible=false;pieces=[];visit(0,0,0,null);covered=want.length===0&&!pieces.length?covered+1:0
-  for(const n of nodes.values())if(n.mesh)n.mesh.visible=false
+  let used=0;for(const n of nodes.values()){if(n.used===tick)used++;if(n.mesh)n.mesh.visible=false}room(used)
   for(const n of shown)n.mesh.visible=true
   SAT.step(shown,pieces,isReal());document.body.classList.toggle('real',isReal());if(PH.on){mode==='fly'?PH.tick():PH.close()}want.sort((a,b)=>a.pr-b.pr)
   for(const n of want){if(run('node',n.z,n.x,n.y,{N:Nz(n.z),S:G.S,pol:CM.on},r=>{if(nodes.get(n.key)===n)inbox.push([n,r])},()=>{n.st=0;n.retry=performance.now()+4000}))n.st=1}
@@ -360,9 +367,11 @@ function groundAt(la,lo){const mx=((mxOf(lo)%1)+1)%1,my=myOf(la);for(let z=G.zma
 
 /* ===== 3D detail tiles ===== */
 const det=new Map()
-function makeDetail(d,r){const re=!!d.obj;if(re)clearDetail(d);d.re=0;d.tallN=r.tallN;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(r.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(r.nor,4,true));g.setAttribute('col',new THREE.BufferAttribute(r.col,4,true));g.setAttribute('aux',new THREE.BufferAttribute(r.aux,3));g.setIndex(new THREE.BufferAttribute(r.idx,1));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1900)
+// The graphics chip has its own copy of the houses. On phones the copy in the page's memory goes as soon as that one is made
+const once=a=>{if(LOW)a.onUpload(function(){this.array=null});return a}
+function makeDetail(d,r){const re=!!d.obj;if(re)clearDetail(d);d.re=0;d.tallN=r.tallN;const g=new THREE.BufferGeometry();g.setAttribute('position',once(new THREE.BufferAttribute(r.pos,3)));g.setAttribute('normal',once(new THREE.BufferAttribute(r.nor,4,true)));g.setAttribute('col',once(new THREE.BufferAttribute(r.col,4,true)));g.setAttribute('aux',once(new THREE.BufferAttribute(r.aux,3)));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1900)
   d.grow={value:re?1:0};d.t0=performance.now()-(re?2000:0);d.obj=[];d.cen=r.cen;d.B=r.B;d.lat=r.lat;d.lon=r.lon;d.sol=r.sol;d.count=r.count;d.decks=r.decks;carveNew(d)
-  if(r.idx.length){const mt=buildMat(V3(r.B.u),d.grow);for(const[o,n,x,y,z,rad,small]of r.parts){const q=new THREE.BufferGeometry();for(const a in g.attributes)q.setAttribute(a,g.attributes[a]);q.setIndex(new THREE.BufferAttribute(r.idx.slice(o,o+n),1));q.boundingSphere=new THREE.Sphere(new THREE.Vector3(x,y,z),rad+3);const m=new THREE.Mesh(q,mt);m.so=0;m.small=small;m.mid=[x,y,z];m.rad=rad;d.obj.push(m)}}
+  if(r.idx.length){const mt=buildMat(V3(r.B.u),d.grow);for(const[o,n,x,y,z,rad,small]of r.parts){const q=new THREE.BufferGeometry();for(const a in g.attributes)q.setAttribute(a,g.attributes[a]);q.setIndex(once(new THREE.BufferAttribute(r.idx.slice(o,o+n),1)));q.boundingSphere=new THREE.Sphere(new THREE.Vector3(x,y,z),rad+3);const m=new THREE.Mesh(q,mt);m.so=0;m.small=small;m.mid=[x,y,z];m.rad=rad;d.obj.push(m)}}
   const tm=treeMat(r.B,d.grow);r.trees.forEach((a,k)=>{if(!a.length)return;const q=new THREE.InstancedBufferGeometry();const b=TREES[k];q.index=b.index;for(const s of['position','normal','part'])q.setAttribute(s,b.attributes[s]);q.setAttribute('ip',new THREE.InstancedBufferAttribute(a,4));q.setAttribute('ic',new THREE.InstancedBufferAttribute(r.tcol[k],4,true));q.instanceCount=a.length/4;q.boundingSphere=g.boundingSphere;const m=new THREE.Mesh(q,tm);m.isTree=1;m.so=1;d.obj.push(m);m.nearIx=k;m.total=a.length/4;m.far1=null;m.src=[a,r.tcol[k]]})
   {const m=life.lamps(r.lamps);if(m)d.obj.push(m)}
   d.obj.forEach(o=>world3.add(o));d.st=2}
@@ -412,7 +421,7 @@ function footing(m){const c=Math.cos(m.lat*DEG);let lo=1e9;for(const s of m.soli
 const FL=makeFalls({U,FOG,TOON,CSH,REAL,LOW,world3,groundAt}),MIR=makeMirror({ren,scene,cam,U,LOW,keep:[world3]})
 /* ===== clouds, balloons, sky ===== */
 const FLW=makeFlowers({ren,U,FOG,LOW,S,groundAt});scene.add(FLW.mesh)
-const CLD=makeClouds({U,FOG,max:Math.round(G.clouds*2.4)}),clouds=CLD.mesh;scene.add(clouds)
+const CLD=makeClouds({U,FOG,max:Math.round(G.clouds*2.4),half:MEM.lv>0}),clouds=CLD.mesh;scene.add(clouds)
 let cloudList=[],cloudAt=0;const drift=[0,0] // how far the wind has carried the clouds
 function cloudCells(){const dl=.045,sa=S.lat-drift[0],so=S.lon-drift[1],la0=Math.floor(sa/DEG/dl),span=LOW?7:10,a=[];for(let j=-span;j<=span;j++){const r=la0+j,cl=Math.max(.05,Math.cos(r*dl*DEG)),dn=dl/cl,c0=Math.floor(so/DEG/dn);for(let i=-span;i<=span;i++){const c=c0+i,h=hash(r,c),cv=SKY.W?SKY.W.cov:.42;if(h>cv)continue;const puff=Math.min(1,(cv-h)/.05)*(1+.35*smooth(.6,1,cv));const h2=hash(c,r+7),h3=hash(r*3+1,c*5),la=(r+h2)*dl*DEG+drift[0],lo=(c+h3)*dn*DEG+drift[1],al=2100+h2*1500+(la0>60?-300:0),d=dirOf(la,lo);a.push({c:mul(d,R+al),s:(520+(h%.5)*1700)*puff,r:h3*6.28,al})}}
   for(const o of a){const u=norm(o.c),x=norm(cross(u,[.3,.9,.2])),y=cross(u,x),t=o.r,k=o.s*(.62+.3*Math.sin(o.r*9)),p=add(mul(x,Math.cos(t)*k),y,Math.sin(t)*k);o.b=[p[0]-u[0]*o.s*.06,p[1]-u[1]*o.s*.06,p[2]-u[2]*o.s*.06,0]}
@@ -737,7 +746,7 @@ function minimap(){const w=mm.clientWidth,h=mm.clientHeight;if(!w)return;const D
   const cells=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)cells.push([x,y,Math.hypot((x+.5)*ts-cx*W,(y+.5)*ts-cy*W)]);cells.sort((a,b)=>a[2]-b[2])
   for(const[x,y]of cells){const px=x*ts-cx*W+w/2,py=y*ts-cy*W+h/2,t=mapTile(tz,x,y);if(t?.st===2){g.drawImage(t.bm,px,py,ts+.6,ts+.6);lab.push(...t.labels);continue}
     for(let k=1;k<7&&tz-k>=0;k++){const q=2**k,X2=Math.floor(x/q),Y2=Math.floor(y/q),nn=2**(tz-k),p=MP.tiles.get((tz-k)+'/'+(((X2%nn)+nn)%nn)+'/'+Y2);if(p?.st===2){const s=p.bm.width/q;g.drawImage(p.bm,(x-X2*q)*s,(y-Y2*q)*s,s,s,px,py,ts+.6,ts+.6);lab.push(...p.labels);break}}}
-  if(MP.tiles.size>(MP.big?160:90)){const a=[...MP.tiles].filter(q=>q[1].st===2).sort((a,b)=>a[1].u-b[1].u).slice(0,30);for(const[k,t]of a){t.bm.close();MP.tiles.delete(k)}}
+  if(MP.tiles.size>(MP.big?G.map+70:G.map)){const a=[...MP.tiles].filter(q=>q[1].st===2).sort((a,b)=>a[1].u-b[1].u).slice(0,Math.max(12,MP.tiles.size-G.map));for(const[k,t]of a){t.bm.close();MP.tiles.delete(k)}}
   if(realm==='world')UN.fog(g,w,h,W,cx,cy,z)
   // where you have been
   const tr=MP.trail,m=[mxOf(lo),myOf(la)],l=tr[tr.length-1];if(!l||Math.hypot(l[0]-m[0],l[1]-m[1])*W>5)tr.push(m);if(tr.length>260)tr.shift();g.lineJoin=g.lineCap='round';for(const[c,q]of[['#231d4d88',5],['#ffc928',3]]){g.beginPath();let o=null;for(const p of tr){const a=X(p[0]),b=Y(p[1]);o&&Math.abs(o-a)<w?g.lineTo(a,b):g.moveTo(a,b);o=a}g.strokeStyle=c;g.lineWidth=q;g.stroke()}
@@ -849,7 +858,12 @@ function cycle(k,l){if(mode==='show')return;const a=Object.keys(l),v=a[(a.indexO
 function openSky(){const h=$('#skyP').hidden;closePanels();if(h){if(document.pointerLockElement)document.exitPointerLock();$('#skyP').hidden=false;$('#skyP').scrollTop=0;chips()}}
 function help(){const h=$('#help').hidden;closePanels();$('#help').hidden=!h;$('#help').scrollTop=0}
 /* ===== the two worlds: a trip through the real-looking one, games in the cartoon one ===== */
-let trip=null;const keepTrip=()=>{if(realm!=='world'||mode!=='fly')return;DR.leave(1);const B=basisOf(S.lat,S.lon);trip={la:S.lat/DEG,lo:S.lon/DEG,alt:S.alt,brg:Math.atan2(dot(S.f,B.e),dot(S.f,B.n))/DEG,pitch:S.pitch,gear:S.gear,ground:S.ground}}
+const tripNow=()=>{const B=basisOf(S.lat,S.lon);return{la:S.lat/DEG,lo:S.lon/DEG,alt:S.alt,brg:Math.atan2(dot(S.f,B.e),dot(S.f,B.n))/DEG,pitch:S.pitch,gear:S.gear,ground:S.ground}}
+let trip=null;const keepTrip=()=>{if(realm!=='world'||mode!=='fly')return;DR.leave(1);trip=tripNow()}
+// after the phone has closed the page, "Discover the world" goes on where the trip stopped
+const tripSafe=()=>realm==='world'&&mode==='fly'&&!S.globe?{...tripNow(),...(DR.on?{alt:S.alt+60,ground:false}:{})}:trip
+{const b=MEM.back;if(b&&['la','lo','alt','brg','pitch','gear'].every(k=>Number.isFinite(b[k]))&&Math.abs(b.la)<=85&&GEARS[b.gear])trip=b}
+if(LOW){setInterval(()=>MEM.beat(tripSafe),2000);ren.domElement.addEventListener('webglcontextlost',()=>MEM.lost(tripSafe))}
 function setRealm(r){if(realm===r)return;keepTrip();realm=r;document.body.dataset.realm=r;S.perch=null;MP.trail=[];MP.at=0}
 const wipe=f=>{if(Q.has('manual')||CALM){f();return}const e=$('#wipe');e.hidden=false;e.animate([{clipPath:'circle(0% at 50% 50%)'},{clipPath:'circle(75% at 50% 50%)'}],{duration:380,easing:'ease-in',fill:'forwards'}).onfinish=()=>{f();e.animate([{opacity:1},{opacity:0}],{duration:520,delay:160,fill:'forwards'}).onfinish=()=>{e.getAnimations().forEach(a=>a.cancel());e.hidden=true}}}
 const home=()=>{UN.badge();closePanels();bigMap(false);if(mode==='fly')keepTrip();if(RC.on)raceOff();PL.leave();setRealm('world');document.body.dataset.page='home';setMode('menu')}
@@ -905,7 +919,7 @@ const PL=makePlay({points:n=>UN.points(n),pts:()=>UN.ME.pts,areaRows:()=>UN.rows
 /* ===== problem or idea ===== */
 const r5=x=>Math.round(x*1e5)/1e5,RP=makeReport({$,toast,close:()=>closePanels(),open:q=>{if($(q).hidden)openPanel(q)},
   shot:()=>({canvas:ren.domElement,draw,map:mode==='fly'||mode==='seek'?$('#map'):null}),
-  context:()=>({mode:realm+'/'+mode+(mode==='menu'?'/'+document.body.dataset.page:''),panel:PANELS.find(q=>!$(q).hidden),quiz:mode==='quiz'?$('#qQ').textContent.slice(0,200):undefined,la:r5(S.lat/DEG),lo:r5(S.lon/DEG),alt:Math.round(S.alt-S.gnd),dir:Math.round((DS_head()/DEG+360)%360),kmh:Math.round(S.speed*3.6),car:DR.on||undefined,seat:DR.on&&DR.inside||undefined,view:S.view,real:isReal(),sky:[SKY.time,SKY.weather,SKY.season].join(' '),fps:Math.round(S.fps||0),q:AD.l,touch:TOUCH,...device()})})
+  context:()=>({mode:realm+'/'+mode+(mode==='menu'?'/'+document.body.dataset.page:''),panel:PANELS.find(q=>!$(q).hidden),quiz:mode==='quiz'?$('#qQ').textContent.slice(0,200):undefined,la:r5(S.lat/DEG),lo:r5(S.lon/DEG),alt:Math.round(S.alt-S.gnd),dir:Math.round((DS_head()/DEG+360)%360),kmh:Math.round(S.speed*3.6),car:DR.on||undefined,seat:DR.on&&DR.inside||undefined,view:S.view,real:isReal(),sky:[SKY.time,SKY.weather,SKY.season].join(' '),fps:Math.round(S.fps||0),q:AD.l,mem:LOW?MEM.lv:undefined,ran:MEM.crashed||undefined,touch:TOUCH,...device()})})
 for(const q of['#bRep','#mRep','#hRep','#qRep'])$(q).onclick=e=>{e.currentTarget.blur();RP.show()}
 
 /* ===== HUD ===== */
@@ -942,5 +956,5 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   DS.tick(now,dt,lookFree());if(frames%2)labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(frames%4<2)mapInfo()}aimCard();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3)&&!MP.big;document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
   if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
-connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},get trip(){return trip},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}if(MEM.crashed)setTimeout(()=>toast(_L('Your phone ran out of memory. The game is lighter now','A telefonod memóriája megtelt. A játék most kevesebbet használ'),6500),900);document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
+if(Q.has('debug')||Q.has('manual'))window.W={MEM,G,get roomK(){return roomK},get trip(){return trip},tripSafe,SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

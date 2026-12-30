@@ -82,6 +82,12 @@ The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benche
 ## Handling
 Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. It gets dents, scratches, broken lamps and smoke, never stops driving, and "Repair" (R) fixes it. Houses, parked cars and tree trunks are solid, bushes are soft. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
 
+## Memory on phones
+A phone closes a page that uses too much memory: white screen, the page loads again, no error. `src/memory.js` has three steps for phones: 0 normal, 1 light (iPhones with iOS 16 or older, Androids with up to 3 GB), 2 very light. The numbers are in `G` in `src/main.js`, `keepLess` in `src/worker.js` and `MAX` in `src/sat.js`. A phone that was closed anyway starts one step lighter for 30 days, tells the player, and "Discover the world" goes on at the same place. Test with `&q=low&mem=0`, `1` or `2`.
+- the limits hold: when too many pieces of ground or satellite pictures are in use, all of them get a little coarser (`room`, `bias`)
+- the ground behind you is coarser
+- houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
+
 ## Stop and look around
 Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
 

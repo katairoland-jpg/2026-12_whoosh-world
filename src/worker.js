@@ -18,6 +18,8 @@ class LRU{constructor(n){this.n=n;this.m=new Map()}
   get(k,make){let v=this.m.get(k);if(v!==undefined)this.m.delete(k);else v=make();this.m.set(k,v)
     if(this.m.size>this.n)this.m.delete(this.m.keys().next().value);return v}}
 const vts=new LRU(14),elevs=new LRU(14)
+// how much each phone may keep, by its memory step (src/memory.js)
+const keepLess=m=>{const a=[[9,9,5,2,3,2,1,40,3],[6,7,4,2,2,1,1,24,2],[4,6,3,1,2,1,1,18,2]][m-1];[vts,elevs,fines,ovs,cols,bases,eyes,nets,plans].forEach((c,i)=>{c.n=a[i]})}
 const url=(t,z,x,y)=>t.replace('{z}',z).replace('{x}',x).replace('{y}',y)
 async function get(u){for(let i=0;;i++){try{const r=await fetch(u)
   if(r.status===404||r.status===204)return null
@@ -90,16 +92,16 @@ const base13=(x,y)=>bases.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ba.includes('{
 const street=async(x,y)=>{const w=await collected(x,y);if(w)return w.i.map(([c,h,s,t,g])=>({c,h,s,t,g:unpack(g)}));const l=await base13(x>>1,y>>1);return l&&cut(l,x,y)}
 // the picture of a whole detail tile, read as numbers: roof colours, and where trees stand
 const eyes=new LRU(2),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{const s=photoOf(land,z,x,y)||EOX,sat=s===EOX,up=sat?0:low?1:2,n=2**up,N=n*256,c=new OffscreenCanvas(N,N),g=c.getContext('2d',{willReadFrequently:true}),one=async(i,j)=>{const r=await fetch(cfg.sat?url(cfg.sat,z+up,x*n+i,y*n+j):picUrl(s,z+up,x*n+i,y*n+j));if(!r.ok)throw Error(r.status);const b=await createImageBitmap(await r.blob());g.drawImage(b,i*256,j*256,256,256);b.close()}
-    const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;return{d,N,sat,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
+    const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;c.width=c.height=0;return{d,N,sat,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
 const leafy=(c,sat)=>{const l=(c[0]*.3+c[1]*.6+c[2]*.1);return sat?l<54&&c[1]>=c[0]&&c[1]>c[2]+4:l<104&&l>18&&c[1]>=c[0]+2&&c[1]>c[2]+7},blank=c=>c[0]>250&&c[1]>250&&c[2]>250||c[0]+c[1]+c[2]<6
 
+// one canvas for each size, used again and again: iPhones are slow to give back the memory of canvases that are thrown away
+const CV={},pixels=(im,n)=>{const g=CV[n]??=new OffscreenCanvas(n,n).getContext('2d',{willReadFrequently:true});g.clearRect(0,0,n,n);g.drawImage(im,0,0,n,n);im.close();return g.getImageData(0,0,n,n).data}
 let store=null,puts=0,okE=0,badE=0;try{store=caches.open('whoosh-heights-1')}catch(e){}
 async function keep(u){const c=store&&await store.catch(()=>null);if(!c)return get(u);const h=await c.match(u).catch(()=>null);if(h)return h;const r=await get(u);if(r){c.put(u,r.clone()).catch(()=>{});if(++puts%60===0)c.keys().then(k=>{for(let i=0;i<k.length-1000;i++)c.delete(k[i])}).catch(()=>{})}return r}
 const elevTile=(z,x,y)=>elevs.get(z+'/'+x+'/'+y,()=>keep(url(cfg.elev,z,x,y)).then(async r=>{
   okE++;if(!r)return null
-  const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
-  const c=new OffscreenCanvas(256,256),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,256,256);im.close()
-  const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536)
+  const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),d=pixels(im,256),h=new Float32Array(65536)
   for(let i=0;i<65536;i++)h[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768)
   return h}).catch(e=>{if(!okE&&++badE>5)return null;elevs.m.delete(z+'/'+x+'/'+y);throw e})) // no network: fail, the game asks again later. Heights blocked from the start: fly over flat land
 
@@ -117,8 +119,7 @@ async function grid(tile,ez,Z,z,x,y,none){ // sampler in world mercator 0..1, fr
 // Fine heights: national laser scans, put together by Mapterhorn. Used only where they cover the ground: cfg.fine has one bit for each zoom 12 square.
 // The two sources meet softly: the weight goes from 0 to 1 across one square, and is the same at every zoom
 const fines=new LRU(8),fineTile=(z,x,y)=>fines.get(z+'/'+x+'/'+y,()=>keep(url(cfg.fineUrl,z,x,y)).then(async r=>{if(!r)return null
-  const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=new OffscreenCanvas(512,512),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,512,512);im.close()
-  const d=g.getImageData(0,0,512,512).data,h=new Float32Array(262144);for(let i=0;i<262144;i++)h[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768);return h}).catch(e=>{fines.m.delete(z+'/'+x+'/'+y);return null}))
+  const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),d=pixels(im,512),h=new Float32Array(262144);for(let i=0;i<262144;i++)h[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768);return h}).catch(e=>{fines.m.delete(z+'/'+x+'/'+y);return null}))
 const covered=(x,y)=>{if(y<0||y>4095)return 0;const i=y*4096+(x&4095);return cfg.fine[i>>3]>>(i&7)&1},corner=(x,y)=>covered(x-1,y-1)&covered(x,y-1)&covered(x-1,y)&covered(x,y)
 const share=(mx,my)=>{const u=mx*4096,v=my*4096,i=Math.floor(u),j=Math.floor(v),a=ss(0,1,u-i),b=ss(0,1,v-j);return(corner(i,j)*(1-a)+corner(i+1,j)*a)*(1-b)+(corner(i,j+1)*(1-a)+corner(i+1,j+1)*a)*b}
 // 0 no fine heights in this tile, 1 only fine heights, .5 both
@@ -792,6 +793,6 @@ async function info({z,x,y}){const T=await vectorTile(z,x,y),n=2**z,c0=performan
   return[{items,cpu:performance.now()-c0},[]]}
 
 onmessage=async({data:d})=>{
-  if(d.init){({cfg,world,marks,shapes}=d);return}
+  if(d.init){({cfg,world,marks,shapes}=d);if(cfg.mem)keepLess(cfg.mem);return}
   const t0=performance.now();try{const[r,t]=await(d.kind==='detail'?detail(d):d.kind==='roads'?roads(d):d.kind==='info'?info(d):d.kind==='map'?paint(d.z,d.x,d.y,d.S,1,d.pol).then(q=>[q,[q.bm]]):node(d));postMessage({id:d.id,r,ms:[performance.now()-t0,r.cpu||0]},t)}
   catch(e){postMessage({id:d.id,err:String(e&&e.stack||e)})}}

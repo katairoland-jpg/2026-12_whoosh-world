@@ -73,7 +73,7 @@ Parked cars stand beside real roads all over the world (red marks on the map, "C
 4. Larger networks (elevated roads through a whole city) ride at a fixed height for each layer.
 5. Two decks above each other (a motorway with the railway below it, as on the Oresund) keep that room all along, and posts on both sides carry the upper one.
 6. The land never comes up through a deck or a ramp. `carve()` in `src/main.js` measures every piece of land on screen against the decks and lowers its corners just as far as needed.
-7. A ramp ends at the next road. Where a grass slope has no room, a wall holds the earth.
+7. The earth of a ramp is one bank along the whole road: cross sections every 6 m, shared by the pieces on both sides, so nothing opens in a bend or a fork. The grass slope runs out freely. Where it would cover a lower road it gets steeper, and then a wall holds the earth. The ends under a bridge are closed. In the realistic look the slope takes the colour of the ground there.
 
 Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 

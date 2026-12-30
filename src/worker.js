@@ -92,7 +92,7 @@ const base13=(x,y)=>bases.get(x+'/'+y,()=>(async()=>{let b;if(cfg.ba.includes('{
 const street=async(x,y)=>{const w=await collected(x,y);if(w)return w.i.map(([c,h,s,t,g])=>({c,h,s,t,g:unpack(g)}));const l=await base13(x>>1,y>>1);return l&&cut(l,x,y)}
 // the picture of a whole detail tile, read as numbers: roof colours, and where trees stand
 const eyes=new LRU(2),eye=(z,x,y,land,low)=>eyes.get(x+'/'+y,()=>(async()=>{const s=photoOf(land,z,x,y)||EOX,sat=s===EOX,up=sat?0:low?1:2,n=2**up,N=n*256,c=new OffscreenCanvas(N,N),g=c.getContext('2d',{willReadFrequently:true}),one=async(i,j)=>{const r=await fetch(cfg.sat?url(cfg.sat,z+up,x*n+i,y*n+j):picUrl(s,z+up,x*n+i,y*n+j));if(!r.ok)throw Error(r.status);const b=await createImageBitmap(await r.blob());g.drawImage(b,i*256,j*256,256,256);b.close()}
-    const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;c.width=c.height=0;return{d,N,sat,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
+    const l=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)l.push(one(i,j));await Promise.all(l);const d=g.getImageData(0,0,N,N).data;c.width=c.height=0;return{d,N,sat,gain:s.gain,at:(px,py)=>{const i=((Math.max(0,Math.min(4095,py))/4096*N|0)*N+(Math.max(0,Math.min(4095,px))/4096*N|0))*4;return[d[i],d[i+1],d[i+2]]}}})().catch(e=>{eyes.m.delete(x+'/'+y);return null}))
 const leafy=(c,sat)=>{const l=(c[0]*.3+c[1]*.6+c[2]*.1);return sat?l<54&&c[1]>=c[0]&&c[1]>c[2]+4:l<104&&l>18&&c[1]>=c[0]+2&&c[1]>c[2]+7},blank=c=>c[0]>250&&c[1]>250&&c[2]>250||c[0]+c[1]+c[2]<6
 
 // one canvas for each size, used again and again: iPhones are slow to give back the memory of canvases that are thrown away
@@ -654,20 +654,35 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
   // pillars below every high deck
   for(const[px,py,dir,h,g0,w]of SPN.piers()){const H1=h-1.2-g0;if(H1<3.2||near(px,py))continue;const a=Math.min(5.5,1.3+H1*.05),b=Math.min(w*1.5,11),c=[172,170,178];crate(px,py,g0-1.5,a,b,H1+1.5,c,-dir);crate(px,py,h-2.5,a+.8,Math.min(w*1.85,b+5),1.35,c,-dir)
     const s=Math.sin(-dir),o=Math.cos(-dir);solids.push({r:[[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([i,j])=>[ex(px)+(i*a*o-j*b*s)/2,ny(py)+(i*a*s+j*b*o)/2])],b:-1e4,t:h-1.2})}
-  // the ramps: earth walls with grass, the road lies on top
-  if(SPN.any)for(const f of T.transportation||[]){if(f.t!==2||f.p.brunnel==='tunnel'||!ROAD[f.p.class]||f.p.class==='path')continue;const w=rwd(f)*.55+1.3,grass=[126,144,80],road=f.p.class==='rail'?[150,140,140]:hex(ASPH[f.p.class]||ROAD[f.p.class][2])
-    for(const g of f.g){if(SPN.has(f,g))continue;for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.2)continue;const n=Math.max(1,Math.ceil(l/6)),dx=(b.x-a.x)*mk/l,dy=(b.y-a.y)*mk/l;let p=null
-      for(let k=0;k<=n;k++){const t=k/n,px=a.x+(b.x-a.x)*t,py=a.y+(b.y-a.y)*t,H1=SPN.lift(f,px,py);if(H1<.15){p=null;continue}
-        // the slope ends before the next road. Where there is no room for it, a wall holds the earth
-        const h=gh(px,py)+H1-.14,o2=w+H1*1.3,[fl,fr]=SPN.beside(f,px,py,dx,dy,o2+.5,h),wl=Math.min(w,fl-.1),wr=Math.min(w,fr-.1),sl=fl>o2+.4?o2:wl+.05,sr=fr>o2+.4?o2:wr+.05,at=o=>[px-dy*o/mk,py+dx*o/mk],e=[at(-wl),at(wr),at(-sl),at(sr)],q={px,py,h,e,wl:sl!==o2,wr:sr!==o2,g:[gh(...e[2])-.5,gh(...e[3])-.5]}
-        if(p&&inTile((px+p.px)/2,(py+p.py)/2)){decks.push(p.px,p.py,p.h-.1,px,py,h-.1,Math.min(wl,wr));idx=big9[blk((px+p.px)/2,(py+p.py)/2)]
-          const face=(A,B2,C2,D2,nn,c)=>{const v0=V(...A,...nn,c,0,8,0);V(...B2,...nn,c,0,8,0);V(...C2,...nn,c,0,8,0);V(...D2,...nn,c,0,8,0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3,v0,v0+2,v0+1,v0,v0+3,v0+2)}
-          // both ends of a piece have to agree, or a slope would cut across the road beside it
-          const L1=p.wl||q.wl,R1=p.wr||q.wr,wall=[158,154,150],P=(s,k)=>k<0?(L1?[s.e[0],gh(...s.e[0])-.5]:[s.e[2],s.g[0]]):(R1?[s.e[1],gh(...s.e[1])-.5]:[s.e[3],s.g[1]]),[pl,gl]=P(p,-1),[ql,hl]=P(q,-1),[pr,gr]=P(p,1),[qr,hr]=P(q,1)
-          face([...p.e[0],p.h],[...p.e[1],p.h],[...q.e[1],q.h],[...q.e[0],q.h],[0,0,1],road)
-          face([...pl,gl],[...p.e[0],p.h],[...q.e[0],q.h],[...ql,hl],L1?[dy,dx,0]:[dy*.5,dx*.5,.75],L1?wall:grass);face([...p.e[1],p.h],[...pr,gr],[...qr,hr],[...q.e[1],q.h],R1?[-dy,-dx,0]:[-dy*.5,-dx*.5,.75],R1?wall:grass)
-          solids.push({r:[[p.e[0],p.e[1],q.e[1],q.e[0]].flatMap(c=>[ex(c[0]),ny(c[1])])],b:-1e4,t:(p.h+q.h)/2,deck:1})}
-        p=q}}}}
+  // the ramps: one bank of earth along the whole road, the road lies on top. Cross sections every 6 m, and two pieces always share one, so nothing opens in a bend.
+  // The slope is free to run out, a wall holds the earth only where it would cover a lower road (SPN.beside), and the width changes slowly
+  if(SPN.any){const RF=(T.transportation||[]).filter(f=>f.t===2&&f.p.brunnel!=='tunnel'&&ROAD[f.p.class]&&f.p.class!=='path'),ek=q=>Math.round(q.x)*9000+Math.round(q.y),dirTo=(a,b)=>{const l=Math.hypot(b.x-a.x,b.y-a.y)||1;return[(b.x-a.x)/l,(b.y-a.y)/l]},tips=new Map()
+    for(const f of RF)for(const g of f.g)if(g.length>1)for(const[q,o]of[[g[0],g[1]],[g[g.length-1],g[g.length-2]]]){const k=ek(q);let e=tips.get(k);if(!e)tips.set(k,e=[]);e.push([g,dirTo(q,o)])}
+    const bridgeEnd=new Set();for(const f of RF)for(const g of f.g)if(g.length>1&&SPN.has(f,g)){bridgeEnd.add(ek(g[0]));bridgeEnd.add(ek(g[g.length-1]))}
+    // where the road goes on in the next piece of the map, both use the direction in the middle
+    const joint=(g,q,d,sg)=>{let b=null,m=.6;for(const[o,u]of tips.get(ek(q))||[]){if(o===g)continue;const c=(u[0]*d[0]+u[1]*d[1])*sg;if(c>m){m=c;b=u}}if(!b)return d;const x=d[0]+b[0]*sg,y=d[1]+b[1]*sg,l=Math.hypot(x,y);return[x/l,y/l]}
+    const GRASS=[134,170,72],WALL2=[158,154,150],TILT=1.5
+    // the real colour of the ground there, packed into one number. The realistic look mixes it in, like the ground does
+    const tint=(X,Y)=>{if(!EY)return 0;const c=EY.at(X,Y);if(blank(c))return 0;const p=c.map(v=>{let q=(v/255)**2.2*EY.gain;q/=1+.25*q;return Math.min(255,Math.round(q**(1/2.2)*255))});return p[0]*65536+p[1]*256+p[2]+1}
+    for(const f of RF){const w=rwd(f)*.55+1.3,road=f.p.class==='rail'?[150,140,140]:hex(ASPH[f.p.class]||ROAD[f.p.class][2])
+      for(const g of f.g){if(g.length<2||SPN.has(f,g))continue;const S=[];let L=0
+        for(let i=0;i<g.length;i++){const last=i===g.length-1,d1=i?dirTo(g[i-1],g[i]):null,d2=last?null:dirTo(g[i],g[i+1]);let d,m=1;if(d1&&d2){const x=d1[0]+d2[0],y=d1[1]+d2[1],l=Math.hypot(x,y);if(l>.3){d=[x/l,y/l];m=Math.min(1.5,2/l)}else d=d2}else d=d1?joint(g,g[i],d1,1):joint(g,g[i],d2,-1)
+          S.push({x:g[i].x,y:g[i].y,d,m,s:L});if(last)break;const l=Math.hypot(g[i+1].x-g[i].x,g[i+1].y-g[i].y)*mk,n=Math.max(1,Math.ceil(l/6));for(let k=1;k<n;k++)S.push({x:g[i].x+(g[i+1].x-g[i].x)*k/n,y:g[i].y+(g[i+1].y-g[i].y)*k/n,d:d2,m:1,s:L+l*k/n});L+=l}
+        let some=0;for(const c of S){if(c.x<-300||c.y<-300||c.x>4396||c.y>4396)continue;const H1=SPN.lift(f,c.x,c.y);if(H1<.15)continue;some=1;const g0=gh(c.x,c.y),flat=ss(.15,.9,H1);c.h=g0+H1-.14
+          c.at=o=>[c.x-c.d[1]*o*c.m/mk,c.y+c.d[0]*o*c.m/mk];c.top=o=>{const q=gh(...c.at(o))+H1-.14;return q+(c.h-q)*flat};c.lim=SPN.beside(f,c.x,c.y,c.d[0],c.d[1],c.h,w,TILT)}
+        if(!some)continue
+        for(const k of[0,1]){for(let i=1;i<S.length;i++)if(S[i].lim&&S[i-1].lim)S[i].lim[k]=Math.min(S[i].lim[k],S[i-1].lim[k]+(S[i].s-S[i-1].s)*.6);for(let i=S.length-2;i>=0;i--)if(S[i].lim&&S[i+1].lim)S[i].lim[k]=Math.min(S[i].lim[k],S[i+1].lim[k]+(S[i+1].s-S[i].s)*.6)}
+        for(const c of S)if(c.at){c.side=[-1,1].map((sg,k)=>{const r=Math.min(w,c.lim[k]),e=c.at(sg*r),t=c.top(sg*r);let o=r+.3;for(let j=0;j<4;j++)o=r+Math.max(.3,Math.min(18,(t-gh(...c.at(sg*o)))*TILT));o=Math.min(o,Math.max(r+.05,c.lim[k]));const q=c.at(sg*o),z=gh(...q)-.4,run=o-r,drop=Math.max(.01,t-z),n=Math.hypot(run,drop);return{r,e,t,q,z,n:[sg*-c.d[1]*drop/n,sg*-c.d[0]*drop/n,run/n],steep:run<drop*.62&&drop>1.3}})}
+        // no change of grass and wall every few metres: short pieces of one between the other go
+        const put=(a,b)=>a?.side&&b?.side&&inTile((a.x+b.x)/2,(a.y+b.y)/2),wall=[0,1].map(k=>{const v=S.map((c,i)=>!!(i&&c.side&&S[i-1].side&&(c.side[k].steep||S[i-1].side[k].steep)));for(const[x,n]of[[false,4],[true,2]])for(let i=1;i<v.length;){let j=i;while(j<v.length&&v[j]===v[i])j++;if(v[i]===x&&j-i<=n&&i>1&&j<v.length)for(let q=i;q<j;q++)v[q]=!x;i=j}return v})
+        const quad=(P,c,t=0,u=0)=>{const v0=vn;for(const[p,z,n]of P)V(p[0],p[1],z,...n,c,u,8,t);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)},UP=[0,0,1]
+        for(let i=0;i<S.length;i++){const q=S[i],p=S[i-1];if(!q.side)continue
+          if(put(p,q)){const[a,b]=p.side,[c,d]=q.side;decks.push(p.x,p.y,p.h-.1,q.x,q.y,q.h-.1,Math.min(a.r,b.r,c.r,d.r));idx=big9[blk((q.x+p.x)/2,(q.y+p.y)/2)]
+            quad([[a.e,a.t,UP],[b.e,b.t,UP],[d.e,d.t,UP],[c.e,c.t,UP]],road)
+            for(const k of[0,1]){const m=p.side[k],e=q.side[k],W=wall[k][i],N=s=>{if(!W)return s.n;const l=Math.hypot(s.n[0],s.n[1])||1;return[s.n[0]/l,s.n[1]/l,0]};quad([[m.q,m.z,N(m)],[m.e,m.t,N(m)],[e.e,e.t,N(e)],[e.q,e.z,N(e)]],W?WALL2:GRASS,W?0:.04,W?0:tint((m.q[0]+e.q[0])/2,(m.q[1]+e.q[1])/2))}
+            solids.push({r:[[a.e,b.e,d.e,c.e].flatMap(c=>[ex(c[0]),ny(c[1])])],b:-1e4,t:(p.h+q.h)/2,deck:1})}
+          // an open end, mostly under the first metre of a bridge, is closed
+          for(const sg of[-1,1])if(!S[i+sg]?.side&&inTile(q.x,q.y)&&q.side.some(s=>s.t-s.z>.9)){const[a,b]=q.side,n=[q.d[0]*sg,-q.d[1]*sg,0];idx=big9[blk(q.x,q.y)];const br=bridgeEnd.has(ek(q));quad([[a.q,a.z,n],[a.e,a.t,n],[b.e,b.t,n],[b.q,b.z,n]],br?WALL2:GRASS,br?0:.04,br?0:tint(q.x,q.y))}}}}}
 
   // trees: paint a planting map, then scatter
   const MS=512,cv=new OffscreenCanvas(MS,MS),g=cv.getContext('2d',{willReadFrequently:true}),k=MS/4096,m2=k/mk

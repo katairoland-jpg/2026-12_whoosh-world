@@ -99,6 +99,9 @@ A phone closes a page that uses too much memory: white screen, the page loads ag
 - the ground behind you is coarser
 - houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
 
+## The cartoon look
+`src/look.js`, chosen by Roland on 2026-12-30: clearly drawn. Roofs in one clean colour, windows as a light rhythm, two steps of light, calm water without a mirrored shore, few benches and lamps, no fences. Landmarks and churches keep every detail, so they stand out. A small mistake of the map then reads as style, and there is about half as much to draw. The realistic look, which players earn, is not touched by it. `?look=old` shows the cartoon look from before.
+
 ## Picture setting
 Settings, "Picture": Auto (the start value), Smooth, Balanced, Beautiful. It belongs to the device, not to the player, and works at once. Smooth holds an even 30 pictures a second on phones and tablets, computers never get a limit. `src/quality.js` keeps the choice and writes the small line under it (`picLine`): what Auto does now and why, for example after a crash. `src/pace.js` does the work. The memory steps above still win over Beautiful. Try one without saving it: `?pic=smooth`.
 

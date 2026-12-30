@@ -1,6 +1,6 @@
 // Collects open map data for the places in data/collect.json and writes one small file for each map square into docs/world.
 // Runs on GitHub (Actions, "Collect the world") and only when somebody starts it. node tools/collect.mjs [place ...]
-import fs from'fs';import{gzipSync}from'zlib';import{PMTiles}from'pmtiles';import{build}from'esbuild'
+import fs from'fs';import{gzipSync}from'zlib';import{PMTiles}from'pmtiles';import{build}from'esbuild';import{execSync}from'child_process'
 await build({entryPoints:['src/over.js'],bundle:true,format:'esm',platform:'node',outfile:'node_modules/.cache/over.mjs',logLevel:'error'})
 const{readBuildings,readSmall,cut,pack,SC}=await import('../node_modules/.cache/over.mjs')
 const E=process.env,OUT=E.OUT||'docs/world',cfg=JSON.parse(fs.readFileSync(E.PLACES||'data/collect.json')),asked=process.argv.slice(2).flatMap(a=>a.split(',')).map(s=>s.trim()).filter(Boolean),only=asked.length?asked:cfg.only||[]
@@ -12,7 +12,10 @@ let rel='';const src={}
 async function overture(theme,z,x,y){const t=E['TILES_'+theme.toUpperCase()];if(t){const r=await fetch(t.replace('{z}',z).replace('{x}',x).replace('{y}',y));return r.status===200?Buffer.from(await r.arrayBuffer()):null}
   if(!rel){rel=[...(await(await fetch(S3+'?list-type=2&prefix=tiles/&delimiter=/')).text()).matchAll(/<Prefix>tiles\/([^<\/]+)\//g)].map(m=>m[1]).sort().pop();log('Overture',rel)}
   src[theme]??=new PMTiles(S3+'tiles/'+rel+'/'+theme+'.pmtiles');for(let i=0;;i++)try{return(await src[theme].getZxy(z,x,y))?.data||null}catch(e){if(i>3)throw e;await wait(2000*2**i)}}
-let turn=0;async function overpass(q){for(let i=0;i<9;i++){const u=OVER[turn%OVER.length];try{const r=await fetch(u,{method:'POST',headers:{...UA,'content-type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(240000)});if(r.ok){const j=await r.json();if(!j.remark)return j.elements;log('  remark',j.remark.slice(0,90))}else log('  ',new URL(u).host,r.status)}catch(e){log('  ',new URL(u).host,e.message)}turn++;await wait(5000+4000*i)}throw Error('Overpass does not answer')}
+// Three free servers take turns. One that fails twice in a row rests for ten minutes, and a place gives up after about three minutes: it comes again at the end
+const SRV=OVER.map(u=>({u,bad:0,rest:0})),SLOW=(+E.WAIT||95)*1000;let turn=0
+async function overpass(q){const end=Date.now()+SLOW*2;for(let i=0;i<6&&Date.now()<end;i++){const up=SRV.filter(s=>s.rest<Date.now()),v=(up.length?up:SRV)[turn++%(up.length||SRV.length)],host=new URL(v.u).host;let why='';try{const r=await fetch(v.u,{method:'POST',headers:{...UA,'content-type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(SLOW)});if(r.ok){const j=await r.json();if(!j.remark){v.bad=0;return j.elements}why=j.remark.slice(0,90)}else why=r.status}catch(e){why=e.message}
+  log('  ',host,why);if(++v.bad>1){v.rest=Date.now()+6e5;v.bad=0}await wait(E.WAIT?50:3000+3000*i)}throw Error('Overpass does not answer')}
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return n>0&&n<80?n:0},HW={motorway:'motorway',trunk:'trunk',primary:'primary',secondary:'secondary',tertiary:'tertiary',unclassified:'minor',residential:'minor',living_street:'minor',road:'minor',pedestrian:'minor',service:'service',track:'track',path:'path',footway:'path',steps:'path',cycleway:'path',bridleway:'path',busway:'busway',raceway:'raceway'}
 const WIDE={residential:5.6,living_street:4.6,unclassified:5.4,road:5,pedestrian:6,service:3.6,track:2.6,path:1.4,footway:1.9,steps:2.2,cycleway:2.2,bridleway:1.6,busway:6.5,raceway:10}
 function street(w){const t=w.tags,g=w.geometry;if(!g||g.length<2)return null;if(t.tunnel&&t.tunnel!=='building_passage'&&t.tunnel!=='no'||t.covered==='yes'&&t.railway)return null;const br=t.bridge&&t.bridge!=='no'?1:0
@@ -23,7 +26,7 @@ function street(w){const t=w.tags,g=w.geometry;if(!g||g.length<2)return null;if(
   return{c,w:Math.min(40,Math.max(1,wd)),f:br|one*2|no,n,s:sf,g,id:w.id,nd:w.nodes}}
 const SMALL=['leaf_type','height','material','fence_type','generator:source','generator:method','man_made','sport','artwork_type','memorial','shelter','direction']
 async function place(p){const t0=Date.now(),k=Math.cos(p.lat*Math.PI/180),d=p.r/111.32,la0=p.lat-d,la1=p.lat+d,lo0=p.lon-d/k,lo1=p.lon+d/k,X0=Math.floor(tx(lo0)),X1=Math.floor(tx(lo1)),Y0=Math.floor(ty(la1)),Y1=Math.floor(ty(la0)),bb=[latOf(Y1+1),lonOf(X0),latOf(Y0),lonOf(X1+1)].map(v=>v.toFixed(5)).join(',')
-  const el=await overpass(`[out:json][timeout:200][maxsize:900000000][bbox:${bb}];(way[highway][highway!~"^(proposed|construction|razed|abandoned|corridor|elevator|platform|rest_area|services)$"][footway!~"^(sidewalk|crossing|access_aisle)$"][indoor!=yes];way[railway~"^(rail|light_rail|tram|subway|narrow_gauge|funicular|monorail|platform)$"];node[highway~"^(crossing|traffic_signals)$"];);out body geom;`)
+  const el=await overpass(`[out:json][timeout:90][maxsize:900000000][bbox:${bb}];(way[highway][highway!~"^(proposed|construction|razed|abandoned|corridor|elevator|platform|rest_area|services)$"][footway!~"^(sidewalk|crossing|access_aisle)$"][indoor!=yes];way[railway~"^(rail|light_rail|tram|subway|narrow_gauge|funicular|monorail|platform)$"];node[highway~"^(crossing|traffic_signals)$"];);out body geom;`)
   const W=el.filter(e=>e.type==='way'),ST=W.map(street).filter(Boolean),PF=W.filter(w=>w.tags.railway==='platform'&&w.geometry?.length>1),near=new Map(),at=(q)=>[(tx(q.lon)),(ty(q.lat))]
   for(const s of ST)if(s.nd&&!/path|track/.test(s.c))s.nd.forEach((id,i)=>{if(!near.has(id))near.set(id,[s,i])})
   const X=[],TL=[];for(const e of el)if(e.type==='node'){const h=near.get(e.id);if(!h)continue;const[s,i]=h,a=s.g[Math.max(0,i-1)],b=s.g[Math.min(s.g.length-1,i+1)],[ax,ay]=at(a),[bx,by]=at(b),an=Math.round(Math.atan2(by-ay,bx-ax)*100)/100,[x,y]=at(e),t=e.tags,m=t['crossing:markings']||t.crossing||''
@@ -40,7 +43,13 @@ async function place(p){const t0=Date.now(),k=Math.cos(p.lat*Math.PI/180),d=p.r/
 fs.mkdirSync(OUT,{recursive:true});let have=new Set(),done=[],old={};try{old=JSON.parse(fs.readFileSync(OUT+'/index.json'))}catch(e){}if(only.length){(old.tiles||[]).forEach(t=>have.add(t))}
 const list=cfg.places.map(a=>({name:a[0],lat:a[1],lon:a[2],r:a[3]})).filter(p=>!only.length||only.includes(p.name)),save=()=>{const keep=only.length?(old.places||[]).filter(q=>!done.some(d=>d[0]===q[0])):[];fs.writeFileSync(OUT+'/index.json',JSON.stringify({v:Date.now(),from:'OpenStreetMap contributors (ODbL), Overture Maps '+rel,places:[...keep,...done],tiles:[...have].sort()}))}
 // stop in time and save: what is left comes in the next run
-const T0=Date.now(),MAX=(+E.MINUTES||280)*6e4,bad=[];for(const p of list){if(Date.now()-T0>MAX){bad.push(p.name);continue}try{await place(p);save()}catch(e){bad.push(p.name);log('!! '+p.name+': '+e.message)}await wait(E.OVERPASS?0:4000)}
+const T0=Date.now(),MAX=(+E.MINUTES||280)*6e4,late=()=>Date.now()-T0>MAX
+// every 25 places or 40 minutes the files go to the repository, so a run that breaks loses little
+let sentN=0,sentT=Date.now();function send(last){if(!E.PUSH||done.length===sentN||!last&&done.length-sentN<25&&Date.now()-sentT<24e5)return;try{const sh=c=>execSync(c,{stdio:'pipe'}).toString();sh('git add '+OUT);sh('git commit -m "Collected map data: '+done.length+' places"');for(let i=0;;i++)try{sh('git pull --rebase --autostash origin main && git push origin HEAD:main');break}catch(e){if(i>4)throw e;execSync('sleep 10')}sentN=done.length;log('== saved',sentN,'places')}catch(e){log('== not saved yet:',String(e.stderr||e.message).slice(0,300))}sentT=Date.now()}
+// a place that is already there with the same size is not asked again, unless it is named by hand
+const there=new Set(asked.length||!only.length?[]:(old.places||[]).map(q=>q[0]+q[3]));let todo=list.filter(p=>!there.has(p.name+p.r)),bad=[];log(list.length,'places,',todo.length,'to do')
+for(let round=1;round<4&&todo.length;round++){if(round>1)log('-- round',round,':',todo.length,'left');const again=[];for(const p of todo){if(late()){again.push(p);continue}try{await place(p);save();send()}catch(e){again.push(p);log('!! '+p.name+': '+e.message)}await wait(E.WAIT?0:2500)}todo=again;if(late())break}
+bad=todo.map(p=>p.name);send(1)
 // files that belong to no place any more
 for(const f of fs.readdirSync(OUT))if(f.endsWith('.gz')&&!have.has(f.slice(0,-3).replace('_','/')))if(!bad.length)fs.unlinkSync(OUT+'/'+f)
-log('done',done.length,'places',have.size,'squares',(done.reduce((s,d)=>s+d[5],0)/1048576).toFixed(1)+' MB',bad.length?'missing: '+bad.join(', '):'');if(!done.length)process.exit(1)
+log('done',done.length,'places',have.size,'squares',(done.reduce((s,d)=>s+d[5],0)/1048576).toFixed(1)+' MB',bad.length?'missing: '+bad.join(', '):'');if(!done.length&&bad.length)process.exit(1)

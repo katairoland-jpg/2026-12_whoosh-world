@@ -7,15 +7,15 @@ const KEY='whooshPace',DAYS=14*864e5,P=100/3,LAST=LAD.length-1,MIN=6e4
 export function makePace({phone,mem,pick,apply,loading,drive,night}){
   // l: step, lock: 30 pictures (phones only), cap: the browser itself gives only 30. The rest are clocks and counters
   const AD={l:0,lock:false,cap:false},t0=()=>performance.now(),X=[[drive,{no:0,gap:MIN}],[night,{no:0,gap:MIN}]]
-  let fps=0,T=null,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,why=0,busyAt=-1e9,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0
+  let fps=0,T=null,eased=false,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,why=0,busyAt=-1e9,easeAt=0,easeGap=MIN,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0
   const set=l=>{AD.l=Math.max(0,Math.min(LAST,l));apply(LAD[AD.l])},more=(g,m=16*MIN)=>Math.min(g*2,m)
   const target=()=>phone&&pick==='smooth'||pick==='auto'&&AD.lock?30:0 // a computer is never held back
   /* ---------- a change is a trial: the first tick after it does not count, the next two decide ---------- */
   const test=(end,undo,free)=>{T={end,undo,free,n:0,sum:0};low=ok=0}
   const good=(g,was)=>g>=was*1.08||g>=(AD.lock||AD.cap?28.5:57)
-  // what makes it hard here: 1 night, 2 the car. A lock that came with it goes with it
-  const here=()=>(night.on()?1:0)|(drive.on()?2:0)
-  const lock=now=>{why=here();if(freed&&now-freed<8*MIN)pause=more(pause,30*MIN);AD.lock=true;AD.cap=false;freed=0;freeAt=now+pause;hold=now+5000;gap=MIN;low=ok=0}
+  // what makes it hard here: 1 night, 2 the car, 4 a new place that loads. Steps and the lock that came with it go with it
+  const here=()=>(night.on()?1:0)|(drive.on()?2:0)|(t0()-busyAt<6000?4:0)
+  const lock=now=>{if(freed&&now-freed<8*MIN)pause=more(pause,30*MIN);AD.lock=true;AD.cap=false;freed=0;freeAt=now+pause;hold=now+5000;gap=MIN;low=ok=0}
   // one step less, or two if the first alone gives nothing, the next time as far as it goes. Without a gain it all comes back
   function less(was,from){set(AD.l+1);test((g,now)=>{if(good(g,was)){gap=MIN;return}
     if(AD.l-from<(gap>MIN?LAST:2)&&AD.l<floor())return less(was,from)
@@ -23,7 +23,7 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
   // a phone tries only the cheap steps before it is locked to 30, the others are for a phone that can not hold 30
   const floor=()=>phone&&!AD.lock&&!AD.cap?2:LAST
   // An even 30 can be a slow device or a browser that saves power. So three pictures are left out: if the browser still calls only 30 times, it is the browser
-  function down(f,now){
+  function down(f,now){why|=here()
     if(!AD.lock&&!AD.cap&&steady&&Math.abs(f-30)<1.5&&now>probeAt){probe=3;fast=1e3;probeAt=now+5*MIN;return}
     for(const[x,m]of X)if(x.on()&&x.q>0&&now>m.no){const q=x.q;x.q=q-1;return test((g,now)=>{if(!good(g,f)){x.q=q;m.no=now+m.gap;m.gap=more(m.gap)}},()=>{x.q=q})}
     if(AD.l<floor()&&now>hold){upGap=upped&&now-upped<3*MIN?more(upGap):45e3;upAt=now+upGap;return less(f,AD.l)}
@@ -43,10 +43,11 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     low=Math.max(0,low-2);if(busy)return
     if(f>(held?28:phone?55:57))ok++
     if(freed&&now-freed>8*MIN){freed=0;pause=1.5*MIN}
-    if(AD.lock&&why&~here()){why=0;pause=1.5*MIN;freeAt=upAt=now}
+    // over: try the better picture at once. Loading comes and goes in every flight, so for that alone the tries get rarer
+    const gone=why&~here();if(gone&&(gone&3||now>easeAt)){if(!(gone&3)){easeAt=now+easeGap;easeGap=more(easeGap)}why&=here();if(AD.lock){pause=1.5*MIN;freeAt=now;eased=true}else{upAt=now;upGap=45e3}}
     // now and then a locked phone runs free again. If the script alone needs too long for 50 there is no point
-    if(AD.lock&&now>freeAt&&AD.l<3){if(work>19){freeAt=now+3e4;return}
-      AD.lock=false;const again=()=>{AD.lock=true};test((g,now)=>{if(g<50){again();pause=more(pause,30*MIN);freeAt=now+pause}else freed=now},again,true);return}
+    if(AD.lock&&now>=freeAt&&(eased||AD.l<3)){if(work>19){freeAt=now+3e4;return}
+      eased=false;const l=AD.l;AD.lock=false;if(l>2)set(2);const again=()=>{AD.lock=true;if(AD.l!==l)set(l)};test((g,now)=>{if(g<50){again();pause=more(pause,30*MIN);freeAt=now+pause}else{freed=upAt=now}},again,true);return}
     if(now>upAt&&ok>=(held?25:10)){ok=0;up(now,work)}}
   /* ---------- the device remembers what it can do ---------- */
   function load(){try{const s=JSON.parse(localStorage[KEY]),age=Date.now()-s.t;if(age>=0&&age<DAYS&&LAD[s.l]&&+s.l===s.l)return{l:s.l,lock:!!(phone&&s.lock),pause:+s.pause||0,why:+s.why||0}}catch(e){}return{l:0,lock:false,pause:0,why:0}}

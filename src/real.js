@@ -53,7 +53,12 @@ export const roadMat=({U,FOG,CSH})=>new THREE.ShaderMaterial({uniforms:U,depthWr
   vec4 T(vec2 p){return texture2D(uNz,p);}
   float ln(float d,float w,float px){return 1.-smoothstep(w-px*.5,w+px*.5+.004,d);}
   void main(){if(uReal<.01)discard;float u=R.x,s=R.y,h=R.z,au=abs(u),rk=J.z,px=max(fwidth(u),.0005),py=max(fwidth(s),.0005);vec2 g=vec2(u,s);float big=T(g*vec2(.031,.0113)).r,mid2=T(g*vec2(.21,.083)+.3).g,near=1.-smoothstep(9.,38.,vD),fine=near>0.?H(floor(g*95.))*.6+N(g*31.)*.4:.5,a=1.,ro=1.;vec3 al,n=uUp;
-    if(R.w>1.5){ro=.3;
+    if(R.w>4.5){ // an arrow of white paint. J.w: 1 left, 2 straight on, 4 right, 8 turn round
+      float k=J.w,w=px*.7+.004,L=mod(k,2.),S=step(2.,mod(k,4.)),Q=step(4.,mod(k,8.)),K=step(7.5,k),y=s,side=max(max(L,Q),K),yb=S>.5?-.35:.75;ro=.3;
+      float st=max(abs(u)-.085,max(-2.2-y,y-(S>.5?1.15:yb+.085))),d=st;if(S>.5)d=min(d,max(abs(u)-(2.2-y)*.32,1.1-y));
+      if(max(L,K)>.5){d=min(d,max(abs(y-yb)-.085,max(u-.0,-.36-u)));d=min(d,max(abs(y-yb)-(u+.80)*.72,u+.34));}if(Q>.5){d=min(d,max(abs(y-yb)-.085,max(-u,u-.36)));d=min(d,max(abs(y-yb)-(.80-u)*.72,.34-u));}
+      a=(1.-smoothstep(-w,w,d))*(.72+.28*smoothstep(.28,.6,T(g*vec2(.9,.5)).r+.12*fine));al=vec3(.62,.61,.57)*(.86+.2*fine);if(a<.01)discard;}
+    else if(R.w>1.5){ro=.3;
       if(R.w<2.5){float n=max(3.,floor(h*2./1.05+.5)),q=fract((u+h)/(2.*h)*n),w=fwidth(u/(2.*h)*n);a=mix(smoothstep(.24-w,.24+w,q)*(1.-smoothstep(.76-w,.76+w,q)),.52,smoothstep(.25,.7,w))*(.80+.2*smoothstep(.3,.6,T(g*vec2(.9,.5)).r+.12*fine));al=vec3(.62,.61,.57)*(.86+.2*fine);}
       else{float r=abs(au-.7525),wr=.036,st=1.-smoothstep(wr-px*.5,wr+px*.5+.003,r),nb=1.-smoothstep(.05,.13,r);st*=min(1.,.085/max(px,.001)+.2);
         if(R.w<3.5){al=vec3(.165,.160,.152)*(.75+.35*fine+.3*big);a=1.-smoothstep(1.12,1.18,au);al*=1.-.45*nb;}

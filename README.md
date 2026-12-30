@@ -41,6 +41,10 @@ Saved players belong to one web address. To change the address, set `MOVE_TO` in
 ## Sky and weather
 The day goes by on its own (a full day takes about 12 minutes) and the weather changes. The settings, or T and Y, pick a fixed time or weather. "Real" uses the true sun and live weather from Open-Meteo for the place you fly over. Trees follow a season you pick, or the real one: it depends on the date and flips south of the equator.
 
+With "Real" (or the running day) the sky is the true one for the place and the minute: sun, moon with its phase, 5,000 stars and the constellations with their names (`src/stars.js`, `data/stars.json`). The place shows its own local time. From high up one side of the globe is in the night.
+
+The sea has a tide: Open-Meteo Marine gives the level for every hour of the day. Mud flats that the map draws inside the sea fall dry, and soft shores get a strip of wet sand (`shore` in `src/worker.js`, `tidal` in `src/main.js`). The size of the strip is a guess from the range, the map does not know how steep the beach is.
+
 ## Games
 - **Find the place:** a photo, a country, a river or a mountain. Fly there or tap it on the map.
 - **Find the species:** 33 animals and plants. Fly to where one lives, then spot it among four pictures. Found ones go into My finds.
@@ -64,6 +68,8 @@ Beyond about 140 m (80 m on a phone) every tree in the real look is one flat car
 
 ## Driving
 Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
+
+Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected places only: `tools/arrows.mjs` writes `docs/arrows` ("Collect lane arrows" on GitHub, or change `data/arrows.json`). In snow the car leaves tracks, they stay when you get out.
 
 ## Bridges and the roadside
 `src/spans.js` plans every bridge, and every map square finds the same heights by itself, so the pieces always meet:

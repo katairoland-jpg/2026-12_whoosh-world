@@ -267,12 +267,13 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
     if(!any)return;g.save();g.clip(oc);g.lineCap=g.lineJoin='round';for(let i=0;i<11;i++){g.strokeStyle=`rgb(${32+i*4},180,245)`;g.lineWidth=2*(55-i*5)/mpp;g.stroke(p)}
     g.strokeStyle=WATER;g.lineWidth=130/mpp;for(const c of['industrial','commercial','retail','railway','military'])if(use.has(c))g.stroke(use.get(c));if(!T.vil&&z>=14&&T.dense?.length){const q=new Path2D();for(const f of T.dense)add(q,f);g.stroke(q)}g.restore()}
   // water
-  let seaHere=false;const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
+  let seaHere=false,dry=null; // dry: everything but the sea
+  const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
   let fl=null;if(!map&&z>=12)fl=flow(T,z,mpp,sc,ox,oy,S,vis,add)
   g.strokeStyle=WATER;g.lineCap='round'
   for(const[c,p]of ww){g.lineWidth=c==='river'?Math.max(12/mpp,z<8?.8:1.6):c==='canal'?Math.max(8/mpp,1):Math.max(3/mpp,.7);if(c==='river'||z>11)g.stroke(p)}
   const wa=group('water',()=>1,f=>f.p.brunnel!=='tunnel').get(1)
-  if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(!map&&z>=9){const oc=group('water',f=>f.p.class==='ocean'?1:null).get(1);if(oc){seaHere=true;if(z>=12)shore(g,oc);for(const c of['wetland','sand'])if(cover.has(c)){g.save();g.clip(oc);g.fillStyle=FLATS;g.fill(cover.get(c));g.restore()}}}if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
+  if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(!map&&z>=9){const oc=group('water',f=>f.p.class==='ocean'?1:null).get(1);if(oc){seaHere=true;dry=new Path2D();dry.rect(-99,-99,S+198,S+198);dry.addPath(oc);if(z>=12)shore(g,oc);for(const c of['wetland','sand'])if(cover.has(c)){g.save();g.clip(oc);g.fillStyle=FLATS;g.fill(cover.get(c));g.restore()}}}if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
   if(fr)frontier(g,fr,z,S)
   const bd=!pol&&z<9&&group('boundary',f=>f.p.maritime?null:1,f=>f.p.admin_level===2).get(1)
   if(bd){g.setLineDash([6,4]);g.strokeStyle='#ffffffb0';g.lineWidth=1.6;g.stroke(bd);g.setLineDash([])}
@@ -301,8 +302,9 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
     if(c==='rail'&&z>=16){ // ballast, sleepers, two rails: each track in its real place
       g.lineCap='butt';g.strokeStyle='#a890a8';g.lineWidth=3.3/mpp;g.stroke(p);if(z>=17){g.setLineDash([.26/mpp,.40/mpp]);g.strokeStyle='#806a80';g.lineWidth=2.5/mpp;g.stroke(p);g.setLineDash([])}
       g.strokeStyle='#5c485c';g.lineWidth=(RL+.17)/mpp;g.stroke(p);g.strokeStyle='#d2bed2';g.lineWidth=(RL+.07)/mpp;g.stroke(p);g.strokeStyle='#a890a8';g.lineWidth=(RL-.07)/mpp;g.stroke(p);if(z>=17){g.setLineDash([.26/mpp,.40/mpp]);g.strokeStyle='#806a80';g.lineWidth=(RL-.09)/mpp;g.stroke(p);g.setLineDash([])}g.lineCap='round';continue}
-    if(c==='path'&&z>=16)g.setLineDash([3/mpp,3.4/mpp]);g.lineWidth=w;if(c!=='transit'||z<15)g.stroke(p);g.setLineDash([])
+    if(c==='path'&&z>=16)g.setLineDash([3/mpp,3.4/mpp]);g.lineWidth=w;const wade=dry&&(c==='path'||c==='track');if(wade){g.save();g.clip(dry,'evenodd')} /* walks over the mud flats would swim at high tide */if(c!=='transit'||z<15)g.stroke(p);g.setLineDash([])
     if(c==='track'&&z>=17){g.strokeStyle='#c99a55';g.lineWidth=w*.78;g.stroke(p);g.strokeStyle='#e8c07c';g.lineWidth=w*.34;g.stroke(p)}
+    if(wade)g.restore()
     if(z>=16&&/^(secondary|primary|trunk|motorway)$/.test(c)){g.strokeStyle='#ffffff';g.lineWidth=w*.93;g.stroke(p);g.strokeStyle=fc(k);g.lineWidth=w*.93-.36/mpp;g.stroke(p)}
     if(c==='rail'&&z>=14){g.strokeStyle='#a08aa0';g.lineWidth=Math.max(2.6/mpp,1);g.stroke(p)}
     // lane lines from the real number of lanes

@@ -70,6 +70,8 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
       if(p==='auto'){AD.lock=keep.lock;why=keep.why;hold=upped=freed=0;gap=MIN;upGap=45e3;upAt=now+MIN;pause=Math.max(1.5*MIN,Math.min(8*MIN,keep.pause));freeAt=now+pause;saved||=word(keep)}
       for(const[x,m]of X){m.no=0;m.gap=MIN;const q=p==='smooth'?1:2;if(x.q!==q)x.q=q}
       set(p==='auto'?keep.l:p==='smooth'?3:p==='balanced'?1:0)},
+    // the test flight starts the same each time, whatever the last visit ended with
+    fresh(){if(pick!=='auto')return;stop();keep={l:0,lock:false,pause:0,why:0};why=0;eased=false;easeAt=0;easeGap=MIN;pick='';this.choose('auto')},
     // for the settings and the ?perf display. target: 0 is no limit. auto: what Auto stands at now, in a word
     status(){const a=pick==='auto'?{l:AD.l,lock:AD.lock||!!T?.free}:keep||load()
       return{pick,fps,night:night.q,target:target(),step:AD.l,steps:LAD.length,mem,phone,auto:a.lock||a.l>=3||mem===2?'smooth':!a.l&&!mem?'beautiful':'balanced'}}}}

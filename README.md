@@ -2,6 +2,8 @@
 
 The real globe in the browser: real streets, buildings, rivers and hills, streamed live while you fly.
 
+**Play:** https://katairoland-jpg.github.io/2026-12_whoosh-world/
+
 Education is the goal, the game is what you earn.
 
 - **Learn and play:** tests, games and stars in a bright cartoon world.
@@ -27,14 +29,10 @@ Several players can share a device, each with a nickname, a picture, a home area
 
 Ready for an online login: a player is one plain object with a version and a time, `merge()` joins two copies without losing anything, and `CLOUD` in `src/store.js` is the one place to connect a server (`pull`, `push`). Before that: only nicknames, no e-mail or birthday for children, and consent of a parent where the law asks for it (GDPR). Badges are checked in the browser, so a server must check them again if they ever count for more than fun.
 
-## Hosting and the move to ergye.hu
-Today the game runs on GitHub Pages (branch `main`, folder `docs`). It stays on until Roland says stop. Do not make the repo private before that: on a free GitHub account this switches the page off.
+## Hosting
+The game is a static page: the folder `docs` on any host, no backend. It runs on GitHub Pages (branch `main`, folder `docs`). `vercel.json` prepares Vercel: only `main` is published, `npm run build` runs, map files are cached for a year (their address carries a version).
 
-`vercel.json` prepares Vercel: only `main` is published, `npm run build` runs, `docs` is served, map files are cached for a year (their address carries a version).
-
-Saved players belong to one web address. `moveLink()` in `src/store.js` packs them into the part of a link after the `#`, which is never sent to a server, and the new address asks before it takes them in. The button for this is hidden while `MOVE_TO` is empty. Set it to `https://ergye.hu/` once that address works, and leave the old page up long enough for players to use it.
-
-On the free Vercel plan a private repo is only published when the commit author is the owner of the Vercel account. Commits by "Whoosh collector" or "Claude" will not go live there by themselves.
+Saved players belong to one web address. To change the address, set `MOVE_TO` in `src/store.js`. The old page then offers a link that carries the players in the part after the `#`, which is never sent to a server, and the new address asks before it takes them in. While `MOVE_TO` is empty the button is hidden.
 
 ## Run it
 - **Computer:** double-click `docs/index.html`. Needs internet.
@@ -62,7 +60,7 @@ In the real look, meadows bloom: 16 real species, by region (Central Europe, Med
 Beyond about 140 m (80 m on a phone) every tree in the real look is one flat card with pictures of the full leafy tree, taken from 36 directions (25 on a phone), from the side up to straight above. The three nearest pictures are mixed, so trees stay right when you fly over them. Card: eight corners that hug the tree. Light, shadow and season are worked out live. Code: `makeFarTrees` in `src/real.js`, baked at the start, one kind of tree per frame. When a tree changes between card and full tree, the two melt over in a quarter of a second (`TREE_FADE`), by time and not by distance, so no tree is drawn twice for longer than that.
 
 ## The real world
-`src/sat.js` lays satellite and air photos on the ground of the realistic look, `src/photo-sources.js` lists them. `src/shapes.js` holds the roof forms and the typical house colours of each region, `src/worker.js` builds the houses from Overture Maps and takes roof colours and tree places from the pictures. `src/photos.js` is the "Real photos" panel. `src/flowers.js` also sows the crops. `tools/collect.mjs` prepares 70 places as small files in `docs/world` (start it with the "Collect the world" action or by changing `data/collect.json`), `src/over.js` reads and packs them. Sources, ratings and next steps: [DATA-PLAN.md](DATA-PLAN.md). Test options: `&nosat` (no pictures), `&ov=` (simple houses).
+`src/sat.js` lays satellite and air photos on the ground of the realistic look, `src/photo-sources.js` lists them. `src/shapes.js` holds the roof forms and the typical house colours of each region, `src/worker.js` builds the houses from Overture Maps and takes roof colours and tree places from the pictures. `src/photos.js` is the "Real photos" panel. `src/flowers.js` also sows the crops. `tools/collect.mjs` prepares places as small files in `docs/world` (start it with the "Collect the world" action or by changing `data/collect.json`), `src/over.js` reads and packs them. Sources, ratings and next steps: [DATA-PLAN.md](DATA-PLAN.md). Test options: `&nosat` (no pictures), `&ov=` (simple houses).
 
 ## Driving
 Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
@@ -135,3 +133,5 @@ English and Hungarian. The switch is in the main menu and in the settings. The f
 - Waterfalls: `src/falls.js`, 13 famous ones. The map has none, so they are listed there with place, height and width. Each one looks for the real edge in the height data.
 - Mirror: `src/mirror.js` draws the shore a second time, small, from below the water. Only by day, low over water, every second picture on phones, and off when the game steps its quality down.
 
+## Licence
+The code is under the [MIT licence](LICENSE). This does not cover the data, the pictures and the font: map data, height data, satellite and air photos, articles and photos keep the licences of their owners. EOxCloudless pictures and the free Open-Meteo service are for non-commercial use only. The font Nunito is under the SIL Open Font License (`docs/fonts/LICENSE`). The village plan data in `data/szentkiralyszabadja*.json` is not under the MIT licence.

@@ -1,6 +1,6 @@
 # Real world data plan
 
-Goal: a world you recognise. The game stays a game, the map stays true. The data builds the world itself: you should recognise a place by looking at it. Links, photos and name cards are not the goal of the realistic view, they wait behind one "?" button. Every source was asked from the live page (docs/sources.html, sources2.html, sources3.html, sources4.html, sources5.html) on 2026-12-29.
+Goal: a world you recognise. The game stays a game, the map stays true. The data builds the world itself: you should recognise a place by looking at it. Links, photos and name cards are not the goal of the realistic view, they wait behind one "?" button. Every source was asked from the live page on 2026-12-29.
 
 ## The collector
 
@@ -65,7 +65,7 @@ The free Open-Meteo service is also for non-commercial use only, like EOxCloudle
 
 The world layers are made by `tools/layers.mjs` (Actions, "Make the world layers"), and like the collector only when somebody starts it.
 
-## Work packages, one chat each
+## Next steps
 
 1. Keep checking on the real map. Seen so far on a Mac: Paris, Lyon, Budapest, Hallstatt, Cuzco, Kyoto, Philadelphia, Nairobi, Iowa City.
 2. More places for the collector, and a new run a few times a year.
@@ -80,4 +80,3 @@ The world layers are made by `tools/layers.mjs` (Actions, "Make the world layers
 - Load only near the player and only what is seen. If a source fails, the simpler world stays.
 - Name every source under "Map data".
 - EOxCloudless and the free Open-Meteo service are non-commercial. If the game earns money: buy a licence or change the source.
-- One chat publishes at a time, so changes do not overwrite each other.

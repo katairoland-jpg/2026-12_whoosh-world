@@ -2,7 +2,7 @@
 // Ready for an online login: every record is one plain object with a version and a time, merge() joins two copies without losing anything,
 // and CLOUD is the only place to connect: {pull(id) -> record, push(record)}. Names are nicknames, no e-mail, no birthday.
 import {HU} from './i18n.js'
-// The new web address. Empty: nothing shows. Set to 'https://ergye.hu/' and the old address offers to take the players there
+// The new web address. Empty: nothing shows. Set to an address like 'https://example.com/' and the old address offers to take the players there
 export const MOVE_TO=''
 const Q=new URLSearchParams(location.search),V=1,LIST='whooshPlayers',KEY=id=>'whooshP:'+id
 const read=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch(e){return d}},write=(k,v)=>{try{localStorage[k]=JSON.stringify(v);return true}catch(e){return false}}

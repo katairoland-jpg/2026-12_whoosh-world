@@ -1,6 +1,6 @@
 import {makeComic} from './comic.js'
 import {MEM,startMemory} from './memory.js'
-import {PIC} from './quality.js'
+import {PIC,PICN,picLine} from './quality.js'
 import {makePace} from './pace.js'
 import PAINT from '../data/colours.json'
 import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
@@ -858,7 +858,9 @@ const begin=f=>{closePanels();fullscreen();startSound();f()}
 const seenHelp=()=>{try{const s=PD.Help;PD.Help=1;return s}catch(e){return false}}
 const closePanels=()=>{gearBar(false);for(const q of PANELS)$(q).hidden=true}
 const opt=(id,l,on,set)=>$(id).replaceChildren(...l.map(([v,n])=>{const b=document.createElement('button');b.textContent=_t(n);b.setAttribute('aria-pressed',on===v);b.onclick=()=>{set(v);chips()};return b})),ONOFF=[[true,'On'],[false,'Off']]
-const chips=()=>{for(const[id,k,l]of[['#cT','time',TIMES],['#cW','weather',WNAMES],['#cS','season',SEASONS]])opt(id,Object.entries(l),SKY[k],v=>SKY.set(k,v));opt('#cSnd',ONOFF,sound,v=>v!==sound&&toggleSound());opt('#cNm',ONOFF,labelsOn,v=>v!==labelsOn&&setNames(v));opt('#cRk',ONOFF,rinksOn,setRinks)}
+const chips=()=>{for(const[id,k,l]of[['#cT','time',TIMES],['#cW','weather',WNAMES],['#cS','season',SEASONS]])opt(id,Object.entries(l),SKY[k],v=>SKY.set(k,v));opt('#cSnd',ONOFF,sound,v=>v!==sound&&toggleSound());opt('#cNm',ONOFF,labelsOn,v=>v!==labelsOn&&setNames(v));opt('#cRk',ONOFF,rinksOn,setRinks);opt('#cPi',PICN,PIC.pick,v=>{PIC.save(v);PACE.choose?.(v)});picNow()}
+// the line under Picture follows once a second while the panel is open
+const picNow=()=>{clearTimeout(picNow.t);if($('#skyP').hidden)return;const e=$('#pNow'),t=picLine(PIC.pick,PACE.status(),MEM.why);if(e.textContent!==t)e.textContent=t;e.hidden=!t;picNow.t=setTimeout(picNow,1000)}
 function cycle(k,l){if(mode==='show')return;const a=Object.keys(l),v=a[(a.indexOf(SKY[k])+1)%a.length];SKY.set(k,v);toast(_t(l[v]));if(!$('#skyP').hidden)chips()}
 function openSky(){const h=$('#skyP').hidden;closePanels();if(h){if(document.pointerLockElement)document.exitPointerLock();$('#skyP').hidden=false;$('#skyP').scrollTop=0;chips()}}
 function help(){const h=$('#help').hidden;closePanels();$('#help').hidden=!h;$('#help').scrollTop=0}

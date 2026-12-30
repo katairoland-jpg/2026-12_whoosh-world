@@ -88,6 +88,9 @@ A phone closes a page that uses too much memory: white screen, the page loads ag
 - the ground behind you is coarser
 - houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
 
+## Picture setting
+Settings, "Picture": Auto (the start value), Smooth, Balanced, Beautiful. It belongs to the device, not to the player, and works at once. `src/quality.js` keeps the choice and writes the small line under it (`picLine`): what Auto does now and why, for example after a crash. `src/pace.js` does the work. The memory steps above still win over Beautiful. Try one without saving it: `?pic=smooth`.
+
 ## Stop and look around
 Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
 

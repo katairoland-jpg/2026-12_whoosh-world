@@ -274,6 +274,8 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   g.strokeStyle=WATER;g.lineCap='round'
   for(const[c,p]of ww){g.lineWidth=c==='river'?Math.max(12/mpp,z<8?.8:1.6):c==='canal'?Math.max(8/mpp,1):Math.max(3/mpp,.7);if(c==='river'||z>11)g.stroke(p)}
   const wa=group('water',()=>1,f=>f.p.brunnel!=='tunnel').get(1)
+  // painted shadows never lie on water: with another colour the realistic look takes it for a street
+  const dryClip=()=>{if(!wa)return;const q=new Path2D();q.rect(-99,-99,S+198,S+198);q.addPath(wa);g.clip(q,'evenodd')}
   if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(!map&&z>=9){const oc=group('water',f=>f.p.class==='ocean'?1:null).get(1);if(oc){seaHere=true;dry=new Path2D();dry.rect(-99,-99,S+198,S+198);dry.addPath(oc);if(z>=12)shore(g,oc);for(const c of['wetland','sand'])if(cover.has(c)){g.save();g.clip(oc);g.fillStyle=FLATS;g.fill(cover.get(c));g.restore()}}}if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
   if(fr)frontier(g,fr,z,S)
   const bd=!pol&&z<9&&group('boundary',f=>f.p.maritime?null:1,f=>f.p.admin_level===2).get(1)
@@ -292,7 +294,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const key=f=>{const c=cls(f);return c&&f.p.w?c+':'+Math.round(f.p.w*2)/2+':'+(f.p.nos?1:0)+':'+(f.p.surf||0)+':'+(/^(tertiary|secondary|primary|trunk|motorway|minor)$/.test(c)?(f.p.lanes||0)+(f.p.oneway?'o':''):''):c}
   const rd=group('transportation',key,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!(over&&deck(f))&&!own(f)&&z>=ROAD[cls(f)]?.[4])
   const cof=k=>k.split(':')[0],KO=ORDER.flatMap(c=>[...rd.keys()].filter(k=>cof(k)===c)),wd=k=>{const[c,w]=k.split(':'),r=ROAD[c];return Math.max((w?+w:r[0]*1.1)/mpp,r[1]*(z<9?.75:1))},SF=['','#a08aa0','#cdb48c','#c8b4c8'],fc=k=>SF[+k.split(':')[3]||0]||rc(cof(k)),side=k=>/^(minor|tertiary|secondary|primary)$/.test(cof(k))&&k.split(':')[2]!=='1'&&(cof(k)!=='primary'||k.includes(':'))
-  if(over){const br=group('transportation',key,f=>f.t===2&&deck(f));g.save();if(wa){const q=new Path2D();q.rect(-99,-99,S+198,S+198);q.addPath(wa);g.clip(q,'evenodd')} // never on water: with another colour the realistic look takes it for a street
+  if(over){const br=group('transportation',key,f=>f.t===2&&deck(f));g.save();dryClip()
     g.lineCap='butt';g.strokeStyle='#28306044';for(const[c,p]of br){g.lineWidth=wd(c)*1.2;g.stroke(p)}g.restore()}
   g.lineCap='round';const town=z>=17&&(T.building||[]).length>25
   if(town)for(const k of KO)if(cof(k)==='path'){const p=rd.get(k),w=k.includes(':')?+k.split(':')[1]:2.2;g.strokeStyle='#cbb9ae';g.lineWidth=(w+.3)/mpp;g.stroke(p);g.strokeStyle='#eee0d3';g.lineWidth=w/mpp;g.stroke(p)}
@@ -334,8 +336,8 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   if(z>=13&&T.building){const sh=new Path2D(),fp=new Path2D();let any=0
     for(const f of T.building){if(!vis(f)||f.p.hide_3d)continue;any=1
       if(z>=15){const h=Math.min(45,f.p.render_height||6)*.55/mpp;for(let s=1;s<=3;s++){const q=new Path2D();add(q,f,SUN[0]*h*s/3,-SUN[1]*h*s/3);sh.addPath(q)}}
-      add(fp,f)}
-    if(any){if(z>=15){g.fillStyle='#35306a3d';g.fill(sh)}g.fillStyle=z>=15?'#c9b7a8':'#ef8a63';g.globalAlpha=z===13?.55:1;g.fill(fp);g.globalAlpha=1}}
+      if(!(f.p.render_min_height>1.5)&&!/bridge/.test(f.p.cls||''))add(fp,f)}
+    if(any){if(z>=15){g.save();dryClip();g.fillStyle='#35306a3d';g.fill(sh);g.restore()}g.fillStyle=z>=15?'#c9b7a8':'#ef8a63';g.globalAlpha=z===13?.55:1;g.fill(fp);g.globalAlpha=1}}
 
   if(z>=16)for(const f of T.transportation_name||[]){if(!vis(f)||f.t!==2||!f.p.name)continue;for(const r of f.g){const q=r[r.length>>1],a=q.x*sc-ox,b=q.y*sc-oy;if(a<0||b<0||a>=S||b>=S)continue;labels.push([f.p['name:latin']||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'street',9])}}
   for(const f of T.place||[]){const c=f.p.class;if(!/city|town|village|suburb|island/.test(c))continue
@@ -452,7 +454,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     if(A<(p.part?.6:7))return
     const o=clean[0];let cx=0,cy=0;for(const q of o){cx+=q.x;cy+=q.y}cx/=o.length;cy/=o.length
     if(cx<0||cy<0||cx>=4096||cy>=4096){if(o.every(q=>q.x<=0||q.y<=0||q.x>=4096||q.y>=4096))return}
-    if(near(cx,cy)||A<900&&atMark((x+cx/4096)/n,(y+cy/4096)/n,1,14)&&inWet(cx,cy)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
+    if(near(cx,cy)||(p.cls==='bridge_structure'||A<900&&inWet(cx,cy))&&atMark((x+cx/4096)/n,(y+cy/4096)/n,1,14)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
     const dead=ghost&&(x+cx/4096)>9010.2&&(x+cx/4096)<9010.75&&(y+cy/4096)>5756.95&&(y+cy/4096)<5757.45
     const jit=.02+hash(Math.round(cx*3),Math.round(cy*3))*.16/mk
     clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})

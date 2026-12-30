@@ -96,6 +96,8 @@ export async function planSpans({load,height,mk,wide,known,marks=[]}){
     const up=Math.max(0,low+m.clear-F[NF/2]);for(let k=0;k<=NF;k++)F[k]+=up*Math.sin(Math.PI*k/NF)**2
     MK.push({...m,F,low,at:a=>{const u=Math.max(0,Math.min(NF-1e-6,(a/m.h+1)*NF/2)),k=u|0;return F[k]+(F[k+1]-F[k])*(u-k)}})}
   const onMark=(x,y)=>{let b=null;for(const m of MK){const[a,s]=along(m,x,y),w=(1-ss(m.w-2,m.w+4,Math.abs(s)))*(1-ss(0,60,Math.abs(a)-m.h));if(w>0&&(!b||w>b[1]))b=[m.at(a),w,m]}return b}
+  // ends of pieces in the middle of the bridge are no shore
+  const inner=new Set();if(MK.length)for(const l of BR)for(const[i,q]of ends(l))for(const m of MK){const[a,s]=along(m,q.x,q.y);if(Math.abs(a)<m.h-20&&Math.abs(s)<m.w-4)inner.add(i)}
   // a street that leaves such a bridge in the middle (Margaret Island) starts at its height
   if(MK.length)for(const o of B){o.fx=[0,0];const[l0,d0]=o.parts[0],[l1,d1]=o.parts[o.parts.length-1],A=d0?l0.g[0]:l0.g[l0.g.length-1],Z=d1?l1.g[l1.g.length-1]:l1.g[0];[[o.a,A,0],[o.b,Z,o.len]].forEach(([i,q,s],k)=>{if(land.has(i))return;const f=onMark(q.x,q.y);if(f&&f[1]>.5)o.fx[k]=f[0]-o.base(s,q.x,q.y)-(o.bump?o.bump(s):0)})}
   // 3. room for what crosses
@@ -136,7 +138,7 @@ export async function planSpans({load,height,mk,wide,known,marks=[]}){
   const deck=(l,i,t)=>{let h=baseAt(l,i,t)+field(l,i,t);const o=l.o;if(!MK.length||!l.br||!o)return h;const s=sAt(l,i,t),e=o.len-s,[x,y]=pt(l,i,t);if(o.fx){h+=o.fx[0]*(1-ss(0,80,s))+o.fx[1]*(1-ss(0,80,e))}
     const f=onMark(x,y);if(!f)return h;const a=l.g[i-1],b=l.g[i],v=Math.hypot(b.x-a.x,b.y-a.y)||1;if(Math.abs((b.x-a.x)*f[2].ux+(b.y-a.y)*f[2].uy)/v<.7)return h
     // where it meets the street on land it has the height of the land
-    const k=f[1]*(land.has(o.a)?ss(0,Math.min(40,o.len/3),s):1)*(land.has(o.b)?ss(0,Math.min(40,o.len/3),e):1);return h+(f[0]-h)*k}
+    const at0=q=>land.has(q)&&!inner.has(q),k=f[1]*(at0(o.a)?ss(0,Math.min(40,o.len/3),s):1)*(at0(o.b)?ss(0,Math.min(40,o.len/3),e):1);return h+(f[0]-h)*k}
   return{any,bridges:B.length,comps,dem,mk:MK.map(m=>({i:m.i,F:Array.from(m.F),low:m.low})),
     has:(f,g)=>!!of(f,g),
     // is there another deck right below?

@@ -72,6 +72,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       if(n==='transportation'&&o.t===2&&o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}
       a.push(o)}}
   if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}else live(out)}
+  if(z===14)onto(out.transportation,x,y)
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
@@ -151,8 +152,8 @@ function climate(la,lo){
 export const bright=(rgb,k)=>rgb.map(v=>Math.max(0,Math.min(255,v*k)))
 
 // true where a hand-built landmark stands, so the map's own version is left out
-function atMark(mx,my,only){const k=C*Math.cos(latOf(my));for(const m of marks){if(only&&!m[6])continue;const e=(mx-m[0])*k,n=(m[1]-my)*k
-  if(m[3]){const s=Math.sin(m[5]),c=Math.cos(m[5]);if(Math.abs(e*c-n*s)<m[3]&&Math.abs(e*s+n*c)<m[4])return true}else if(e*e+n*n<m[2]*m[2])return true}return false}
+function atMark(mx,my,only,pad=0){const k=C*Math.cos(latOf(my));for(const m of marks){if(only&&!m[6])continue;const e=(mx-m[0])*k,n=(m[1]-my)*k
+  if(m[3]){const s=Math.sin(m[5]),c=Math.cos(m[5]);if(Math.abs(e*c-n*s)<m[3]+pad&&Math.abs(e*s+n*c)<m[4])return true}else if(e*e+n*n<m[2]*m[2])return true}return false}
 /* ---------- ground painter ---------- */
 const WATER='#1cb4f5',FLATS='#1cb4c2' // land that the map draws inside the sea: it falls dry at low tide. The ground shader knows this colour
 // one colour for each kind of field. flowers.js finds the crop by its colour, so the greens have less blue than any meadow
@@ -287,7 +288,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const cls=f=>{const c=f.p.class;return ROAD[c]?c:c==='minor_construction'||c==='bridge'||c==='pier'?null:c&&c.startsWith('mini')?'minor':null}
   const own=f=>z>=12&&(f.L||f.p.brunnel==='bridge')&&f.g.some(r=>{const q=r[r.length>>1],a=r[0],b=r[r.length-1],w=2**vz;return atMark((vx+q.x/4096)/w,(vy+q.y/4096)/w,1)||atMark((vx+(a.x+b.x)/8192)/w,(vy+(a.y+b.y)/8192)/w,1)})
   const over=z>=15,deck=f=>f.L*C*Math.cos(lat)/2**vz/4096>=14
-  const plaza=group('transportation',()=>1,f=>f.t===3).get(1);if(plaza&&z>=14){g.fillStyle='#f3e6d2';g.fill(plaza)}
+  const plaza=group('transportation',()=>1,f=>f.t===3&&f.p.class!=='bridge'&&f.p.brunnel!=='bridge').get(1);if(plaza&&z>=14){g.fillStyle='#f3e6d2';g.fill(plaza)}
   const key=f=>{const c=cls(f);return c&&f.p.w?c+':'+Math.round(f.p.w*2)/2+':'+(f.p.nos?1:0)+':'+(f.p.surf||0)+':'+(/^(tertiary|secondary|primary|trunk|motorway|minor)$/.test(c)?(f.p.lanes||0)+(f.p.oneway?'o':''):''):c}
   const rd=group('transportation',key,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!(over&&deck(f))&&!own(f)&&z>=ROAD[cls(f)]?.[4])
   const cof=k=>k.split(':')[0],KO=ORDER.flatMap(c=>[...rd.keys()].filter(k=>cof(k)===c)),wd=k=>{const[c,w]=k.split(':'),r=ROAD[c];return Math.max((w?+w:r[0]*1.1)/mpp,r[1]*(z<9?.75:1))},SF=['','#a08aa0','#cdb48c','#c8b4c8'],fc=k=>SF[+k.split(':')[3]||0]||rc(cof(k)),side=k=>/^(minor|tertiary|secondary|primary)$/.test(cof(k))&&k.split(':')[2]!=='1'&&(cof(k)!=='primary'||k.includes(':'))
@@ -389,11 +390,14 @@ function offRoad(fs,mk,side=BESIDE){const N=40,k=N/4096,cells=Array.from({length
       for(let v=ci(Math.min(a.y,b.y)-w);v<=ci(Math.max(a.y,b.y)+w);v++)for(let u=ci(Math.min(a.x,b.x)-w);u<=ci(Math.max(a.x,b.x)+w);u++)cells[v*N+u].push(s)}}
   const hit=(x,y)=>{let m=null,md=0;for(const s of cells[ci(y)*N+ci(x)]){const dx=s[2]-s[0],dy=s[3]-s[1],t=Math.max(0,Math.min(1,((x-s[0])*dx+(y-s[1])*dy)/(dx*dx+dy*dy||1))),ex=x-s[0]-dx*t,ey=y-s[1]-dy*t,d=Math.hypot(ex,ey),in0=s[4]-d;if(in0>md){md=in0;m=[ex,ey,d,s,dx,dy]}}return m&&[m,md]}
   return(x,y,move)=>{const h=hit(x,y);if(!h)return[x,y];if(!move)return null;const[[ex,ey,d,s,dx,dy],by]=h;let ux=ex/d,uy=ey/d;if(d<1e-3){const l=Math.hypot(dx,dy)||1;ux=-dy/l;uy=dx/l}const q=[x+ux*(by+.3/mk),y+uy*(by+.3/mk)];return by*mk>6||hit(...q)?null:[...q,Math.atan2(-dy,dx)]}}
+// a road that runs through a hand-built bridge belongs to it, also where the map has no bridge there (the towers of Tower Bridge)
+const onto=(a,x,y)=>{const n=16384;for(const f of a||[]){if(f.t!==2||f.p.brunnel||/path|track|pier/.test(f.p.class))continue;for(const m of marks){if(!m[6])continue;const k=C*Math.cos(latOf(m[1])),s=Math.sin(m[5]),c=Math.cos(m[5]),h=m[4]-24;if(Math.abs((x+.5)/n-m[0])*k>h+2600||Math.abs((y+.5)/n-m[1])*k>h+2600)continue
+    let lo=1e9,hi=-1e9;if(f.g.every(g=>g.every(q=>{const e=((x+q.x/4096)/n-m[0])*k,u=(m[1]-(y+q.y/4096)/n)*k,l=e*s+u*c;lo=Math.min(lo,l);hi=Math.max(hi,l);return Math.abs(e*c-u*s)<10&&Math.abs(l)<h}))&&hi-lo>.7*f.g.reduce((s,g)=>{for(let i=1;i<g.length;i++)s+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y);return s},0)*k/n/4096){f.p.brunnel='bridge';roadLen(f);break}}}return a}
 // only the roads of a square, for bridges that come from far away. A collected square has no layers, so its bridges take them from the live map
 const nets=new LRU(60),netOf=(x,y)=>nets.get(x+'/'+y,()=>(async()=>{const r=await get(url(cfg.tiles,14,x,y)),b=r&&await r.arrayBuffer(),l=b?.byteLength&&new VectorTile(new PbfReader(new Uint8Array(b))).layers.transportation,a=[];if(l){const s=4096/l.extent;for(let i=0;i<l.length;i++){const f=l.feature(i);if(f.type!==2)continue;const p=f.properties;a.push(roadLen(withBox({class:p.class,brunnel:p.brunnel,layer:p.layer,oneway:p.oneway,ramp:p.ramp,service:p.service,subclass:p.subclass},2,f.loadGeometry().map(r=>r.map(q=>({x:q.x*s,y:q.y*s}))))))}}
-    const w=await collected(x,y);if(!w?.s){live({transportation:a});return a}
+    const w=await collected(x,y);if(!w?.s){live({transportation:a});return onto(a,x,y)}
     const own=streets(w),up=a.filter(f=>f.L&&f.p.layer>1);for(const f of own)if(f.L&&up.length){const g=f.g[0],q=g[g.length>>1],p=g[(g.length>>1)-1],mx=(q.x+p.x)/2,my=(q.y+p.y)/2;let m=9;for(const u of up)if(u.p.class===f.p.class)for(const r of u.g)for(let i=1;i<r.length;i++){const A=r[i-1],dx=r[i].x-A.x,dy=r[i].y-A.y,t=Math.max(0,Math.min(1,((mx-A.x)*dx+(my-A.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(A.x+dx*t-mx,A.y+dy*t-my);if(d<m){m=d;f.p.layer=u.p.layer}}}
-    return own.concat(a.filter(f=>!RD.test(f.p.class)))})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
+    return onto(own.concat(a.filter(f=>!RD.test(f.p.class))),x,y)})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
 const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o}
 // the plan of all bridges and ramps in one square. detail() and roads() use the same one
 const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
@@ -433,6 +437,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
   const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
 
+  const inWet=(a,b)=>(T.water||[]).some(f=>f.t===3&&a>f.x0&&a<f.x1&&b>f.y0&&b<f.y1&&f.g.reduce((c,r)=>c!==inRing(r,a,b),false))
   // small upright box: centre in tile units, bottom height, size in metres, angle
   function crate(px,py,h,w,d,t,c,an=0,topc=c){idx=fine[blk(px,py)];const s=Math.sin(an),o=Math.cos(an),q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[px+(a*w/2*o-b*d/2*s)/mk,py-(a*w/2*s+b*d/2*o)/mk])
     for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],n=[[s,-o],[o,s],[-s,o],[-o,-s]][i],v0=V(...a,h,...n,0,c,0,8,kind0);V(...b,h,...n,0,c,0,8,kind0);V(...b,h+t,...n,0,c,0,8,kind0);V(...a,h+t,...n,0,c,0,8,kind0);idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3)}
@@ -447,7 +452,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     if(A<(p.part?.6:7))return
     const o=clean[0];let cx=0,cy=0;for(const q of o){cx+=q.x;cy+=q.y}cx/=o.length;cy/=o.length
     if(cx<0||cy<0||cx>=4096||cy>=4096){if(o.every(q=>q.x<=0||q.y<=0||q.x>=4096||q.y>=4096))return}
-    if(near(cx,cy)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
+    if(near(cx,cy)||A<900&&atMark((x+cx/4096)/n,(y+cy/4096)/n,1,14)&&inWet(cx,cy)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
     const dead=ghost&&(x+cx/4096)>9010.2&&(x+cx/4096)<9010.75&&(y+cy/4096)>5756.95&&(y+cy/4096)<5757.45
     const jit=.02+hash(Math.round(cx*3),Math.round(cy*3))*.16/mk
     clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})

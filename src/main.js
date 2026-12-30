@@ -2,6 +2,7 @@ import {makeComic} from './comic.js'
 import {MEM,startMemory} from './memory.js'
 import {PIC,PICN,picLine} from './quality.js'
 import {makePace} from './pace.js'
+import {startPerf} from './perf.js'
 import PAINT from '../data/colours.json'
 import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
 import{makePlay}from'./play.js'
@@ -970,4 +971,5 @@ export function frame(now,fixed){const real=(now-last)/1000,raw=clamp(real,.001,
   if(!fixed){if(away||real>2||real<0){away=false;acc=fr=work=0;PACE.rest()}else{acc+=real;fr++;work+=performance.now()-t;if(acc>1.2){const f=fr/acc,w=work/fr;acc=fr=work=0;PACE.tick(f,w);S.fps=f}}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);if(!PACE.skip(n))frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}if(MEM.crashed)setTimeout(()=>MEM.crashed&&toast(!MEM.eased?_L('Sorry, the game crashed. The picture is already the simplest one.','Bocs, a játék összeomlott. A kép már így is a legegyszerűbb.'):PIC.pick==='auto'?_L('Sorry, the game crashed. Auto made the picture simpler so it runs safely.','Bocs, a játék összeomlott. Az Automata mód egyszerűbb képre váltott, hogy biztonságosan fusson.'):_L('Sorry, the game crashed. The picture is simpler now so it runs safely.','Bocs, a játék összeomlott. A kép most egyszerűbb, hogy biztonságosan fusson.'),10000),900);document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
+if(Q.has('perf'))frame=startPerf({frame,ren,S,PACE,MEM,LOW,SKY,UN,DR,MP,SAT,$,home,tripSafe,setMode,setPlace,closePanels,groundAt,waiting:()=>want.length+detWant+inbox.length+dinbox.length})
 if(Q.has('debug')||Q.has('manual'))window.W={MEM,PIC,PACE,G,get roomK(){return roomK},get trip(){return trip},tripSafe,SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

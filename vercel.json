@@ -7,7 +7,7 @@
   "git": { "deploymentEnabled": { "main": true, "*": false } },
   "headers": [
     {
-      "source": "/(world|layers)/(.*)\\.gz",
+      "source": "/(world|layers|arrows)/(.*)\\.gz",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ]

@@ -154,7 +154,7 @@ export const bright=(rgb,k)=>rgb.map(v=>Math.max(0,Math.min(255,v*k)))
 function atMark(mx,my,only){const k=C*Math.cos(latOf(my));for(const m of marks){if(only&&!m[6])continue;const e=(mx-m[0])*k,n=(m[1]-my)*k
   if(m[3]){const s=Math.sin(m[5]),c=Math.cos(m[5]);if(Math.abs(e*c-n*s)<m[3]&&Math.abs(e*s+n*c)<m[4])return true}else if(e*e+n*n<m[2]*m[2])return true}return false}
 /* ---------- ground painter ---------- */
-const WATER='#1cb4f5'
+const WATER='#1cb4f5',FLATS='#1cb4c2' // land that the map draws inside the sea: it falls dry at low tide. The ground shader knows this colour
 // one colour for each kind of field. flowers.js finds the crop by its colour, so the greens have less blue than any meadow
 const FIELDS=['#e3cd76','#abd040','#88bc38','#d6bb62','#c9c46c','#7cb432','#bb9870','#dcc88a','#efdc3c','#9ac63e']
 const COVER={wood:'#3f8f49',grass:'#97c95e',farmland:'#d6cb7c',ice:'#f0f7fb',sand:'#ecd9a4',wetland:'#86b888',rock:'#b9b1ab'}
@@ -261,13 +261,18 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
       if(z>=16)for(const[a,b,w,h,an,k]of p.beds){const pw=w*4096*sc,ph=h*4096*sc;g.save();g.translate(X([a,b]),Y([a,b]));g.rotate(an);g.fillStyle='#a9713f';g.fillRect(-pw,-ph,pw*2,ph*2);const rows=Math.max(2,Math.round(h*2/(1.1/(C*Math.cos(47.057*Math.PI/180)/16384))));for(let r=0;r<rows;r++){g.fillStyle=['#3fae49','#6cc644','#e8483c','#f6b32c','#58b85a'][(r+k*9|0)%5];if(z<18)g.fillRect(-pw*.94,-ph+ph*2*(r+.28)/rows,pw*1.88,ph*2*.42/rows);else{const rr=ph*.34/rows*1.5,yy=-ph+ph*2*(r+.5)/rows,n=Math.floor(pw*1.86/(rr*2.3));for(let q=0;q<n;q++){g.beginPath();g.arc(-pw*.93+rr*1.15+q*rr*2.3,yy,rr*(.8+.35*hash(q,r)),0,7);g.fill()}}}g.restore()}}}
 
   const fr=pol?countryMap(g,S,z,x,y,pol<1?z<7?.8:pol:z<10?.92:.6):null
+  // the strip between the tides: a little more red for every step nearer to the shore, up to 55 m out. The ground shader reads it.
+  // Dead straight north-south or east-west lines are cuts between map tiles or quays, not beaches. Town centres and docks keep their water
+  const shore=(g,oc)=>{const p=new Path2D();let any=0;for(const f of T.water){if(f.p.class!=='ocean'||!vis(f))continue;for(const r of f.g){let on=0;for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i],dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);if((dx<.5&&dy>12)||(dy<.5&&dx>12)||Math.max(a.x,b.x)<bx0||Math.min(a.x,b.x)>bx1||Math.max(a.y,b.y)<by0||Math.min(a.y,b.y)>by1){on=0;continue}if(!on)p.moveTo(a.x*sc-ox,a.y*sc-oy);p.lineTo(b.x*sc-ox,b.y*sc-oy);on=any=1}}}
+    if(!any)return;g.save();g.clip(oc);g.lineCap=g.lineJoin='round';for(let i=0;i<11;i++){g.strokeStyle=`rgb(${32+i*4},180,245)`;g.lineWidth=2*(55-i*5)/mpp;g.stroke(p)}
+    g.strokeStyle=WATER;g.lineWidth=130/mpp;for(const c of['industrial','commercial','retail','railway','military'])if(use.has(c))g.stroke(use.get(c));if(!T.vil&&z>=14&&T.dense?.length){const q=new Path2D();for(const f of T.dense)add(q,f);g.stroke(q)}g.restore()}
   // water
-  const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
+  let seaHere=false;const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
   let fl=null;if(!map&&z>=12)fl=flow(T,z,mpp,sc,ox,oy,S,vis,add)
   g.strokeStyle=WATER;g.lineCap='round'
   for(const[c,p]of ww){g.lineWidth=c==='river'?Math.max(12/mpp,z<8?.8:1.6):c==='canal'?Math.max(8/mpp,1):Math.max(3/mpp,.7);if(c==='river'||z>11)g.stroke(p)}
   const wa=group('water',()=>1,f=>f.p.brunnel!=='tunnel').get(1)
-  if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
+  if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(!map&&z>=9){const oc=group('water',f=>f.p.class==='ocean'?1:null).get(1);if(oc){seaHere=true;if(z>=12)shore(g,oc);for(const c of['wetland','sand'])if(cover.has(c)){g.save();g.clip(oc);g.fillStyle=FLATS;g.fill(cover.get(c));g.restore()}}}if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
   if(fr)frontier(g,fr,z,S)
   const bd=!pol&&z<9&&group('boundary',f=>f.p.maritime?null:1,f=>f.p.admin_level===2).get(1)
   if(bd){g.setLineDash([6,4]);g.strokeStyle='#ffffffb0';g.lineWidth=1.6;g.stroke(bd);g.setLineDash([])}
@@ -334,7 +339,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
     labels.push([cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
   if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele||!(f.p.name||f.p['name:latin']))continue
     labels.push([(cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
-  const wet=wa&&z>=13&&!map?(u,v)=>g.isPointInPath(wa,u*S,v*S):null,bm=cv.transferToImageBitmap();return{bm,labels,fl,wet,cpu:performance.now()-c0}}
+  const wet=wa&&z>=13&&!map?(u,v)=>g.isPointInPath(wa,u*S,v*S):null,bm=cv.transferToImageBitmap();return{bm,sea:seaHere,labels,fl,wet,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
 async function node({z,x,y,N,S,pol}){
@@ -358,7 +363,7 @@ async function node({z,x,y,N,S,pol}){
   const drop=Math.min(60000,C/n*.02+3) // skirts hide seams between detail levels
   for(let s=0;s<4;s++)for(let i=0;i<M;i++){const o=s===0?i:s===1?(M-1)*M+i:s===2?i*M:i*M+M-1,t=M*M+s*M+i
     for(let c=0;c<3;c++)pos[t*3+c]=pos[o*3+c]-cd[c]*drop;for(let c=0;c<4;c++)nor[t*4+c]=nor[o*4+c];hh[t]=hh[o]}
-  return[{cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,labels:tex.labels,lat:cla,fl:tex.fl,wl},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
+  return[{cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,sea:tex.sea,labels:tex.labels,lat:cla,fl:tex.fl,wl},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
 
 /* ---------- 3D detail: buildings, bridges, trees ---------- */
 const hex=s=>[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]
@@ -746,7 +751,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low}){
 /* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
 const RANK={track:0,service:1,minor:2,raceway:2,busway:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7}
 async function roads({x,y}){
-  const z=14,n=2**z,[T,H,ST]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),cfg.ba||cfg.world?inTime(street(x,y),5000):null]),c0=performance.now()
+  const z=14,n=2**z,[T,H,ST,AR]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),cfg.ba||cfg.world?inTime(street(x,y),5000):null,cfg.arrows?.set.has(x+'/'+y)?inTime(fetch(cfg.arrows.url+x+'_'+y+'.gz?v='+cfg.arrows.v).then(gunzip).then(b=>JSON.parse(new TextDecoder().decode(b))).catch(()=>null),4000):null]),c0=performance.now()
   const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096;onStreet(T,ST,mk);const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX,ex=p=>(p-2048)*mk,ny=p=>(2048-p)*mk
   const P=[],A=[],J=[],shoulder=[],asphalt=Array.from({length:8},()=>[]),qP=[],qN=[],qC=[],qA=[],qI=[]
@@ -789,6 +794,8 @@ async function roads({x,y}){
       const lf=SPN.lift(f,px,py),S=s+seg*j/m,p1=[px+dy*W/mk,py-dx*W/mk],p2=[px-dy*W/mk,py+dx*W/mk],h=rail?gh(px,py)+.12+lf:0,v=[V(...p1,rail?h:gh(...p1)+lf,-W,S,W,rail?4:3,1,1,2,0),V(...p2,rail?h:gh(...p2)+lf,W,S,W,rail?4:3,1,1,2,0)];if(pv)TK.push(pv[0],pv[1],v[1],pv[0],v[1],v[0]);pv=v}s+=seg}}}
   // zebra crossings at their real spots
   for(const[px,py,an,w]of T.cross||[]){const dx=Math.cos(an),dy=Math.sin(an),H2=w/2,at=(u,s)=>[px-dy*u/mk+dx*s/mk,py+dx*u/mk+dy*s/mk],v=[[-H2,-1.7],[H2,-1.7],[H2,1.7],[-H2,1.7]].map(([u,s])=>{const q=at(u,s);return V(...q,gh(...q),u,s,H2,2,1,1,2,0)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
+  // lane arrows, where the map knows them (docs/arrows, made by tools/arrows.mjs)
+  for(const[px,py,an,code]of AR||[]){const dx=Math.cos(an),dy=Math.sin(an),v=[[-.85,-2.3],[.85,-2.3],[.85,2.3],[-.85,2.3]].map(([u,s])=>{const X=px-dy*u/mk+dx*s/mk,Y=py+dx*u/mk+dy*s/mk;return V(X,Y,gh(X,Y),u,s,.85,5,1,1,2,code)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
   // parked cars: beside the road, far from each other, never in a house
   spots.sort((a,b)=>a[7]-b[7]);const cars=[],inB=(px,py)=>(T.building||[]).some(f=>f.t===3&&px>f.x0-3/mk&&px<f.x1+3/mk&&py>f.y0-3/mk&&py<f.y1+3/mk),inW=(px,py)=>(T.water||[]).some(f=>f.t===3&&px>f.x0&&px<f.x1&&py>f.y0&&py<f.y1&&f.g.reduce((c,r)=>c!==inRing(r,px,py),false))
   for(const[px,py,dx,dy,half,k,tw,h]of spots){if(cars.length>=14)break;const gap=tw>4?230:430;if(cars.some(c=>Math.hypot(c[0]-px,c[1]-py)*mk<gap))continue

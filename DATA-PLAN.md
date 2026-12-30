@@ -44,6 +44,9 @@ Value = how much more you recognise the place. Cost = work and loading time. "Te
 | Public pictures (Wikimedia Commons) of famous buildings | wall colours in city centres | 1,104 buildings (`tools/colours.mjs`). The 210 most famous were checked by eye, 135 of them corrected (`data/colour-fixes.json`). The other 969 are by computer only, expect some wrong ones. Only the colour is used, no picture is copied | 4 | 3 | in |
 | Wind (Open-Meteo) | clouds drift, trees and grass move with the real wind | answers in 0.4 s, 6 km/h in Szigliget | 3 | 1 | in, with "Real weather there" |
 | Waves, sea temperature, currents (Open-Meteo Marine) | swell height and direction on the sea | answers in 0.4 s | 3 | 1 | in, waves and temperature. Currents next |
+| Sun, moon and stars (d3-celestial, own calculation) | the true sky of the place and minute | sunrise Budapest, new and full moon of December 2026 and the eclipse of 2026-08-12 come out right | 4 | 2 | in |
+| Tide (Open-Meteo Marine, sea level) | flats fall dry, beaches get wider | Mont Saint-Michel -5.1 to 4.3 m, Venice under 1 m, nothing at lakes | 4 | 2 | in. The width of the strip is a guess |
+| Lane arrows (OpenStreetMap `turn:lanes`) | arrows on the asphalt | right and left hand traffic checked | 3 | 2 | in, through a collector of its own, collected places only |
 | Real cloud cover | how many clouds stand in the sky | same answer as the wind | 3 | 1 | in |
 | Weather stations: NOAA works, METAR blocked for web pages | same as Open-Meteo, only at stations | no gain over Open-Meteo | 1 | 2 | not needed |
 | Mountain tops with their true height (OpenStreetMap `ele`) | summits that are too low where no laser scan exists: Sugarloaf 304 of 396 m, Huayna Picchu 2584 of 2693 m | measured | 4 | 2 | next |

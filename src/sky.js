@@ -1,4 +1,5 @@
 import {PD} from './store.js'
+import {sunAt,moonAt,moonAge,moonName,local} from './stars.js'
 // Time of day and weather. Works out colours and amounts, the shaders in main.js and life.js use them.
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)}
 // sun height, then: horizon and haze, middle of the sky, top of the sky, soft light, sunlight, glow around a low sun
@@ -31,7 +32,7 @@ export function seasonOf(v,lat,D){if(v==='autumn')return[1,0,0];if(v==='spring')
 const HOUR={morning:6.75,noon:12.6,evening:17.45,night:22.5}
 const load=()=>{try{return JSON.parse(PD.Sky||'{}')}catch(e){return{}}}
 export function makeSky({noFlash,onLive,onBolt}){
-  const sv=load(),s={time:TIMES[sv.time]?sv.time:'auto',weather:WNAMES[sv.weather]?sv.weather:'auto',season:SEASONS[sv.season]?sv.season:'summer',hour:9.6,now:'clear',next:75,wind:null,sea:null,windNow:[7,3],live:null,liveAt:null,liveT:-1e9,
+  const sv=load(),s={time:TIMES[sv.time]?sv.time:'auto',weather:WNAMES[sv.weather]?sv.weather:'auto',season:SEASONS[sv.season]?sv.season:'summer',hour:9.6,now:'clear',next:75,wind:null,sea:null,windNow:[7,3],live:null,liveAt:null,liveT:-1e9,day:0,ms:Date.now(),lon0:null,tide:null,tz:null,
     w:{...WEATHER.clear},wet:0,cover:0,bow:0,flash:0,boltIn:4,first:1}
   s.save=()=>{try{PD.Sky=JSON.stringify({time:s.time,weather:s.weather,season:s.season})}catch(e){}}
   s.set=(k,v)=>{s[k]=v;if(k==='weather'){s.next=v==='auto'?20:0;s.liveT=-1e9;if(v==='real')s.live=null;if(v!=='auto'&&v!=='real')s.now=v}s.save()}
@@ -39,11 +40,33 @@ export function makeSky({noFlash,onLive,onBolt}){
     let r=Math.random()*l.reduce((a,b)=>a+b[1],0);for(const[k,v]of l)if((r-=v)<=0)return k;return'clear'}
   const code=c=>c<2?'clear':c<4?'cloudy':c<50?'fog':c<68||c>79&&c<83?'rain':c<87?'snow':'storm'
   async function live(lat,lon){s.liveT=performance.now();s.liveAt=[lat,lon];try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=weather_code,temperature_2m,snow_depth,wind_speed_10m,wind_direction_10m,cloud_cover&wind_speed_unit=ms`);if(!r.ok)throw 0;const c=(await r.json()).current;s.live=code(c.weather_code);s.temp=c.temperature_2m;s.lying=c.snow_depth>.02;s.windL=[c.wind_speed_10m,c.wind_direction_10m];s.covL=c.cloud_cover/100;s.seaL=null;fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=wave_height,wave_direction,sea_surface_temperature,ocean_current_velocity,ocean_current_direction`).then(r=>r.json()).then(j=>{const q=j.current;if(q&&q.wave_height!=null)s.seaL={h:q.wave_height,dir:q.wave_direction,t:q.sea_surface_temperature,cv:q.ocean_current_velocity,cd:q.ocean_current_direction}}).catch(()=>{});if(s.weather==='real')s.now=s.live;onLive?.(true)}catch(e){if(s.weather==='real'){s.now='clear';onLive?.(false)}}}
+  s.moonName=()=>moonName(s.age)
+  // the sea level hour by hour, yesterday to tomorrow, from Open-Meteo. It holds the tide and what the wind does. No answer inland
+  let tT=-1e9,tAt=null,tide=null;async function sea(lat,lon){tT=performance.now();tAt=[lat,lon];try{const j=await(await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&hourly=sea_level_height_msl&past_days=1&forecast_days=2&timeformat=unixtime`)).json(),h=j.hourly,v=h?.sea_level_height_msl;if(!v||v.filter(q=>q!=null).length<30){tide=null;return}
+    const w=v.map((q,i)=>q??v[i-1]??v.find(z=>z!=null));tide={t0:h.time[0]*1000,v:w,lo:Math.min(...w),hi:Math.max(...w)}}catch(e){tide=null}}
+  const level=t=>{const x=cl((t-tide.t0)/36e5,0,tide.v.length-1.001),i=Math.floor(x),f=x-i,k=(1-Math.cos(f*Math.PI))/2;return tide.v[i]*(1-k)+tide.v[i+1]*k}
+  function tides(dt,lat,lon,alt,ground){const p=performance.now(),far=!tAt||Math.hypot(lat-tAt[0],(lon-tAt[1])*Math.cos(lat/57.3))>.25;if(alt<9000&&ground<150&&p-tT>(far?9000:18e5))sea(lat,lon);if(far&&tAt&&Math.hypot(lat-tAt[0],lon-tAt[1])>1)tide=null
+    if(!tide||tide.hi-tide.lo<.08){s.tide=null;return}
+    const now=Date.now(),t=s.time==='real'?now:now-now%864e5+(s.hour-lon/15)*36e5,L=level(t),R=tide.hi-tide.lo,k=cl((L-tide.lo)/R),up=level(t+6e5)>L;let nx=null;for(let q=1;q<54&&!nx;q++){const a=level(t+q*9e5-9e5),b=level(t+q*9e5),c=level(t+q*9e5+9e5);if(up?b>=a&&b>c:b<=a&&b<c)nx=t+q*9e5}
+    const o=s.tide;s.tide={k:o&&!s.first?o.k+(k-o.k)*(1-Math.exp(-dt/1.5)):k,range:R,up,next:nx,above:L-tide.lo}}
+  // which clock the people there use
+  let zT=-1e9,zAt=null;async function zone(lat,lon){zT=performance.now();zAt=[lat,lon];try{const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&timezone=auto&current=is_day`)).json();s.tz=Number.isFinite(j.utc_offset_seconds)?j.utc_offset_seconds:null}catch(e){s.tz=null}}
+  const zones=(lat,lon,space)=>{const p=performance.now(),d=zAt?Math.hypot(lat-zAt[0],(lon-zAt[1])*Math.cos(lat/57.3)):99;if(d>8)s.tz=null;if(s.time==='real'&&space<.5&&p-zT>(d>1?9000:36e5))zone(lat,lon)}
   // lat, lon in degrees; up: metres above sea; calm: a fair noon for the photos and inside the halls
   s.step=(dt,{lat,lon,alt,ground,space,calm})=>{
-    if(s.time==='auto'){s.hour+=dt*(s.hour>5.6&&s.hour<18.6?12/520:12/200);if(s.hour>=24)s.hour-=24}else if(HOUR[s.time]){let d=HOUR[s.time]-s.hour;d-=24*Math.round(d/24);s.hour+=s.first?d:Math.sign(d)*Math.min(Math.abs(d),dt*7);s.hour=(s.hour+24)%24}
-    let e,n,u;if(s.time==='real'){const D=new Date(),day=(D-Date.UTC(D.getUTCFullYear(),0,0))/864e5,de=-.409*Math.cos(2*Math.PI*(day+10)/365),h=(D.getUTCHours()+D.getUTCMinutes()/60+lon/15-12)*Math.PI/12,f=lat*Math.PI/180;e=-Math.cos(de)*Math.sin(h);n=Math.cos(f)*Math.sin(de)-Math.sin(f)*Math.cos(de)*Math.cos(h);u=Math.sin(f)*Math.sin(de)+Math.cos(f)*Math.cos(de)*Math.cos(h)}
-    else{const a=(s.hour-6)/12*Math.PI;e=Math.cos(a);u=Math.sin(a)*.86;n=(lat<0?1:-1)*.5;const l=Math.hypot(e,n,u);e/=l;n/=l;u/=l}
+    // the clock: real minutes, a day that runs fast, or a fixed time. s.ms is the moment the sky shows
+    const now=Date.now(),H=lon/15,real=s.time==='real',auto=s.time==='auto',day0=now-now%864e5
+    // the date: today, or the middle of the season that is picked, on this half of the globe
+    const when=()=>{if(s.season==='real')return day0;const Y=new Date(now).getUTCFullYear(),q={spring:[3,20],summer:[6,5],autumn:[9,20],winter:[0,10]}[s.season]||[6,5];return Date.UTC(Y,(q[0]+(lat<0?6:0))%12,q[1])}
+    if(real){s.hour=((now/36e5+H)%24+24)%24;s.ms=now}
+    else if(auto){if(space>.3&&s.lon0!=null){const d=lon-s.lon0-360*Math.round((lon-s.lon0)/360);if(Math.abs(d)<40)s.hour+=d/15} // from space the globe turns under a sun that stays
+      const de=sunAt(s.ms||now)[1],c=-Math.tan(lat*Math.PI/180)*Math.tan(de),L=cl(Math.acos(cl(c,-1,1))*24/Math.PI,5,19),up=(s.sunU??1)>-.03;s.hour+=dt*(up?L/520:(24-L)/200);if(s.hour>=24){s.hour-=24;s.day++}else if(s.hour<0){s.hour+=24;s.day--}}
+    else if(HOUR[s.time]){let d=HOUR[s.time]-s.hour;d-=24*Math.round(d/24);s.hour+=s.first?d:Math.sign(d)*Math.min(Math.abs(d),dt*7);s.hour=(s.hour+24)%24}
+    s.lon0=lon;if(!real)s.ms=when()+s.day*864e5+(s.hour-H)*36e5
+    const S0=sunAt(s.ms),M0=moonAt(s.ms),T1=local(S0,s.ms,lat,lon),mo=local(M0,s.ms,lat,lon,6378/M0[3]);s.sunT=T1;s.age=moonAge(s.ms);s.true=real||auto
+    let[e,n,u]=T1;if(!s.true){const a=(s.hour-6)/12*Math.PI;e=Math.cos(a);u=Math.sin(a)*.86;n=(lat<0?1:-1)*.5;const l=Math.hypot(e,n,u);e/=l;n/=l;u/=l} // fixed times have the same friendly light everywhere
+    s.sunU=u
+    if(!calm){tides(dt,lat,lon,alt,ground);zones(lat,lon,space)}else s.tide=null
     if(calm)[e,n,u]=[-.55,-.45,.7]
     s.next-=dt;if(s.weather==='auto'&&s.next<=0){s.now=pick(lat,ground);s.next=s.now==='clear'?110+Math.random()*90:55+Math.random()*50}
     if(s.weather==='real'){const t=performance.now(),far=!s.liveAt||Math.hypot(lat-s.liveAt[0],(lon-s.liveAt[1])*Math.cos(lat/57.3))>.25;if(t-s.liveT>(far?12000:6e5)&&space<.2)live(lat,lon)}
@@ -60,7 +83,7 @@ export function makeSky({noFlash,onLive,onBolt}){
     s.mid=mix(c[1],[.66*lum,.76*lum,.87*lum],g*.88);s.top=mix(c[2],[.54*lum,.65*lum,.79*lum],g*.88)
     s.amb=mix(c[3].map((v,j)=>v*(1-W.dark*[.62,.5,.36][j])),[.70,.70,.70],sp);s.amb=s.amb.map(v=>v*(1+.09*W.snow+.10*g*(1-W.dark*2)));s.key=mix(c[4].map(v=>v*(1-.86*g)),[1,1,1],sp);s.glow=c[5].map(v=>v*(1-g*.8)*(1-sp))
     s.nite=Math.max(1-ss(-.13,.05,u),W.dark>.25?.55:0)*(1-sp);s.stars=(1-ss(-.24,-.05,u))*(1-g)
-    s.sun=[e,n,u];s.moon=[-e,n,-u*.42+.10];const lit=u>-.05?[e,n,Math.max(u,.24)]:[-e,n,Math.max(-u,.35)],l=Math.hypot(...lit);s.light=lit.map(v=>v/l)
+    s.sun=[e,n,u];s.moon=mo;s.moonK=(1-g*.95)*(1-W.fog*.8)*mix([.42],[1],ss(.05,-.15,u))[0];s.moonUp=mo[2]>.03&&u<-.05;const lit=u>-.05?[e,n,Math.max(u,.24)]:mo[2]>.12?[mo[0],mo[1],Math.max(mo[2],.35)]:[-e,n,Math.max(-u,.35)],l=Math.hypot(...lit);s.light=lit.map(v=>v/l)
     s.sunV=(1-g*.97);s.vis=Math.exp(-3.3*W.fog);s.tint=mix(mix([1,1,1],[1.06,1.09,1.14],g),[.52,.56,.66],Math.min(1,W.dark*2.2));s.grey=g;s.cloud=mix(mix([1,1,1],[.80,.85,.93],g),[.62,.66,.78],W.dark*1.6>1?1:W.dark*1.6).map((v,j)=>v*cl(s.amb[j]+s.key[j]*.3,0,1.12));s.W=W
     // lightning: one soft flash at a time, never close together
     s.flash=s.flash>.01?s.flash*Math.exp(-dt*5.5):0;if(W.storm>.8){s.boltIn-=dt;if(s.boltIn<0){s.boltIn=6+Math.random()*9;const d=900+Math.random()*3200;if(!noFlash)s.flash=.55*(1-d/7000);onBolt?.(d)}}

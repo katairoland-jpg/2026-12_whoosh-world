@@ -83,7 +83,12 @@ The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benche
 Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. It gets dents, scratches, broken lamps and smoke, never stops driving, and "Repair" (R) fixes it. Houses, parked cars and tree trunks are solid, bushes are soft. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
 
 ## Memory on phones
-A phone closes a page that uses too much memory: white screen, the page loads again, no error. `src/memory.js` has three steps for phones: 0 normal, 1 light (iPhones with iOS 16 or older, Androids with up to 3 GB), 2 very light. The numbers are in `G` in `src/main.js`, `keepLess` in `src/worker.js` and `MAX` in `src/sat.js`. A phone that was closed anyway starts one step lighter for 30 days, tells the player, and "Discover the world" goes on at the same place. Test with `&q=low&mem=0`, `1` or `2`.
+A phone closes a page that uses too much memory: white screen, the page loads again, no error. `src/memory.js` has three steps for phones and tablets: 0 full picture, 1 light, 2 very light. Computers have none. The numbers are in `G` in `src/main.js`, `keepLess` in `src/worker.js` and `MAX` in `src/sat.js`. Test with `&q=low&mem=0`, `1` or `2`.
+- every phone starts at step 1. Two clean visits with 5 minutes of flight each earn step 0. Old phones (iOS 16 or older, Android with up to 3 GB) stay at step 1
+- after a crash the phone is one step lower for 30 days, then it starts at step 1 again. The game says that it crashed, and "Discover the world" goes on at the same place
+- the step is chosen at the start of a visit and never changes in flight. It wins over the picture setting
+- a crash is a guess: a note says "still running" every 2 seconds and is taken away when the player leaves. A note less than a minute old at the start means a crash. No crash: a reload, another app or window in front, an almost empty battery, a second page that still runs
+- all of it is kept in this browser. If the browser deletes it, the phone starts at step 1 again
 - the limits hold: when too many pieces of ground or satellite pictures are in use, all of them get a little coarser (`room`, `bias`)
 - the ground behind you is coarser
 - houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again

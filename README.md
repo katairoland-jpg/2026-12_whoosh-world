@@ -97,6 +97,7 @@ A phone closes a page that uses too much memory: white screen, the page loads ag
 - all of it is kept in this browser. If the browser deletes it, the phone starts at step 1 again
 - the limits hold: when too many pieces of ground or satellite pictures are in use, all of them get a little coarser (`room`, `bias`)
 - the ground behind you is coarser
+- weak phones (`weak()` in `src/main.js`: old ones, those that had a crash, and those locked to 30) get road surfaces and parked cars only within 350 m and below 250 m. Driving and "Nearest car" look as far as on every device
 - houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
 
 ## The cartoon look

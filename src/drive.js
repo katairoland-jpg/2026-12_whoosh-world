@@ -13,7 +13,7 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
   let sh=null,trees=null,car=null,lastGood=null,gatherAt=0,gatherP=null,tick=0,now0=0,now1=0;const beat=ms=>Math.floor(now1/ms)!==Math.floor(now0/ms) // true once in so many milliseconds, at any number of pictures
 
   /* ---------- road tiles ---------- */
-  const TK=16384;function tiles(now){const agl=S.alt-S.gnd,on=D.on||agl<900&&S.speed<700,n=TK,mx=((mxOf(S.lon)%1)+1)%1*n,my=myOf(S.lat)*n,ts=C*Math.cos(S.lat)/n,rad=D.on?1150:900
+  const TK=16384;function tiles(now){const agl=S.alt-S.gnd,li=!D.on&&X.light()&&!(now<D.wide),on=D.on||agl<(li?250:900)&&S.speed<700,n=TK,mx=((mxOf(S.lon)%1)+1)%1*n,my=myOf(S.lat)*n,ts=C*Math.cos(S.lat)/n,rad=D.on?1150:li?350:900 // a weak or tired phone gets roads only where you can see them, unless you look for a car (wide)
     if(on&&X.ready()&&Math.abs(S.lat)<1.45){const w=[];for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const x=((Math.floor(mx)+i)%n+n)%n,y=Math.floor(my)+j;if(y<0||y>=n)continue;const d=Math.hypot(Math.max(0,Math.abs(Math.floor(mx)+i+.5-mx)-.5),Math.max(0,Math.abs(y+.5-my)-.5))*ts;if(d>rad)continue;const k=y*n+x;let t=D.tiles.get(k);if(!t)D.tiles.set(k,t={x,y,st:0,retry:0});t.used=now;t.d=d;if(!t.st&&t.retry<now)w.push(t)}
       w.sort((a,b)=>a.d-b.d);for(const t of w.slice(0,2)){if(run('roads',14,t.x,t.y,{},r=>{t.r=r;t.st=2;t.key=t.x+'/'+t.y;D.list=0},()=>{t.st=0;t.retry=performance.now()+4000}))t.st=1}}
     for(const[k,t]of D.tiles){if(t.st===2&&(D.on||X.real()&&agl<700&&ps>4)&&!t.m&&(!D.built||D.built<now-60)){D.built=now;build(t)}if(t.st!==1&&now-t.used>4000){drop(t);D.tiles.delete(k)}else if(t.m&&!D.on&&!X.real()&&!(now-D.left<9000))drop(t)}

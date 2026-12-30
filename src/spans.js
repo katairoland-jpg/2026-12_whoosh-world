@@ -16,10 +16,11 @@ export function clip(g){const out=[];let cur=null;for(let i=1;i<g.length;i++){co
     if(!ok||t1<=t0){cur=null;continue}const P=t=>t<=0?a:t>=1?b:{x:a.x+dx*t,y:a.y+dy*t};if(!cur||t0>0){cur=[P(t0)];out.push(cur)}cur.push(P(t1));if(t1<1)cur=null}
   return out.filter(l=>l.length>1)}
 const near=(a,b,x,y)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));return[Math.hypot(a.x+dx*t-x,a.y+dy*t-y),t]}
-const NONE={any:false,has:()=>false,top:()=>null,lift:()=>0,piers:()=>[],bridges:0}
+const NONE={any:false,mk:[],has:()=>false,top:()=>null,lift:()=>0,piers:()=>[],bridges:0}
 // load(dx, dy): the roads of the square dx, dy steps away, in its own coordinates. height(dx, dy): its heights, asked with the coordinates of this square
 // mk: metres in one unit, wide: width of a road, known: is this kind drawn at all
-export async function planSpans({load,height,mk,wide,known}){
+// marks: hand-built bridges (Chain Bridge, Golden Gate...): {i, x, y middle, ux, uy direction, h half length in metres, w half width, clear metres above the water}
+export async function planSpans({load,height,mk,wide,known,marks=[]}){
   const isBr=f=>f.p.brunnel==='bridge'&&f.L>0,tiles=new Map(),L=[],BR=[],K=(a,b)=>a+','+b
   const ids=new Map(),seam=new Map();let nid=0
   // points that belong together get one number. On the edge of a square both sides are rounded in their own way, so the points of a new
@@ -83,6 +84,20 @@ export async function planSpans({load,height,mk,wide,known}){
       for(const o of mine){const A=H.get(o.a),Z=H.get(o.b),arch=land.has(o.a)&&land.has(o.b)?Math.min(5,o.len*.02):0,line=s=>A+(Z-A)*s/o.len+arch*Math.sin(Math.PI*s/o.len)
         over(o,line,land.has(A<Z?o.a:o.b)?[A,Z]:null);o.base=(s,x,y)=>line(s)+.3*ss(0,14,Math.min(s,o.len-s))}}
     B.push(...mine)}
+  // A hand-built bridge has one height line for everything on it: the highest of the map's roads there, raised in the middle until it has its real clearance.
+  // The model is bent to this line (main.js), and every road, tram and path on it takes the same height. So there is never a second level
+  const MK=[],along=(m,x,y)=>[((x-m.x)*m.ux+(y-m.y)*m.uy)*mk,((y-m.y)*m.ux-(x-m.x)*m.uy)*mk],NF=32
+  for(const m of marks){const F=new Float64Array(NF+1).fill(-1e9);let got=0,low=1e9
+    for(const l of BR){if(!l.o||l.o.len<14||l.c==='path')continue;for(let i=1;i<l.g.length;i++){const p=l.g[i-1],q=l.g[i],[a0,b0]=along(m,p.x,p.y),[a1,b1]=along(m,q.x,q.y);if(Math.abs(a1-a0)<Math.abs(b1-b0)||Math.min(Math.abs(b0),Math.abs(b1))>m.w+4)continue
+        for(let k=Math.max(0,Math.ceil((Math.min(a0,a1)/m.h+1)*NF/2));k<=Math.min(NF,Math.floor((Math.max(a0,a1)/m.h+1)*NF/2));k++){const t=((k*2/NF-1)*m.h-a0)/(a1-a0);if(Math.abs(b0+(b1-b0)*t)>m.w)continue;const s=l.at[i-1]+(l.at[i]-l.at[i-1])*t,h=l.o.base(s,p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t)+(l.o.bump?l.o.bump(s):0);if(h>F[k])F[k]=h}}}
+    for(let k=0;k<=NF;k++){if(F[k]>-1e8)got++;const a=(k*2/NF-1)*m.h/mk;low=Math.min(low,gh(m.x+m.ux*a,m.y+m.uy*a))}if(got<NF*.4)continue
+    for(let k=0;k<=NF;k++)if(F[k]<-1e8){let a=k,b=k;while(a>=0&&F[a]<-1e8)a--;while(b<=NF&&F[b]<-1e8)b++;F[k]=a<0?F[b]:b>NF?F[a]:F[a]+(F[b]-F[a])*(k-a)/(b-a)}
+    for(let r=0;r<4;r++){const G=F.slice();for(let k=1;k<NF;k++)F[k]=(G[k-1]+2*G[k]+G[k+1])/4}
+    const up=Math.max(0,low+m.clear-F[NF/2]);for(let k=0;k<=NF;k++)F[k]+=up*Math.sin(Math.PI*k/NF)**2
+    MK.push({...m,F,low,at:a=>{const u=Math.max(0,Math.min(NF-1e-6,(a/m.h+1)*NF/2)),k=u|0;return F[k]+(F[k+1]-F[k])*(u-k)}})}
+  const onMark=(x,y)=>{let b=null;for(const m of MK){const[a,s]=along(m,x,y),w=(1-ss(m.w-2,m.w+4,Math.abs(s)))*(1-ss(0,60,Math.abs(a)-m.h));if(w>0&&(!b||w>b[1]))b=[m.at(a),w,m]}return b}
+  // a street that leaves such a bridge in the middle (Margaret Island) starts at its height
+  if(MK.length)for(const o of B){o.fx=[0,0];const[l0,d0]=o.parts[0],[l1,d1]=o.parts[o.parts.length-1],A=d0?l0.g[0]:l0.g[l0.g.length-1],Z=d1?l1.g[l1.g.length-1]:l1.g[0];[[o.a,A,0],[o.b,Z,o.len]].forEach(([i,q,s],k)=>{if(land.has(i))return;const f=onMark(q.x,q.y);if(f&&f[1]>.5)o.fx[k]=f[0]-o.base(s,q.x,q.y)-(o.bump?o.bump(s):0)})}
   // 3. room for what crosses
   // a lifted end gives the road beside it a ramp, but where the land rises by itself the road does not climb on top of that (z: height of the end)
   // for every point: which lifts reach it, and how far they are along the roads. up: hills at the end of a bridge, at: crossings
@@ -118,8 +133,11 @@ export async function planSpans({load,height,mk,wide,known}){
   const find=(c,br,x,y)=>{let b=null,m=4;for(const[l,i]of cell.get(Math.floor(x/128)*100003+Math.floor(y/128))||[]){if(l.br!==br||l.c!==c)continue;const[d,t]=near(l.g[i-1],l.g[i],x,y);if(d<m-.001){m=d;b=[l,i,t]}}return b}
   // the pieces of our own square that belong to a line. Never by place alone: where two bridges cross, both are there
   const mine=BR.filter(l=>l.t==='0,0'&&l.o),memo=new Map(),of=(f,g)=>{if(!isBr(f))return null;if(memo.has(g))return memo.get(g);let r=[];for(const p of clip(g)){const a=p[0],b=p[p.length-1],eq=(q,e)=>Math.abs(q.x-e.x)<.3&&Math.abs(q.y-e.y)<.3;let l=mine.find(l=>l.c===f.p.class&&l.g.length===p.length&&eq(l.g[0],a)&&eq(l.g[l.g.length-1],b));if(!l){const k=p.length>>1,e=find(f.p.class,true,(p[k-1].x+p[k].x)/2,(p[k-1].y+p[k].y)/2);l=e&&e[0]}if(l&&l.o.len>=14){let s=0,b=0,m=1e9;for(let i=1;i<g.length;i++){const[d,t]=near(g[i-1],g[i],a.x,a.y),w=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y);if(d<m-.01){m=d;b=s+w*t}s+=w}const c=[0];for(let i=1;i<l.g.length;i++)c.push(c[i-1]+Math.hypot(l.g[i].x-l.g[i-1].x,l.g[i].y-l.g[i-1].y));r.push([l,b,c])}}if(!r.length)r=null;memo.set(g,r);return r}
-  const deck=(l,i,t)=>baseAt(l,i,t)+field(l,i,t)
-  return{any,bridges:B.length,comps,dem,
+  const deck=(l,i,t)=>{let h=baseAt(l,i,t)+field(l,i,t);const o=l.o;if(!MK.length||!l.br||!o)return h;const s=sAt(l,i,t),e=o.len-s,[x,y]=pt(l,i,t);if(o.fx){h+=o.fx[0]*(1-ss(0,80,s))+o.fx[1]*(1-ss(0,80,e))}
+    const f=onMark(x,y);if(!f)return h;const a=l.g[i-1],b=l.g[i],v=Math.hypot(b.x-a.x,b.y-a.y)||1;if(Math.abs((b.x-a.x)*f[2].ux+(b.y-a.y)*f[2].uy)/v<.7)return h
+    // where it meets the street on land it has the height of the land
+    const k=f[1]*(land.has(o.a)?ss(0,Math.min(40,o.len/3),s):1)*(land.has(o.b)?ss(0,Math.min(40,o.len/3),e):1);return h+(f[0]-h)*k}
+  return{any,bridges:B.length,comps,dem,mk:MK.map(m=>({i:m.i,F:Array.from(m.F),low:m.low})),
     has:(f,g)=>!!of(f,g),
     // is there another deck right below?
     slim:(f,g)=>!!of(f,g)?.some(r=>r[0].o.st),

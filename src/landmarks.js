@@ -34,7 +34,7 @@ export class Kit{
   col(x0,x1,n,y,z,r,h,c){for(let i=0;i<n;i++)this.cyl(x0+(x1-x0)*i/(n-1),y,z,r,r,h,c,8,{ghost:1});return this}
   portico(z,w,h,n,c,rc=c){this.col(-w/2+1.5,w/2-1.5,n,2,z,1.1,h,c);this.box(0,h+2,z-1,w,2,5,c);const g=5;return this.add(new THREE.ConeGeometry(1,1,3),c,new THREE.Matrix4().makeScale(w*.58,w*.2,g).setPosition(0,h+4+w*.05,z-1))}
   deck(L,w,y,c='grey',t=1.6){return this.box(0,y-t,0,w,t,L,c)}
-  suspension(L,w,y,t1,t2,ht,tc,cc,o={}){this.deck(L,w,y);for(const s of[-1,1]){const x=s*(w/2-.6)
+  suspension(L,w,y,t1,t2,ht,tc,cc,o={}){this.dk=()=>y;this.way(i=>[y,-L/2+L*i],48,w,1.6,'grey');for(const s of[-1,1]){const x=s*(w/2-.6)
       for(const t of[t1,t2]){this.box(x,-12,t,o.tw||3,ht+12,o.td||4,tc);if(o.cap)this.box(x,ht,t,4,1.4,5,o.cap)}
       const sag=k=>{const m=(t1+t2)/2,q=(k-m)/((t2-t1)/2);return y+2+(ht-y-3)*q*q};this.curve(i=>[x,sag(t1+(t2-t1)*i),t1+(t2-t1)*i],14,o.cr||.45,cc)
       this.beam([x,ht-1,t1],[x,y,-L/2],o.cr||.45,cc);this.beam([x,ht-1,t2],[x,y,L/2],o.cr||.45,cc)
@@ -114,7 +114,7 @@ const parliament=k=>{const c='#f4e6c6',w='chalk',r='#a94a3d',g='#e6c169'
   k.cyl(0,78,0,2.4,2.8,5.4,w,8,{ghost:1}).cyl(0,83.4,0,3.3,2.8,.7,g,8,{ghost:1}).lathe(0,84,0,[[2.8,0],[1.5,2.6],[.8,6],[.14,12]],r,8);for(let i=0;i<8;i++)k.pin(3.2*Math.cos(i*.785),79,3.2*Math.sin(i*.785),.5,5,2.6,g)}
 
 const chainBridge=(k,L)=>{const t=101.3,h=L/2,dk=z=>9-6.4*(z/h)**2,D=i=>[dk(-h+L*i),-h+L*i],st='#ead7ae',s2='#dcc596',c='iron'
-  k.way(D,28,15,1.5,'#c9c0cf').box(0,-14,h-12,17,15.8,24,st).box(0,-14,12-h,17,15.8,24,st);for(const x of[-7.4,7.4])k.rail(D,28,x,2.3,'#f3ead6',{},-1.2)
+  k.dk=dk;k.way(D,28,15,1.5,'#c9c0cf').box(0,-14,h-12,17,15.8,24,st).box(0,-14,12-h,17,15.8,24,st);for(const x of[-7.4,7.4])k.rail(D,28,x,2.3,'#f3ead6',{},-1.2)
   const top=31.5,main=z=>dk(0)+1.6+(top-dk(0)-1.6)*(z/t)**2,side=u=>top+(dk(t+88)+1-top)*(1.3*u-.3*u*u)
   for(const e of S2){const z=e*t
     k.loft([[-18,[[-15,z],[-11.5,z-6.5],[11.5,z-6.5],[15,z],[11.5,z+6.5],[-11.5,z+6.5]]],[4,[[-14.4,z],[-11,z-6],[11,z-6],[14.4,z],[11,z+6],[-11,z+6]]]],s2).box(0,4,z,20,2.4,10,st)
@@ -125,13 +125,23 @@ const chainBridge=(k,L)=>{const t=101.3,h=L/2,dk=z=>9-6.4*(z/h)**2,D=i=>[dk(-h+L
       k.box(s*8.6,-10,e*(h-24),4,16.4,8,st).box(s*8.6,6.4,e*(h-24),4.5,.6,8.5,'chalk',{ghost:1}).at(s*8.6,7,e*(h-24),e>0?0:Math.PI,1.15,q=>q.lion('#d8c7a0'))}}
   for(const s of S2){const x=s*6.5;for(const o of[0,-1.5])k.bars(q=>{const z=-t+2*t*q;return[x,main(z)+o*Math.min(1,.3+Math.abs(z/t)),z]},18,.34,c,4);for(let i=1;i<34;i++){const z=-t+2*t*i/34;k.bar([x,dk(z),z],[x,main(z),z],.13,c,3)}}}
 
-const elisabethBridge=(k,L)=>{const t=L*.415,h=L/2,dk=z=>12-7.5*(z/h)**2,D=i=>[dk(-h+L*i),-h+L*i],w='#f7f8fb',top=47;k.way(D,20,27.5,1.2,'#c9c6d4');for(const s of S2)k.rail(D,20,s*13.75,2.4,w,{m:'metal'},-1.8).rail(D,20,s*10,.9,w,{m:'metal'})
+const elisabethBridge=(k,L)=>{const t=L*.415,h=L/2,dk=z=>12-7.5*(z/h)**2,D=i=>[dk(-h+L*i),-h+L*i],w='#f7f8fb',top=47;k.dk=dk;k.way(D,20,27.5,1.2,'#c9c6d4');for(const s of S2)k.rail(D,20,s*13.75,2.4,w,{m:'metal'},-1.8).rail(D,20,s*10,.9,w,{m:'metal'})
   for(const e of S2){const z=e*t;for(const s of S2)k.loft([[-14,sq(4.2,6.4,s*12.8,z)],[5,sq(3.4,5.2,s*12.6,z)],[48,sq(2.2,3.4,s*12,z)]],w,{m:'metal'}).box(s*12,48,z,2.8,1,4.2,w,{ghost:1,m:'metal'}).bar([s*12,top,z],[s*12.6,dk(h)+.6,e*h],.4,w,5,.4,{m:'metal'}).box(s*12.8,-14,z,8,15,11,'stone')
     k.loft([[40.5,sq(24,2.2,0,z)],[42,sq(24,2.6,0,z)],[45.5,sq(24,2.6,0,z)]],w,{m:'metal'}).box(0,dk(t)-3.6,z,25,2.4,3.4,w,{m:'metal'}).box(0,-14,e*(h-6),29,14+dk(h)-1.4,12,'stone')}
   const sag=z=>dk(0)+2.2+(top-dk(0)-2.2)*(z/t)**2;for(const s of S2){const X=z=>s*(12.6-.6*(z/t)**2);k.bars(q=>{const z=-t+2*t*q;return[X(z),sag(z),z]},24,.4,w,5,{m:'metal'});for(let i=1;i<36;i++){const z=-t+2*t*i/36;k.bar([s*12.6,dk(z),z],[X(z),sag(z),z],.13,w,3,.13,{m:'metal'})}
     for(let i=0;i<16;i++){const z=-h+L*(i+.5)/16;k.bar([s*13.4,dk(z),z],[s*13.4,dk(z)+8,z],.14,'steel',3).box(s*12.9,dk(z)+8,z,1.6,.25,.6,'steel',{ghost:1})}}}
 
-const libertyBridge=(k,L)=>{const c='#3f9d6b',O={m:'metal'},t=L*.26,h=L/2,dk=z=>10-4.6*(z/h)**2,D=i=>[dk(-h+L*i),-h+L*i],X=6.8;k.way(D,24,20,1.3,'#c6bfcf');for(const s of S2)k.rail(D,24,s*10,2.4,c,O,-1.2)
+// Margaret Bridge: two halves that meet at the island. Each has three flat arches of yellow iron on stone piers
+const margaretBridge=(k,L,knee)=>{const H=13,h=L/2,dk=()=>H,D=i=>[H,-h+L*i],y='#e9b93c',y2='#cf9c2c',W=13.4,n=12,O={m:'metal'};k.dk=dk;k.way(D,30,W*2,1.1,'#b9b4be');for(const s of S2)k.rail(D,30,s*W,1.15,'#cfd6c8',O).rail(D,30,s*W,1.5,y,O,-1.5)
+  if(knee)k.cyl(0,H-1.1,h,W+.3,W+.3,1.08,'#b9b4be',24)
+  for(let q=0;q<3;q++){const a=-h+L*q/3+4.5,b=-h+L*(q+1)/3-4.5,A=u=>H-1.5-6.6*(2*u-1)**2-.7,Z=u=>a+(b-a)*u
+    for(const x of[-12.6,-7.5,-2.5,2.5,7.5,12.6]){const l=[];for(let i=0;i<n;i++){const u=i/n,v=(i+1)/n,c=[[x,H-1.1,Z(u)],[x,H-1.1,Z(v)],[x,A(v),Z(v)],[x,A(u),Z(u)]];l.push(c,[...c].reverse())}k.quads(l,Math.abs(x)>12?y:y2,O)}
+    // upright ribs on the outside
+    for(const s of S2){for(let i=1;i<n;i++){const u=i/n;k.box(s*12.85,A(u),Z(u),.35,H-1.1-A(u),.35,y2,{ghost:1})}k.bars(u=>[s*12.8,A(u),Z(u)],n,.32,y2,4,O)}}
+  for(let i=0;i<=3;i++){const z=-h+L*i/3;k.loft([[-14,[[-19,z],[-14,z-5],[14,z-5],[19,z],[14,z+5],[-14,z+5]]],[4.6,[[-17.5,z],[-13.4,z-4.2],[13.4,z-4.2],[17.5,z],[13.4,z+4.2],[-13.4,z+4.2]]]],'#d8cdb6').box(0,4.6,z,28,H-5.8,6.6,'#e6dcc6')
+    for(const s of S2)k.box(s*14.2,4.6,z,2.6,H-2.2,4.4,'#e6dcc6').box(s*14.2,H+2.4,z,3.2,.5,5,'#d8cdb6',{ghost:1}).beam([s*14.2,H+2.9,z],[s*14.2,H+7.4,z],.13,'#4c5a55',5).ball(s*14.2,H+7.6,z,.42,'gold',6)}}
+
+const libertyBridge=(k,L)=>{const c='#3f9d6b',O={m:'metal'},t=L*.26,h=L/2,dk=z=>10-4.6*(z/h)**2,D=i=>[dk(-h+L*i),-h+L*i],X=6.8;k.dk=dk;k.way(D,24,20,1.3,'#c6bfcf');for(const s of S2)k.rail(D,24,s*10,2.4,c,O,-1.2)
   const top=z=>{const a=Math.abs(z);return a<t?dk(z)+4.2+20*(a/t)**2:dk(z)+3+21.2*Math.max(0,1-(a-t)/(h-t))**1.35},Z=[];for(let i=0;i<8;i++)Z.push(-h+(h-t)*i/8);for(let i=0;i<=18;i++)Z.push(-t+2*t*i/18);for(let i=1;i<=8;i++)Z.push(t+(h-t)*i/8)
   Z.forEach((z,i)=>{const y=dk(z),T=top(z),n=Z[i+1],up=(z<-t+1)||(z>0&&z<t-1);for(const s of S2){const x=s*X;k.bar([x,y-.6,z],[x,T,z],.3,c,4,.3,O);if(n!==undefined){k.bar([x,T,z],[x,top(n),n],.62,c,4,.62,O).bar([x,y-.8,z],[x,dk(n)-.8,n],.55,c,4,.55,O).bar([x,up?y:T,z],[x,up?top(n):dk(n),n],.28,c,3,.28,O);if(T-y>13)k.bar([x,up?(y+T)/2:(y+T)/2,z],[x,(dk(n)+top(n))/2,n],.2,c,3,.2,O)}}
     if(T-y>8.5)k.bar([-X,T,z],[X,T,z],.3,c,4,.3,O).bar([-X,T-2.6,z],[0,T,z],.2,c,3,.2,O).bar([X,T-2.6,z],[0,T,z],.2,c,3,.2,O)})
@@ -315,7 +325,7 @@ const westminster=k=>{const c='#e9d3a0',d='#dabf88',r='#6b7a8e',tw=(x,z,s,h,t)=>
   tw(44,22,9,44,9);tw(-40,20,8,40,8);tw(92,-2,8,38,8)
   const x=-128,z=-33;k.box(x,-6,z,22,91,22,c,{win:1,cw:7.4}).box(x,84,z,23,1.4,23,d,{ghost:1}).hip(x,85,z,21,21,6,r,5,5,{cap:1});for(const y of[22,54])k.box(x,y,z,22.8,1,22.8,d,{ghost:1});each4((a,b)=>k.loft([[-6,ngon(8,2.7,x+a*11,z+b*11,.39)],[92,ngon(8,2.5,x+a*11,z+b*11,.39)]],c,{win:1,cw:1.6}).loft([[92,ngon(8,2.9,x+a*11,z+b*11,.39)],[98.5,[[x+a*11,z+b*11]]]],d,{ghost:1}));k.bar([x,90,z],[x,118,z],.3,'steel',5,.12)}
 
-const towerBridge=(k,L)=>{const c='#ead9b4',d='#d3bd90',b='#58a7dd',w='#f1f6fa',r='#66758f',O={m:'metal'},h=L/2,t=41,q=134,dk=z=>9.4-Math.max(0,(Math.abs(z)-t)/(h-t))*5.4,D=(a,e)=>i=>[dk(a+(e-a)*i),a+(e-a)*i];k.way(D(-h,h),24,18,1.4,'#c5c0cd')
+const towerBridge=(k,L)=>{const c='#ead9b4',d='#d3bd90',b='#58a7dd',w='#f1f6fa',r='#66758f',O={m:'metal'},h=L/2,t=41,q=134,dk=z=>9.4-Math.max(0,(Math.abs(z)-t)/(h-t))*5.4,D=(a,e)=>i=>[dk(a+(e-a)*i),a+(e-a)*i];k.dk=dk;k.way(D(-h,h),24,18,1.4,'#c5c0cd')
   for(const s of S2){k.rail(D(-h,h),24,s*9,2.2,b,O,-1);for(const e of S2)k.quads([[[s*8.4,8.2,e*t],[s*8.4,8.2,0],[s*8.4,7,0],[s*8.4,2,e*31]]],b,O)}
   for(const e of S2){const z=e*t
     k.loft([[-18,[[-28,z],[-17,z-11],[17,z-11],[28,z],[17,z+11],[-17,z+11]]],[6.6,[[-27,z],[-16.5,z-10.5],[16.5,z-10.5],[27,z],[16.5,z+10.5],[-16.5,z+10.5]]]],'granite')
@@ -392,7 +402,7 @@ const oneWtc=k=>{const b=31.2,h=22.1*Math.SQRT2/Math.SQRT2,g='#a8cfe6',B=[[-b,b]
   for(let i=0;i<4;i++)k.bar([B[i][0],57,B[i][1]],[T[i][0],417,T[i][1]],.35,'#eef4f8',3).bar([B[i][0],57,B[i][1]],[T[(i+3)%4][0],417,T[(i+3)%4][1]],.35,'#eef4f8',3).bar([T[i][0],417,T[i][1]],[T[(i+1)%4][0],417,T[(i+1)%4][1]],.5,'#eef4f8',3);for(let q=0;q<4;q++)k.at(0,0,0,q*HP,1,()=>{for(let i=0;i<=20;i++)k.box(-30+i*3,8,b+.2,.35,48,.5,'#eef4f8',{ghost:1,m:'metal'});k.box(0,0,b+.2,18,14,.6,'glass',{ghost:1})})
   k.cyl(0,417,0,15,15,3,'steel',20,{ghost:1}).cyl(0,420,0,17.5,17.5,1.2,'#eef4f8',20,{ghost:1,m:'metal'}).cyl(0,427,0,13,13,1.2,'#eef4f8',20,{ghost:1,m:'metal'});for(let i=0;i<8;i++){const a=i*TAU/8;k.bar([15*Math.cos(a),420,15*Math.sin(a)],[1.4*Math.cos(a),462,1.4*Math.sin(a)],.22,'steel',3)}
   k.cyl(0,417,0,1.9,2.4,60,'#dfe7ee',8,{ghost:1,m:'metal'}).cyl(0,477,0,1.2,1.8,34,'#dfe7ee',8,{ghost:1,m:'metal'}).cone(0,511,0,1.1,30.3,'#eef4f8',6);for(let i=0;i<6;i++)k.cyl(0,440+i*13,0,2.8-.2*i,2.8-.2*i,1,'steel',8,{ghost:1})}
-const brooklyn=(k,L)=>{const c='#cdb48a',d='#bda276',t=243.15,h=L/2,s='#b99a78',O={m:'metal'},top=74,dk=z=>{const a=Math.abs(z);return a<t?33.5-5*(a/t)**2:28.5-9.5*(a-t)/(h-t)},D=i=>[dk(-h+L*i),-h+L*i];k.way(D,40,26,1.4,'#b8aeb4');for(const x of[-13,13])k.rail(D,40,x,3,s,O,-1.6);k.way(i=>[D(i)[0]+4.6,D(i)[1]],40,4.6,.5,'#d9b98c',{ghost:1})
+const brooklyn=(k,L)=>{const c='#cdb48a',d='#bda276',t=243.15,h=L/2,s='#b99a78',O={m:'metal'},top=74,dk=z=>{const a=Math.abs(z);return a<t?33.5-5*(a/t)**2:28.5-9.5*(a-t)/(h-t)},D=i=>[dk(-h+L*i),-h+L*i];k.dk=dk;k.way(D,40,26,1.4,'#b8aeb4');for(const x of[-13,13])k.rail(D,40,x,3,s,O,-1.6);k.way(i=>[D(i)[0]+4.6,D(i)[1]],40,4.6,.5,'#d9b98c',{ghost:1})
   for(const e of S2){const z=e*t;k.loft([[-22,sq(45,20,0,z)],[2,sq(43,18,0,z)],[27,sq(42,16.6,0,z)]],d).arch(0,27,z,40.6,46,14.4,2,10.3,35.5,c,{p:1,s:5}).box(0,62.6,z,42.4,1.2,16.2,d,{ghost:1}).box(0,73,z,43.4,1.8,17,d).box(0,74.8,z,41,1.6,14.6,c).box(0,26.6,z,43.4,1.2,18,d,{ghost:1})
     for(const f of S2)for(const x of[-19.4,0,19.4])k.box(x,27,z+f*7.6,3.4,45.8,2,c,{ghost:1});for(const f of S2)for(const x of[-10.15,10.15])k.box(x,61,z+f*7.4,2,2.8,1,d,{ghost:1})
     k.box(0,-14,e*(h-17),30,14+dk(h)-1.6,36,d,{win:1,cw:9})
@@ -414,15 +424,15 @@ const rockefeller=k=>{const c='#dfd3bd',t='#ece3d0',o={t:'#c9bda6'};k.box(0,-4,-
 export const MARKS=[
 // ---- Hungary. Positions and angles measured on OpenStreetMap ----
 ['Hungarian Parliament',47.50710,19.04593,278,75,parliament],
-['Chain Bridge',[47.49843,19.04110],[47.49958,19.04655],0,170,chainBridge],
+['Chain Bridge',[47.49848,19.04108],[47.49954,19.04657],0,170,chainBridge],
 ['Buda Castle',47.49600,19.03979,62,150,buda],
 ["Fisherman's Bastion",47.50225,19.03500,70,34,bastion],
 ['Matthias Church',47.50202,19.03427,252,34,matthias],
 ["St. Stephen's Basilica",47.50076,19.05394,260,48,stephens],
-['Elisabeth Bridge',[47.49011,19.04720],[47.49157,19.05132],0,190,elisabethBridge],
-['Liberty Bridge',[47.48483,19.05315],[47.48675,19.05664],0,170,libertyBridge],
-['Margaret Bridge',[47.51465,19.04003],[47.51476,19.04353],0,150,(k,L)=>{k.deck(L,24,10,'#ffd03a');for(let i=0;i<=3;i++)k.box(0,-10,-L/2+L*i/3,28,18,7,'stone');for(let i=0;i<3;i++)for(const s of[-1,1])k.curve(q=>[s*11,2+7*Math.sin(Math.PI*q),-L/2+L*(i+q)/3],8,.8,'#e8c34a')}],
-['Margaret Bridge, Pest side',[47.51476,19.04353],[47.51367,19.04700],0,150,(k,L)=>{k.deck(L,24,10,'#ffd03a');for(let i=0;i<=3;i++)k.box(0,-10,-L/2+L*i/3,28,18,7,'stone');for(let i=0;i<3;i++)for(const s of[-1,1])k.curve(q=>[s*11,2+7*Math.sin(Math.PI*q),-L/2+L*(i+q)/3],8,.8,'#e8c34a')}],
+['Elisabeth Bridge',[47.49017,19.04716],[47.49165,19.05126],0,190,elisabethBridge],
+['Liberty Bridge',[47.48482,19.05316],[47.48667,19.05674],0,170,libertyBridge],
+['Margaret Bridge',[47.51465,19.04003],[47.51472,19.04347],0,150,(k,L)=>margaretBridge(k,L,1)],
+['Margaret Bridge, Pest side',[47.51472,19.04347],[47.51354,19.04691],0,150,(k,L)=>margaretBridge(k,L,0)],
 ['Citadel Liberty Statue',47.48676,19.04800,60,20,libertyStatue],
 ['Citadella',47.48699,19.04626,60,20,k=>{k.box(0,-8,0,150,22,30,'stone');for(const s of[-1,1])k.cyl(s*75,-8,0,24,26,22,'stone',16)}],
 ["Heroes' Square",47.51512,19.07813,226,36,heroes],
@@ -477,7 +487,7 @@ export const MARKS=[
 ['Eiffel Tower',48.85837,2.29448,135,66,eiffel],
 ['Arc de Triomphe',48.87379,2.29503,117,30,arcTriomphe],
 ['Big Ben',51.50073,-.12463,90,12,bigBen],
-['Tower Bridge',[51.50400,-.07602],[51.50690,-.07478],0,150,towerBridge],
+['Tower Bridge',[51.50405,-0.07635],[51.50685,-0.07446],0,150,towerBridge],
 ['London Eye',51.50330,-.11954,270,72,londonEye],
 ['Statue of Liberty',40.68925,-74.04450,135,48,ladyLiberty],
 ['Empire State Building',40.74844,-73.98566,30,58,empire],
@@ -524,8 +534,10 @@ export const MARKS=[
 ['Chichen Itza',20.68285,-88.56866,17,35,k=>{for(let i=0;i<9;i++)k.box(0,i*2.6,0,55-i*4.6,2.6,55-i*4.6,i%2?'sand':'stone');k.box(0,23.4,0,13,6.4,13,'cream');for(const[x,z,r]of[[0,1,0],[0,-1,0],[1,0,1],[-1,0,1]])k.beam([x*28,0,z*28],[x*8,24,z*8],3,'cream',4)}],
 ['Moai of Ahu Tongariki',-27.1258,-109.2769,300,50,k=>{k.box(0,-1,0,95,3,10,'dark');for(let i=0;i<15;i++){const h=5+(i*7%5),x=-42+i*6;k.box(x,2,0,3.2,h,2.6,'#8f83a6',{ghost:1}).box(x,2+h,.3,2.8,3.4,3,'#a094b8',{ghost:1}).box(x,3+h,2,.8,1.8,.8,'#a094b8',{ghost:1})}}],
 ]
+// how high the middle of the deck is above the water, in metres
+const CLEAR={'Chain Bridge':13,'Elisabeth Bridge':15,'Liberty Bridge':14,'Margaret Bridge':14,'Margaret Bridge, Pest side':14,'Tower Bridge':10,'Brooklyn Bridge':42,'Golden Gate Bridge':70}
 export const markInfo=MARKS.map(m=>{if(!Array.isArray(m[1]))return{name:m[0],lat:m[1],lon:m[2],face:m[3],clear:m[4],make:m[5],L:0}
   const[a,b]=[m[1],m[2]],la=(a[0]+b[0])/2,c=Math.cos(la*Math.PI/180),N=(b[0]-a[0])*111195,E=(b[1]-a[1])*111195*c
-  return{name:m[0],lat:la,lon:(a[1]+b[1])/2,face:Math.atan2(E,N)*180/Math.PI,clear:m[4],make:m[5],L:Math.hypot(N,E),ends:[a,b]}})
+  return{name:m[0],lat:la,lon:(a[1]+b[1])/2,face:Math.atan2(E,N)*180/Math.PI,clear:m[4],make:m[5],L:Math.hypot(N,E),ends:[a,b],clearance:CLEAR[m[0]]||0}})
 export function buildMark(m){const k=new Kit();m.make(k,m.L,m);const g=new THREE.BufferGeometry()
-  g.setAttribute('position',new THREE.Float32BufferAttribute(k.p,3));g.setAttribute('normal',new THREE.BufferAttribute(Int8Array.from(k.n),4,true));g.setAttribute('col',new THREE.BufferAttribute(Uint8Array.from(k.c),4,true));g.setAttribute('aux',new THREE.Float32BufferAttribute(k.a,3));g.setIndex(k.i);g.computeBoundingSphere();return{geo:g,solid:k.solid}}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(k.p,3));g.setAttribute('normal',new THREE.BufferAttribute(Int8Array.from(k.n),4,true));g.setAttribute('col',new THREE.BufferAttribute(Uint8Array.from(k.c),4,true));g.setAttribute('aux',new THREE.Float32BufferAttribute(k.a,3));g.setIndex(k.i);g.computeBoundingSphere();return{geo:g,solid:k.solid,dk:k.dk}}

@@ -285,13 +285,14 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
 
   // roads: soft shadow for bridges, edges, fills, markings
   const cls=f=>{const c=f.p.class;return ROAD[c]?c:c==='minor_construction'||c==='bridge'||c==='pier'?null:c&&c.startsWith('mini')?'minor':null}
-  const own=f=>z>=12&&f.L&&f.g.some(r=>{const q=r[r.length>>1],a=r[0],b=r[r.length-1],w=2**vz;return atMark((vx+q.x/4096)/w,(vy+q.y/4096)/w,1)||atMark((vx+(a.x+b.x)/8192)/w,(vy+(a.y+b.y)/8192)/w,1)})
+  const own=f=>z>=12&&(f.L||f.p.brunnel==='bridge')&&f.g.some(r=>{const q=r[r.length>>1],a=r[0],b=r[r.length-1],w=2**vz;return atMark((vx+q.x/4096)/w,(vy+q.y/4096)/w,1)||atMark((vx+(a.x+b.x)/8192)/w,(vy+(a.y+b.y)/8192)/w,1)})
   const over=z>=15,deck=f=>f.L*C*Math.cos(lat)/2**vz/4096>=14
   const plaza=group('transportation',()=>1,f=>f.t===3).get(1);if(plaza&&z>=14){g.fillStyle='#f3e6d2';g.fill(plaza)}
   const key=f=>{const c=cls(f);return c&&f.p.w?c+':'+Math.round(f.p.w*2)/2+':'+(f.p.nos?1:0)+':'+(f.p.surf||0)+':'+(/^(tertiary|secondary|primary|trunk|motorway|minor)$/.test(c)?(f.p.lanes||0)+(f.p.oneway?'o':''):''):c}
   const rd=group('transportation',key,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!(over&&deck(f))&&!own(f)&&z>=ROAD[cls(f)]?.[4])
   const cof=k=>k.split(':')[0],KO=ORDER.flatMap(c=>[...rd.keys()].filter(k=>cof(k)===c)),wd=k=>{const[c,w]=k.split(':'),r=ROAD[c];return Math.max((w?+w:r[0]*1.1)/mpp,r[1]*(z<9?.75:1))},SF=['','#a08aa0','#cdb48c','#c8b4c8'],fc=k=>SF[+k.split(':')[3]||0]||rc(cof(k)),side=k=>/^(minor|tertiary|secondary|primary)$/.test(cof(k))&&k.split(':')[2]!=='1'&&(cof(k)!=='primary'||k.includes(':'))
-  if(over){const br=group('transportation',key,f=>f.t===2&&deck(f));g.lineCap='butt';g.strokeStyle='#28306044';for(const[c,p]of br){g.lineWidth=wd(c)*1.2;g.stroke(p)}}
+  if(over){const br=group('transportation',key,f=>f.t===2&&deck(f));g.save();if(wa){const q=new Path2D();q.rect(-99,-99,S+198,S+198);q.addPath(wa);g.clip(q,'evenodd')} // never on water: with another colour the realistic look takes it for a street
+    g.lineCap='butt';g.strokeStyle='#28306044';for(const[c,p]of br){g.lineWidth=wd(c)*1.2;g.stroke(p)}g.restore()}
   g.lineCap='round';const town=z>=17&&(T.building||[]).length>25
   if(town)for(const k of KO)if(cof(k)==='path'){const p=rd.get(k),w=k.includes(':')?+k.split(':')[1]:2.2;g.strokeStyle='#cbb9ae';g.lineWidth=(w+.3)/mpp;g.stroke(p);g.strokeStyle='#eee0d3';g.lineWidth=w/mpp;g.stroke(p)}
   if(town){for(const c of KO)if(side(c)){g.strokeStyle='#cbb9ae';g.lineWidth=wd(c)+3.7/mpp;g.stroke(rd.get(c));g.strokeStyle='#eee0d3';g.lineWidth=wd(c)+3.4/mpp;g.stroke(rd.get(c))}
@@ -396,7 +397,7 @@ const nets=new LRU(60),netOf=(x,y)=>nets.get(x+'/'+y,()=>(async()=>{const r=awai
 const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o}
 // the plan of all bridges and ramps in one square. detail() and roads() use the same one
 const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
-  return planSpans({mk,wide:rwd,known:c=>ROAD[c],load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(heights(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
+  return planSpans({mk,wide:rwd,known:c=>ROAD[c],marks:marks.flatMap((m,i)=>{if(!m[6])return[];const u=(m[0]*n-x)*4096,v=(m[1]*n-y)*4096,r=(m[4]+300)/mk;return u<-r||v<-r||u>4096+r||v>4096+r?[]:[{i,x:u,y:v,ux:Math.sin(m[5]),uy:-Math.cos(m[5]),h:m[4]-12,w:m[3],clear:m[7]}]}),load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(heights(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
 // usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
 const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
 // churches, palaces and public houses: tall arched windows, no shops and no flower boxes
@@ -647,7 +648,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   for(const f of T.transportation||[]){if(!(f.L>0)||!ROAD[f.p.class])continue
     for(const g of f.g){let L=0;const d=[0];for(let i=1;i<g.length;i++)d.push(L+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y)*mk)
       if(L<5)continue
-      const mid=g[g.length>>1];if(near((g[0].x+g[g.length-1].x)/2,(g[0].y+g[g.length-1].y)/2)||near(mid.x,mid.y))continue
+      const mid=g[g.length>>1],model=near((g[0].x+g[g.length-1].x)/2,(g[0].y+g[g.length-1].y)/2)||near(mid.x,mid.y);if(model&&!SPN.mk.length)continue // a hand-built bridge stands here. Only the land under it is cut away
       const a1=g[g.length-1],topAt=SPN.top(f,g);if(!topAt)continue // it belongs to the square next door
       const w=rwd(f)*.55+.6,c=hex(ASPH[f.p.class]||ROAD[f.p.class][2]),edge=c.map(v=>v*.62),jit=(bi++%7)*.02
       // resample long pieces so they follow the curve
@@ -656,6 +657,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
       let prev=null;idx=big9[blk(Math.max(0,Math.min(4095,mid.x)),Math.max(0,Math.min(4095,mid.y)))]
       for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
         const[px,py]=pts[i],q=w/mk,lx=px+dy*q,ly=py-dx*q,rx=px-dy*q,ry=py+dx*q,t=top[i],u=t-1.1-Math.max(0,Math.min(beam,(t-gh(px,py)-10)*.06)) // left, right, and a thicker beam high above a valley
+        if(model){if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2))decks.push(prev.px,prev.py,prev.t-.4,px,py,t-.4,w);prev={px,py,t};continue}
         const s=[V(lx,ly,t,0,0,1,c,0,8,0),V(rx,ry,t,0,0,1,c,0,8,0),V(lx,ly,t+.5,dy,dx,.3,edge,0,8,0),V(lx,ly,u,dy,dx,0,edge,0,8,0),V(rx,ry,t+.5,-dy,-dx,.3,edge,0,8,0),V(rx,ry,u,-dy,-dx,0,edge,0,8,0),V(lx,ly,u,0,0,-1,edge,0,8,0),V(rx,ry,u,0,0,-1,edge,0,8,0)]
         if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){decks.push(prev.px,prev.py,prev.t-.12,px,py,t-.12,w);const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7])
           solids.push({r:[[ex(prev.lx),ny(prev.ly),ex(prev.rx),ny(prev.ry),ex(rx),ny(ry),ex(lx),ny(ly)]],b:Math.min(u,prev.u),t:(t+prev.t)/2,deck:1})}
@@ -749,7 +751,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   const sol={span,GR,rf:sf,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
   // join the lists, remember where each block starts and how far it reaches
   const lists=[...big9,...fine],total=lists.reduce((s,l)=>s+l.length,0),ix=new Uint32Array(total),parts=[];let at0=0;lists.forEach((l,i)=>{if(!l.length)return;ix.set(l,at0);let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const v of l)for(let k=0;k<3;k++){const p=pos[v*3+k];if(p<a[k])a[k]=p;if(p>b[k])b[k]=p}const c=a.map((v,k)=>(v+b[k])/2);parts.push([at0,l.length,...c,Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]),i>=BB*BB?1:0]);at0+=l.length})
-  const res={tallN,decks:Float32Array.from(decks),lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
+  const res={tallN,bends:SPN.mk,decks:Float32Array.from(decks),lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
   return[res,[res.decks.buffer,res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 /* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
@@ -767,7 +769,7 @@ async function roads({x,y}){
   // how built-up each corner of the tile is
   const TG=20,town=new Float32Array(TG*TG);for(const f of T.building||[]){const i=Math.floor((f.x0+f.x1)/8192*TG),j=Math.floor((f.y0+f.y1)/8192*TG);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(i+a>=0&&j+b>=0&&i+a<TG&&j+b<TG)town[(j+b)*TG+i+a]+=1}
   const townAt=(px,py)=>town[Math.max(0,Math.min(TG-1,Math.floor(py/4096*TG)))*TG+Math.max(0,Math.min(TG-1,Math.floor(px/4096*TG)))]
-  const SPN=await bridges(x,y,mk),use=[];for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c];if(f.t!==2||k===undefined||f.p.brunnel==='tunnel')continue;for(const g of f.g)if(g.length>1)use.push({f,g,c,k,half:rwd(f)*.55,deck:SPN.has(f,g),lost:f.L*mk>=14})}
+  const SPN=await bridges(x,y,mk),use=[];for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c];if(f.t!==2||k===undefined||f.p.brunnel==='tunnel')continue;for(const g of f.g)if(g.length>1&&(f.L||f.p.brunnel!=='bridge'||!atMark((x+g[g.length>>1].x/4096)/16384,(y+g[g.length>>1].y/4096)/16384,1)))use.push({f,g,c,k,half:rwd(f)*.55,deck:SPN.has(f,g),lost:f.L*mk>=14})}
   // junctions: points where more than two road ends meet. The markings stop there
   const deg=new Map();for(const o of use)if(o.k>1)o.g.forEach((q,i)=>{const id=Math.round(q.x)*9000+Math.round(q.y);let a=deg.get(id);if(!a)deg.set(id,a=[]);a.push([o.k,o.half,i&&i<o.g.length-1?2:1])})
   const RP=[],RO=[0],RM=[],spots=[]
@@ -793,9 +795,9 @@ async function roads({x,y}){
       if(!deck&&lf<.05&&k>1&&k<6&&e>.99&&s>14&&L-s>14)spots.push([px,py,dx,dy,half,k,tw,hash(Math.round(px),Math.round(py))])}
     flush()}
   // tracks: every tram line and railway track in its own place. kind 3 lies in the street, kind 4 on gravel
-  const TK=[];for(const f of T.transportation||[]){const rail=f.p.class==='rail';if(f.t!==2||!rail&&f.p.class!=='transit'||f.p.brunnel==='tunnel'||f.L*mk>=14)continue;const W=rail?1.9:1.2
-    for(const g of f.g){let s=0,pv=null;for(let i=0;i<g.length;i++){const a=g[Math.max(0,i-1)],c2=g[Math.min(g.length-1,i+1)],l=Math.hypot(c2.x-a.x,c2.y-a.y)||1,dx=(c2.x-a.x)/l,dy=(c2.y-a.y)/l,q=g[i],nx=g[i+1],seg=nx?Math.hypot(nx.x-q.x,nx.y-q.y)*mk:0,m=Math.max(1,Math.ceil(seg/8));for(let j=0;j<(nx?m:1);j++){const px=nx?q.x+(nx.x-q.x)*j/m:q.x,py=nx?q.y+(nx.y-q.y)*j/m:q.y;if(px<-24||py<-24||px>4120||py>4120){pv=null;continue}
-      const lf=SPN.lift(f,px,py),S=s+seg*j/m,p1=[px+dy*W/mk,py-dx*W/mk],p2=[px-dy*W/mk,py+dx*W/mk],h=rail?gh(px,py)+.12+lf:0,v=[V(...p1,rail?h:gh(...p1)+lf,-W,S,W,rail?4:3,1,1,2,0),V(...p2,rail?h:gh(...p2)+lf,W,S,W,rail?4:3,1,1,2,0)];if(pv)TK.push(pv[0],pv[1],v[1],pv[0],v[1],v[0]);pv=v}s+=seg}}}
+  const TK=[];for(const f of T.transportation||[]){const rail=f.p.class==='rail';if(f.t!==2||!rail&&f.p.class!=='transit'||f.p.brunnel==='tunnel'||rail&&f.L*mk>=14)continue;const W=rail?1.9:1.2
+    for(const g of f.g){const dk=f.L*mk>=14?SPN.top(f,g):null;if(f.L*mk>=14&&!dk)continue;let s=0,pv=null;for(let i=0;i<g.length;i++){const a=g[Math.max(0,i-1)],c2=g[Math.min(g.length-1,i+1)],l=Math.hypot(c2.x-a.x,c2.y-a.y)||1,dx=(c2.x-a.x)/l,dy=(c2.y-a.y)/l,q=g[i],nx=g[i+1],seg=nx?Math.hypot(nx.x-q.x,nx.y-q.y)*mk:0,m=Math.max(1,Math.ceil(seg/8));for(let j=0;j<(nx?m:1);j++){const px=nx?q.x+(nx.x-q.x)*j/m:q.x,py=nx?q.y+(nx.y-q.y)*j/m:q.y;if(px<-24||py<-24||px>4120||py>4120){pv=null;continue}
+      const lf=SPN.lift(f,px,py),S=s+seg*j/m,p1=[px+dy*W/mk,py-dx*W/mk],p2=[px-dy*W/mk,py+dx*W/mk],h=rail?gh(px,py)+.12+lf:dk?dk(px,py,S)+.03:0,v=[V(...p1,h||gh(...p1)+lf,-W,S,W,rail?4:3,1,1,2,0),V(...p2,h||gh(...p2)+lf,W,S,W,rail?4:3,1,1,2,0)];if(pv)TK.push(pv[0],pv[1],v[1],pv[0],v[1],v[0]);pv=v}s+=seg}}}
   // zebra crossings at their real spots
   for(const[px,py,an,w]of T.cross||[]){const dx=Math.cos(an),dy=Math.sin(an),H2=w/2,at=(u,s)=>[px-dy*u/mk+dx*s/mk,py+dx*u/mk+dy*s/mk],v=[[-H2,-1.7],[H2,-1.7],[H2,1.7],[-H2,1.7]].map(([u,s])=>{const q=at(u,s);return V(...q,gh(...q),u,s,H2,2,1,1,2,0)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
   // lane arrows, where the map knows them (docs/arrows, made by tools/arrows.mjs)

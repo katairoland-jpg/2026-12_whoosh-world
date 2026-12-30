@@ -1,5 +1,7 @@
 import {makeComic} from './comic.js'
 import {MEM,startMemory} from './memory.js'
+import {PIC} from './quality.js'
+import {makePace} from './pace.js'
 import PAINT from '../data/colours.json'
 import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
 import{makePlay}from'./play.js'
@@ -930,15 +932,10 @@ const fmtSpeed=v=>{const k=v*3.6;return k<1000?Math.round(k)+' km/h':k<36000?num
 function hud(){$('#spd').textContent=fmtSpeed(S.speed);const h=Math.max(0,S.alt-S.gnd)/EX;carBtn();if(DR.on){const q=DR.road;$('#alt').textContent=DR.rev?_L('Reverse','Tolatás'):q&&q.q<.5?'':_L('Off the road','Terepen')}else $('#alt').textContent=S.ground?(S.speed>6?_L('Running','Futás'):S.speed>.6?_L('Walking','Séta'):_L('Standing','Állsz')):h<1000?Math.round(h)+_L(' m up',' m magasan'):dec(h/1000,h<1e4?1:0)+_L(' km up',' km magasan')
   const l=$('#lap');l.hidden=!S.globe;if(S.globe)$('#lapB').style.width=clamp(S.lap/(2*Math.PI)*100,0,100)+'%';if(mode==='seek')PL.hintText();if(online)$('#net').hidden=true;else if(fails>6&&S.alt<60000)$('#net').hidden=false}
 
-/* ===== quality ladder: step down only if that really makes the game faster, never below a sharp picture ===== */
-const LAD=[[1,1,1,1],[.88,.75,1,1],[.78,.55,.85,.92],[.68,.4,.7,.86],[.5,.28,.55,.8]],AD={l:0,trial:0,was:0,hold:0,ok:0}
-function setQ(l){AD.l=clamp(l,0,LAD.length-1);const[a,b,c,k]=LAD[AD.l],top=Math.min(devicePixelRatio||1,G.dpr);dpr=Math.max(Math.min(1,top),top*a);treeQ=b;QL.det=c;QL.k=k;if(Math.abs(ren.getPixelRatio()-dpr)>.03){ren.setPixelRatio(dpr);if(!frame.skip)draw()}}
-function adapt(f){const now=performance.now();if(want.length>12||now<6000)return
-  if(DR.on&&f<48&&now>AD.hold&&DR.q!==0){DR.q=(DR.q??2)-1;DR.setQ(DR.q);AD.hold=now+6000;return}
-  if(night.ready()&&NQ>0&&f<51&&now>AD.hold&&!AD.trial){NQ--;AD.hold=now+5000;return} // at night the extras go first, the sharp picture stays
-  if(AD.trial){AD.trial=0;if(f<AD.was*1.08){setQ(AD.l-1);AD.hold=now+60000}return} // no gain: the browser itself caps the rate
-  if(f<50&&AD.l<LAD.length-1&&now>AD.hold){AD.trial=1;AD.was=f;setQ(AD.l+1);AD.ok=0}
-  else if(f>57&&AD.l>0&&++AD.ok>9){AD.ok=0;AD.hold=now+8000;setQ(AD.l-1)}}
+/* ===== quality ladder and pace: the rules are in pace.js ===== */
+const PACE=makePace({phone:LOW,mem:LOW?MEM.lv:undefined,pick:PIC.pick,loading:()=>want.length,
+  apply([a,b,c,k]){const top=Math.min(devicePixelRatio||1,G.dpr);dpr=Math.max(Math.min(1,top),top*a);treeQ=b;QL.det=c;QL.k=k;if(Math.abs(ren.getPixelRatio()-dpr)>.03){ren.setPixelRatio(dpr);if(!frame.skip)draw()}},
+  drive:{on:()=>DR.on,get q(){return DR.q??2},down(){DR.q=(DR.q??2)-1;DR.setQ(DR.q)}},night:{on:()=>night.ready(),get q(){return NQ},down(){NQ--}}}),AD=PACE.AD,setQ=PACE.set
 /* ===== main loop ===== */
 ren.autoClear=false
 // the night extras: 2 glow and mirror, 1 glow only, 0 none. Slow devices step down by themselves
@@ -957,7 +954,7 @@ export function frame(now,fixed){const raw=clamp((now-last)/1000,.001,.05);if(!f
   if(frames%3===0){stream(now)}if(frames%12===1){details(now)}if(frames%9===2)landmarks(now);if(frames%9===5)FL.tick(now,camPos,camAlt,U.uSpace.value);MIR.pick(shown,camPos,camLook,U.uUp.value,Math.max(0,camAlt-S.gnd),now);if(now-RK.at>420){RK.at=now;rinkScan(now)}
   place(now,dt);aimDraw(now);rinkDraw();hallTick(now);if(!frame.skip)draw()
   DS.tick(now,dt,lookFree());if(frames%2)labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(frames%4<2)mapInfo()}aimCard();const gm=(mode==='fly'||mode==='seek')&&(S.globe||S.g>.3)&&!MP.big;document.body.classList.toggle('globe',gm);if(gm)worldMap();else trail=[]}
-  if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;adapt(f);S.fps=f}}}
-const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);frame(n)} // ask for the next frame first: one error must never stop the game
+  if(!fixed){acc+=raw;fr++;if(acc>1.2){const f=fr/acc;acc=fr=0;PACE.tick(f);S.fps=f}}}
+const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);if(!PACE.skip(n))frame(n)} // ask for the next frame first: one error must never stop the game
 connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}if(MEM.crashed)setTimeout(()=>toast(_L('Your phone ran out of memory. The game is lighter now','A telefonod memóriája megtelt. A játék most kevesebbet használ'),6500),900);document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
-if(Q.has('debug')||Q.has('manual'))window.W={MEM,G,get roomK(){return roomK},get trip(){return trip},tripSafe,SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}
+if(Q.has('debug')||Q.has('manual'))window.W={MEM,PIC,PACE,G,get roomK(){return roomK},get trip(){return trip},tripSafe,SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,toggleGlobe,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

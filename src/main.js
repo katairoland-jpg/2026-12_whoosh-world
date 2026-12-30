@@ -524,13 +524,15 @@ function perchStep(dt){const o=S.perch;o.t+=dt;const s=Math.min(1,o.t/o.T),b=o.f
 // one broken number must never stay in the smooth values, or the picture is black until the next start
 function heal(){for(const k of['fx','fy','yaw','up'])if(!Number.isFinite(In[k]))In[k]=0;if(!Number.isFinite(S.pitch))S.pitch=-.1;if(![...S.v,S.speed].every(Number.isFinite)){S.v=[0,0,0];S.speed=0}if(!Number.isFinite(S.yr))S.yr=0;if(!Number.isFinite(S.alt))S.alt=(Number.isFinite(S.gnd)?S.gnd:0)+300;if(![...S.p,...S.f].every(Number.isFinite)){const g=heal.g||[47.5,19.04];S.auto=S.perch=null;setPlace(g[0],g[1],S.alt,0)}else heal.g=[S.lat/DEG,S.lon/DEG]
   if(!Number.isFinite(fov))fov=62;if(!Number.isFinite(camD))camD=7;if(!Number.isFinite(bank))bank=0;if(!Number.isFinite(push))push=0;if(!Number.isFinite(lastV))lastV=0;if(!Number.isFinite(vlag))vlag=0;if(!Number.isFinite(eyeH))eyeH=1.35;if(!Number.isFinite(S.kick))S.kick=0;if(!Number.isFinite(MP.zz))MP.zz=undefined;if(![LK.x,LK.y].every(Number.isFinite))LK.x=LK.y=0;if(PO.f&&!PO.f.every(Number.isFinite))Object.assign(PO,{f:null,alt:null,vz:0});if(!Number.isFinite(PO.vz))PO.vz=0}
-function step(dt){
+// at 30 pictures a second the car and everything near the ground still move in steps of a sixtieth: same bends, same jumps, same walls
+function step(dt){const n=DR.on||S.alt-S.gnd<60?clamp(Math.round(dt*60),1,3):1;for(let i=0;i<n;i++)step1(dt/n)}
+function step1(dt){
   if(mode==='show')return
   S.view=realm!=='world'||frame.view?frame.view||0:S.gear===0&&!S.ground&&!S.globe?2:1 // travelling you only see the world; at a stroll the small body fits between houses and trees
   glide(dt)
-  if(DR.on){const k=c=>K[c]?1:0,kt=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),ks=k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft'),py=(dt>.034?2:1);
+  if(DR.on){const k=c=>K[c]?1:0,kt=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),ks=k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft');
     // keys only know all or nothing: turn them into a soft stick. A tap is a small correction, holding turns more, and only the handbrake gives full lock at speed
-    {const s=Math.abs(DR.v),lim=k('Space')?1:mixK(1,.62,smooth(7,34,s)),to=ks*lim,c=DR.kst||0,back=!ks||c*ks<0,rate=(back?mixK(6,4,smooth(5,30,s)):mixK(3,1.15,smooth(3,30,s))*(k('Space')?1.8:1))*dt;DR.kst=c+clamp(to-c,-rate,rate)}for(let i=0;i<py;i++)DR.step(dt/py,{thr:clamp(kt+In.fy,-1,1),steer:clamp(DR.kst+In.fx,-1,1),key:!!kt,fast:k('ShiftLeft')||k('ShiftRight'),hand:!!k('Space')});In.jump=false;return}
+    {const s=Math.abs(DR.v),lim=k('Space')?1:mixK(1,.62,smooth(7,34,s)),to=ks*lim,c=DR.kst||0,back=!ks||c*ks<0,rate=(back?mixK(6,4,smooth(5,30,s)):mixK(3,1.15,smooth(3,30,s))*(k('Space')?1.8:1))*dt;DR.kst=c+clamp(to-c,-rate,rate)}DR.step(dt,{thr:clamp(kt+In.fy,-1,1),steer:clamp(DR.kst+In.fx,-1,1),key:!!kt,fast:k('ShiftLeft')||k('ShiftRight'),hand:!!k('Space')});In.jump=false;return}
   if(S.perch){perchStep(dt);return}
   S.indoor=!!(hall&&hall.mesh&&insideHall(hall,S.indoor?.5:-.8)) // indoors a wall is just a wall
   if(S.auto){autopilot(dt);return}
@@ -662,7 +664,7 @@ function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>
   if(FLW){const q=U.uSea.value;FLW.step(now,c,shown.map(n=>n.mesh).concat(pieces.map(o=>o.mesh)),RU.uReal.value>.5&&mode==='fly'&&!S.globe&&camAlt-S.gnd<90&&S.speed<75&&QL.det>.45,DR.on,Math.max(0,1-.75*q.x-q.z),Math.max(.45,treeQ),q.z)}
   FL.place(c);DR.place(now,dt,c,basisOf(S.lat,S.lon));life.dense(RU.uReal.value>.5&&QL.det>.6);
   const ca=1-smooth(14000,30000,camAlt);clouds.visible=ca>0;let puffy=0
-  if(ca>0){if(now-cloudAt>400){cloudAt=now;cloudCells()}CLD.CU.uCt.value.set(...SKY.tint);if(frames%2||!clouds.geometry.instanceCount)CLD.fill(cloudList,c,up,ca*(1-.9*smooth(.15,.8,SKY.W.fog*(1-SKY.W.rain)*(1-SKY.W.snow))),SKY.grey);for(const q of cloudList){const x=q.c[0]-c[0],y=q.c[1]-c[1],z=q.c[2]-c[2],d=Math.hypot(x,y,z);if(d>q.s)break;const v=x*up[0]+y*up[1]+z*up[2],hd=Math.sqrt(Math.max(0,d*d-v*v));puffy=Math.max(puffy,1-Math.hypot(hd/(q.s*.60),v/(q.s*.30)))}}
+  if(ca>0){if(now-cloudAt>400){cloudAt=now;cloudCells()}CLD.CU.uCt.value.set(...SKY.tint);if(frames%2||dt>.025||!clouds.geometry.instanceCount)CLD.fill(cloudList,c,up,ca*(1-.9*smooth(.15,.8,SKY.W.fog*(1-SKY.W.rain)*(1-SKY.W.snow))),SKY.grey);for(const q of cloudList){const x=q.c[0]-c[0],y=q.c[1]-c[1],z=q.c[2]-c[2],d=Math.hypot(x,y,z);if(d>q.s)break;const v=x*up[0]+y*up[1]+z*up[2],hd=Math.sqrt(Math.max(0,d*d-v*v));puffy=Math.max(puffy,1-Math.hypot(hd/(q.s*.60),v/(q.s*.30)))}}
   if(puffy>0)$('#white').style.background=`rgb(${SKY.cloud.map(v=>Math.min(255,v*255)|0)})`;$('#white').style.opacity=clamp(puffy*2.2,0,.88)
   shell.material.uniforms.al.value=smooth(24000,70000,camAlt);shell.visible=camAlt>24000&&!CM.on;shell.position.copy(neg);core.position.copy(neg);core.visible=camAlt>1500;caps.forEach(m=>{m.position.copy(neg);m.visible=Math.abs(camLL[0])>.9||camAlt>2e5})
   const show=mode!=='show'&&mode!=='quiz'&&!DR.on&&!(mode==='menu'&&VW<VH);hero.root.visible=show&&!inView()&&realm!=='world';first.root.visible=show&&inView()&&realm!=='world';U.uClr.value.set(...(inView()?[.03,.075]:[.22,.36]));blobSh.visible=false;streaks.visible=false

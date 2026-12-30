@@ -4,6 +4,7 @@ import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
 import{makePlay}from'./play.js'
 import{PD}from'./store.js'
 import{makeUnlock}from'./unlock.js'
+import{makeReport,device}from'./report.js'
 import{makeSky,TIMES,WNAMES,SEASONS,seasonOf}from'./sky.js'
 import{makeLife}from'./life.js'
 import{photoOf,COURSES,makeRace}from'./guide.js'
@@ -442,8 +443,8 @@ const blobSh=new THREE.Mesh(new THREE.CircleGeometry(.5,20).rotateX(-Math.PI/2),
 const K={},In={fx:0,fy:0,yaw:0,up:0,boost:false,jump:false,down:false};let mode='menu',drag=null
 // two worlds: 'world' is the real-looking one to travel in, 'learn' the bright cartoon one with the games
 let realm='world';const isReal=()=>realm==='world'&&mode!=='show'&&!CM.on&&UN.open // the real look has to be earned, area by area
-const PANELS=['#help','#find','#rinks','#skyP','#pop','#clue','#finds','#chP','#chC','#arP','#alP']
-const typing=()=>/INPUT/.test(document.activeElement?.tagName)
+const PANELS=['#help','#find','#rinks','#skyP','#pop','#clue','#finds','#chP','#chC','#arP','#alP','#repP']
+const typing=()=>/INPUT|TEXTAREA/.test(document.activeElement?.tagName)
 addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeElement.blur();return}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)&&mode!=='menu')e.preventDefault();if(e.repeat)return;K[e.code]=1
   if(mode==='menu'){if(e.code==='Escape'&&document.body.dataset.page==='hub')home();return}if(mode==='quiz'){if(/^Digit[1-4]$/.test(e.code))$('#qO').children[+e.code[5]-1]?.click();if(e.code==='Enter'&&!$('#qA').hidden)PL.qNext();return}
@@ -900,6 +901,12 @@ const UN=makeUnlock({$,toast,MP,countries,countryAt,PL:()=>PL,lv:()=>PL.lv,realm
 $('#bArea').onclick=()=>UN.show(UN.at||UN.home());$('#lkB').onclick=e=>{e.currentTarget.blur();startSound();UN.show(UN.at)}
 const PL=makePlay({points:n=>UN.points(n),pts:()=>UN.ME.pts,areaRows:()=>UN.rows(),$,S,Q,Game,RC,DR,MP,TOUCH,toast,countries,countryAt,kmBetween,fmtKm,setRealm,setMode,setPlace,setGear,setAim,raceOff,startRace,colourMap,bigMap,toggleGlobe,flyTo,groundAt,goTo,wipe,begin,closePanels,draw:()=>draw(),canvas:ren.domElement,vw:()=>VW,vh:()=>VH,get mode(){return mode},ding,buzz:()=>tone2([[220,0],[165,.12]]),find:q=>DS.add(q),fresh:()=>{covered=0},idle:()=>want.length<25&&!detWant&&!dinbox.length,
   bearing:(la,lo)=>{const a=basisOf(S.lat,S.lon),d=dirOf(la*DEG,lo*DEG);return(Math.atan2(dot(d,a.e),dot(d,a.n))/DEG+360)%360},head:()=>{const B=basisOf(S.lat,S.lon);return Math.atan2(dot(S.f,B.e),dot(S.f,B.n))/DEG},quit:()=>PL.ch?wipe(toWorld):toHub()})
+
+/* ===== problem or idea ===== */
+const r5=x=>Math.round(x*1e5)/1e5,RP=makeReport({$,toast,close:()=>closePanels(),open:q=>{if($(q).hidden)openPanel(q)},
+  shot:()=>({canvas:ren.domElement,draw,map:mode==='fly'||mode==='seek'?$('#map'):null}),
+  context:()=>({mode:realm+'/'+mode+(mode==='menu'?'/'+document.body.dataset.page:''),panel:PANELS.find(q=>!$(q).hidden),quiz:mode==='quiz'?$('#qQ').textContent.slice(0,200):undefined,la:r5(S.lat/DEG),lo:r5(S.lon/DEG),alt:Math.round(S.alt-S.gnd),dir:Math.round((DS_head()/DEG+360)%360),kmh:Math.round(S.speed*3.6),car:DR.on||undefined,seat:DR.on&&DR.inside||undefined,view:S.view,real:isReal(),sky:[SKY.time,SKY.weather,SKY.season].join(' '),fps:Math.round(S.fps||0),q:AD.l,touch:TOUCH,...device()})})
+for(const q of['#bRep','#mRep','#hRep','#qRep'])$(q).onclick=e=>{e.currentTarget.blur();RP.show()}
 
 /* ===== HUD ===== */
 const fmtSpeed=v=>{const k=v*3.6;return k<1000?Math.round(k)+' km/h':k<36000?num(Math.round(k/10)*10)+' km/h':dec(v/1000,v>1e5?0:1)+' km/s'}

@@ -25,7 +25,7 @@ Where the questions come from (`src/unlock.js`):
 If a server does not answer, the test uses the built-in questions.
 
 ## Players and saving
-Several players can share a device, each with a nickname, a picture, a home area, a level and own settings. Points, badges, visited areas, finds, stars and records belong to the player. Everything is in the browser (`src/store.js`), nothing is sent anywhere.
+Several players can share a device, each with a nickname, a picture, a home area, a level and own settings. Points, badges, visited areas, finds, stars and records belong to the player. Everything is in the browser (`src/store.js`). Only a report that a player sends leaves the device, see [Problem or idea](#problem-or-idea).
 
 Ready for an online login: a player is one plain object with a version and a time, `merge()` joins two copies without losing anything, and `CLOUD` in `src/store.js` is the one place to connect a server (`pull`, `push`). Before that: only nicknames, no e-mail or birthday for children, and consent of a parent where the law asks for it (GDPR). Badges are checked in the browser, so a server must check them again if they ever count for more than fun.
 
@@ -99,6 +99,14 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 | L, M, H | Names, sound, help |
 
 **Phone:** upright or sideways, two sticks like a drone remote. Left: climb, land, turn. Right: forward, back, sideways. Drag to look up or down.
+
+## Problem or idea
+"Problem or idea?" is in the main menu, the flight menu, the games and (as "!") in every test. A player writes a few words. The game adds a picture of the world with the small map, the place, the direction, the settings, the type of device and the last faults of the page. Buttons and panels are not on the picture. The picture can be left out. No nickname is sent, and the form asks not to write personal data.
+
+Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` creates it. The key in the code is a public one: it can add a report and nothing else, not even read. At most 60 reports an hour and 300 a day for all players together, and each is deleted after 90 days.
+
+## Check before publishing
+`node tools/check.mjs` opens the built game as a computer, an upright and a sideways phone, in both languages, and tries menus, a test and the report form. Pictures land in `/tmp/whoosh-check`. It needs no map servers, so it cannot see faults of the real map.
 
 ## Useful URL options
 `?q=low` lighter graphics, `?q=high` full graphics on a phone, `?tilejson=` and `?elev=` your own map servers.

@@ -9,7 +9,7 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
   const AD={l:0,lock:false,cap:false},t0=()=>performance.now(),X=[[drive,{no:0,gap:MIN}],[night,{no:0,gap:MIN}]]
   let fps=0,T=null,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0
   const set=l=>{AD.l=Math.max(0,Math.min(LAST,l));apply(LAD[AD.l])},more=(g,m=16*MIN)=>Math.min(g*2,m)
-  const target=()=>pick==='smooth'||pick==='auto'&&AD.lock?30:0
+  const target=()=>phone&&pick==='smooth'||pick==='auto'&&AD.lock?30:0 // a computer is never held back
   /* ---------- a change is a trial: the first tick after it does not count, the next two decide ---------- */
   const test=(end,undo,free)=>{T={end,undo,free,n:0,sum:0};low=ok=0}
   const good=(g,was)=>g>=was*1.08||g>=(AD.lock||AD.cap?28.5:57)
@@ -55,7 +55,8 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     // asked before every picture: true leaves this one out. It follows the beat of 30 and forgives 3 ms, so 60, 90 and 120 Hz all give an even 30
     skip(now){const d=now-last;last=now;if(d>0&&d<500){all++;if(Math.abs(d-P)<3)even++}
       if(probe){if(probe<3)fast=Math.min(fast,d);if(!--probe){AD.cap=fast>26;low=1}return true}
-      if(!target())return false;const late=now-due;if(late<-3.5&&late>-50)return true;due=Math.abs(late)<6?due+P+late*.5:now+P;return false},
+      if(!target())return false;if(d>23){due=now+P;return false} // the browser itself is that slow: take every picture it gives
+      const late=now-due;if(late<-3.5&&late>-50)return true;due=Math.abs(late)<6?due+P+late*.5:now+P;return false},
     // once in about 1.2 seconds, with the rate that was reached and the milliseconds the script needs for one picture
     tick(f,work=0){fps=f;steady=all>9&&even>all*.9;all=even=0;if(pick!=='auto')return;const now=t0();adapt(f,now,work);save(now)},
     // the page was away: what was counted is worth nothing

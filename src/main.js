@@ -18,6 +18,7 @@ import {makeHero} from './hero.js'
 import {ARENAS,FLOOR,dress} from './arenas.js'
 import {makePhotos} from './photos.js'
 import {makeSat,satUniforms,SATGL} from './sat.js'
+import {RINKS} from './features.js'
 import {at as countryAt,Rinks,loadRinks,near as rinksNear,visit as markSeen,visited} from './rinks.js'
 import world from '../data/world.json'
 import {RU,REAL,NEARK,SKYL,ENV} from './real.js'
@@ -452,7 +453,7 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(DR.on&&!/^(KeyM|KeyT|KeyY|KeyH|Tab|Escape)$/.test(e.code))return
   if(e.code==='Space')In.jump=true
   if(/^Digit[1-4]$/.test(e.code)){if(S.globe)toggleGlobe();setGear(+e.code[5]-1)}
-  if(e.code==='KeyG'||e.code==='Digit5')toggleGlobe();if(e.code==='KeyL')setNames(!labelsOn);if(e.code==='KeyJ')openChallenges();if(e.code==='KeyR')openRinks();if(e.code==='KeyN'&&mode==='fly'&&realm==='world'){const a=newest($('#rC').value)[0];a&&goRink(a[1])}if(e.code==='KeyH')help();if(e.code==='KeyV')toggleArrow();if(e.code==='Tab')bigMap(!MP.big);if(e.code==='KeyM')toggleSound();if(realm==='world'&&e.code==='KeyT')cycle('time',TIMES);if(realm==='world'&&e.code==='KeyY')cycle('weather',WNAMES)
+  if(e.code==='KeyG'||e.code==='Digit5')toggleGlobe();if(e.code==='KeyL')setNames(!labelsOn);if(e.code==='KeyJ')openChallenges();if(e.code==='KeyR')openRinks();if(RINKS&&e.code==='KeyN'&&mode==='fly'&&realm==='world'){const a=newest($('#rC').value)[0];a&&goRink(a[1])}if(e.code==='KeyH')help();if(e.code==='KeyV')toggleArrow();if(e.code==='Tab')bigMap(!MP.big);if(e.code==='KeyM')toggleSound();if(realm==='world'&&e.code==='KeyT')cycle('time',TIMES);if(realm==='world'&&e.code==='KeyY')cycle('weather',WNAMES)
   if(e.code==='Slash'||e.code==='KeyF'){e.preventDefault();openSearch()}
   if(e.code==='Enter'){if(mode==='seek')PL.guess();else if(mode==='show')PL.goSeek();else if(mode==='score')PL.next()}
   if(e.code==='Escape'&&!document.pointerLockElement){bigMap(false);closePanels()}})
@@ -677,8 +678,8 @@ function labels(){const on=labelsOn&&mode==='fly'&&!S.auto;const out=[];if(on){c
 const groundLab=(a,b)=>groundAt(a,b)+(camAlt<6000?90:0)
 
 /* ===== hockey rinks ===== */
-let rinksOn=true;try{rinksOn=PD.RinksOn!=='0'}catch(e){}
-const setRinks=on=>{rinksOn=on;try{PD.RinksOn=on?'1':'0'}catch(e){}document.body.classList.toggle('norink',!on);RK.at=0}
+let rinksOn=RINKS;try{rinksOn=RINKS&&PD.RinksOn!=='0'}catch(e){}
+const setRinks=on=>{rinksOn=RINKS&&on;if(RINKS)try{PD.RinksOn=on?'1':'0'}catch(e){}document.body.classList.toggle('norinks',!RINKS);document.body.classList.toggle('norink',!on);RK.at=0}
 const RK={close:[],ver:-1,at:0,pool:[]}
 const mkRink=gate=>{const P=[],N=[],Co=[],A=[],I=[],col=new THREE.Color(),quad=(x0,z0,x1,z1,y,c)=>{const o=P.length/3;col.set(c);for(const[x,z]of[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]){P.push(x,y,z);N.push(0,127,0,0);Co.push(col.r*255,col.g*255,col.b*255,255);A.push(0,9,0)}I.push(o,o+2,o+1,o,o+3,o+2)}
   // unit rink: 26 x 60 m, rounded corners, z is the long way
@@ -858,7 +859,7 @@ $('#bLearn').onclick=()=>wipe(toHub);$('#bWorld').onclick=()=>wipe(toWorld);$('#
 const openChallenges=()=>{if(realm!=='world'||mode!=='fly')return;const h=$('#chP').hidden;openPanel('#chP');if(h){PL.list();$('#chG').scrollTop=0}}
 $('#bCh').onclick=openChallenges;$('#bBad').onclick=()=>UN.show(UN.at||UN.home())
 function openSearch(){if(realm==='learn'){toast(_L('No searching in the games','A játékokban nincs keresés'));return}const h=$('#find').hidden;closePanels();$('#find').hidden=!h;if(h){if(document.pointerLockElement)document.exitPointerLock();$('#search').value='';results('');if(!TOUCH)setTimeout(()=>$('#search').focus(),30)}}
-function openRinks(){if(mode!=='fly'||realm!=='world')return;if(!rinksOn){toast(_L('Ice rinks are off. Turn them on in the settings','A jégpályák ki vannak kapcsolva. A beállításokban bekapcsolhatod'));return}const h=$('#rinks').hidden;closePanels();if(h){if(document.pointerLockElement)document.exitPointerLock();$('#rinks').hidden=false;rinkPanel()}}
+function openRinks(){if(!RINKS||mode!=='fly'||realm!=='world')return;if(!rinksOn){toast(_L('Ice rinks are off. Turn them on in the settings','A jégpályák ki vannak kapcsolva. A beállításokban bekapcsolhatod'));return}const h=$('#rinks').hidden;closePanels();if(h){if(document.pointerLockElement)document.exitPointerLock();$('#rinks').hidden=false;rinkPanel()}}
 $('#bRinks').onclick=openRinks;$('#rC').onchange=rinkPanel;$('#rGo').onclick=()=>{const a=newest($('#rC').value)[0];a?goRink(a[1]):toast(_L('Still loading rinks','A pályák még töltődnek'))};$('#rClose').onclick=()=>closePanels()
 const openPanel=q=>{const h=$(q).hidden;closePanels();if(h){if(document.pointerLockElement)document.exitPointerLock();$(q).hidden=false}};$('#bMenu').onclick=()=>openPanel('#pop');$('#photoB').onclick=()=>openPanel('#clue');$('#cClose').onclick=()=>closePanels();
 setRinks(rinksOn);$('#bHelp').onclick=help;$('#bSky').onclick=openSky;$('#kClose').onclick=()=>closePanels();$('#bFind').onclick=openSearch;$('#bHome').onclick=home;$('#hClose').onclick=closePanels;

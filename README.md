@@ -94,7 +94,6 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 | Shift | Boost, or run |
 | 1 to 4, wheel | Stroll, Cruise, Jet, Rocket |
 | G | Globe speed, one lap in 3 minutes |
-| R, N | Hockey rinks, fly to the next one. Land on the ice to tick it off |
 | E | Into a parked car and out, where you have all four badges. W gas, S brake, A D steer, Shift fast, Space handbrake |
 | F, J | Go to a place, challenges |
 | L, M, H | Names, sound, help |
@@ -111,10 +110,10 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 - `src/main.js` streaming, flight, camera, game. Speeds and detail levels are at the top.
 - `data/make.mjs` rebuilds the far-away globe outline from Natural Earth. It needs the 50m GeoJSON files from the natural-earth-vector repo saved in `data/`.
 
-## Hockey rinks
-The game asks OpenStreetMap (Overpass) for all ice rinks, region by region, and keeps them in the browser for 60 days. Visited rinks are stored in the same browser. Code: `src/rinks.js`.
+## Hockey rinks (switched off)
+All hockey rinks are out of the game since 2026-12-30, the code is still here. To bring them back set `RINKS` to `true` in `src/features.js` and run `npm run build`.
 
-Hungarian rinks are built in (`data/hungary-rinks.json`) and become ice halls you can enter, sized and turned like the real building. Code: `src/arenas.js`.
+Then the game asks OpenStreetMap (Overpass) for all ice rinks, region by region, and keeps them in the browser for 60 days (`src/rinks.js`). Hungarian rinks are built in (`data/hungary-rinks.json`) and become ice halls you can enter, sized and turned like the real building (`src/arenas.js`). Keys: R opens the list, N flies to the next one. Visited rinks stay saved in the browser. With many players the public Overpass server is too small for this: collect the rinks once into a file first.
 
 ## Szentkiralyszabadja and Veszprem county
 `data/szentkiralyszabadja.json` holds building outlines traced from the municipality's own regulation plan (SZT belterulet, M=1:3000, September 2023, szentkiralyszabadja.hu), lined up with OpenStreetMap. `data/szentkiralyszabadja-plots.json` holds the plot boundaries from the same plan, used for fences and gardens. Garden details, doors, chimneys and colours are invented. Newer houses come from OpenStreetMap. The plan has no heights, so heights are estimated from size.

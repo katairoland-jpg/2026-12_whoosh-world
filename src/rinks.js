@@ -1,4 +1,5 @@
 import {PD} from './store.js'
+import {RINKS} from './features.js'
 import {countries} from './countries.js'
 import hungary from '../data/hungary-rinks.json'
 // Ice rinks of the world, straight from OpenStreetMap. Each region is asked for once and then kept in the browser for 60 days.
@@ -31,12 +32,12 @@ function take(rows){for(const[n,la,lo,f,br,L,W]of rows){const c=Math.cos(la*D);l
     if(hit){hit.f|=f;if(L&&!hit.L&&!hit.arena)Object.assign(hit,{br,L,W,la,lo});continue} // several sheets in one venue count once
     const k=id(la,lo),r={n:n||(f&1?'Hockey rink':'Ice rink'),la,lo,f,br,L,W,id:k,v:seen.has(k)?1:0,c:countryOf(la,lo)};Rinks.list.push(r);const g=cell(la,lo);Rinks.grid.has(g)?Rinks.grid.get(g).push(r):Rinks.grid.set(g,[r]);Rinks.countries.set(r.c,(Rinks.countries.get(r.c)||0)+1)}Rinks.version++}
 // Hungary is built in, so its ice halls are there from the first second
-take(hungary.map(r=>r.slice()));for(const r of Rinks.list)r.arena=hungary.some(h=>h[5]>0&&h[1]===r.la&&h[2]===r.lo)?1:0
+if(RINKS)take(hungary.map(r=>r.slice()));for(const r of Rinks.list)r.arena=hungary.some(h=>h[5]>0&&h[1]===r.la&&h[2]===r.lo)?1:0
 const db=()=>new Promise((y,n)=>{const r=indexedDB.open('whoosh',1);r.onupgradeneeded=()=>r.result.createObjectStore('rinks');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)})
 const tx=(d,m,f)=>new Promise(y=>{const q=f(d.transaction('rinks',m).objectStore('rinks'));q.onsuccess=()=>y(q.result);q.onerror=()=>y(null)})
 const sleep=s=>new Promise(r=>setTimeout(r,s*1000))
 let started=false
-export async function loadRinks(la,lo){if(started)return;started=true
+export async function loadRinks(la,lo){if(!RINKS||started)return;started=true
   let d=null;try{d=await db()}catch(e){}
   const far=k=>{const b=BOX[k],y=Math.max(b[0]-la,la-b[2],0),x=Math.max(b[1]-lo,lo-b[3],0);return Math.hypot(x*Math.cos(la*D),y)},todo=[]
   for(const k of Object.keys(BOX).sort((a,b)=>far(a)-far(b))){const c=d&&await tx(d,'readonly',s=>s.get(k));if(c&&c.rows){take(c.rows);Rinks.done++;if(Date.now()-c.t<60*864e5)continue;Rinks.done--}todo.push(k)}

@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import {Kit} from './landmarks.js'
 import list from '../data/hungary-rinks.json'
+import {RINKS} from './features.js'
 // Every rink in Hungary as an ice hall you can walk or fly into. Size and direction come from the real building on the map.
 export const FLOOR=.45
 const TH=[['#e84e33','#fff6e6','#ffc928'],['#1f8fe0','#f4f8ff','#ff8a2b'],['#12a37f','#fff9ea','#ffc928'],['#7a5bd6','#f7f3ff','#58d6ff'],['#e0457b','#fff4f0','#5cd0c0'],['#f08a24','#fffaf0','#2f6fd6']]
-export const ARENAS=list.filter(a=>a[5]>0).map(([n,lat,lon,f,br,L,W],i)=>({name:n,lat,lon,face:br,clear:0,L:0,arena:{L,W,H:W>34?11:W>24?8.6:6.6,iw:Math.min(30,Math.max(13,W-(W>38?15:W>30?9:5))),il:Math.min(61,Math.max(22,L-9)),t:TH[i%TH.length],i},make:build}))
+export const ARENAS=(RINKS?list:[]).filter(a=>a[5]>0).map(([n,lat,lon,f,br,L,W],i)=>({name:n,lat,lon,face:br,clear:0,L:0,arena:{L,W,H:W>34?11:W>24?8.6:6.6,iw:Math.min(30,Math.max(13,W-(W>38?15:W>30?9:5))),il:Math.min(61,Math.max(22,L-9)),t:TH[i%TH.length],i},make:build}))
 export const EXTRA=list
 function arc(k,W,L,y,rise,th,c,under){const n=12,g=new THREE.BufferGeometry(),P=[],hw=W/2+1.4,hl=L/2+1.6,at=i=>{const x=-hw+2*hw*i/n;return[x,y+rise*Math.cos(x/hw*Math.PI/2)]}
   for(let i=0;i<n;i++){const[a,b]=at(i),[d,e]=at(i+1);for(const[o,up]of[[th,1],[0,0]]){const q=[[a,b+o,-hl],[a,b+o,hl],[d,e+o,hl],[d,e+o,-hl]];const t=up?[0,1,2,0,2,3]:[0,2,1,0,3,2];for(const j of t)P.push(...q[j])}

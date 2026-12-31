@@ -1,4 +1,6 @@
-# Whoosh World
+# Ergye
+
+**Ergye, fedezd fel a világot!**
 
 The real globe in the browser: real streets, buildings, rivers and hills, streamed live while you fly.
 

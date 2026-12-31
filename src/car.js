@@ -34,7 +34,7 @@ function wheel(lod){const seg=lod?18:48,l=[],prof=[[.205,-.118],[.30,-.132],[.33
 function label(){const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');g.translate(512,0);g.scale(-1,1);g.fillStyle='#000';g.fillRect(0,0,512,256);g.fillStyle='#f3f3ee';g.beginPath();g.roundRect(4,4,504,112,14);g.fill();g.strokeStyle='#111';g.lineWidth=4;g.beginPath();g.roundRect(10,10,492,100,10);g.stroke();g.fillStyle='#143c9c';g.beginPath();g.roundRect(12,12,44,96,8);g.fill();g.fillStyle='#ffd23c';for(let i=0;i<12;i++){g.beginPath();g.arc(34+Math.cos(i*.5236)*13,42+Math.sin(i*.5236)*13,2.3,0,7);g.fill()}g.fillStyle='#fff';g.font='900 24px Arial,sans-serif';g.textAlign='center';g.fillText('E',34,96);g.fillStyle='#14151a';g.font='900 84px Arial Narrow,Arial,sans-serif';g.fillText('ERG·05E',284,91,420)
   g.fillStyle='#fff';g.font='900 74px Arial,sans-serif';g.letterSpacing='26px';g.fillText('ERGYE',270,216,480);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.NoColorSpace;t.anisotropy=8;return t}
 export function makeCarKit({U,FOG,CSH}){
-  const map={value:null},HEAD=`uniform vec3 uUp,uP;uniform float uNite,uWet,uCov,uT;uniform vec4 uK;uniform vec3 uMu;varying vec3 vN,vP,vL,vM;varying float vD,vQ;${FOG}${CSH}${REAL}${ENV}
+  const map={value:null},HEAD=`uniform vec3 uUp,uP;uniform float uNite,uWet,uCov,uT;uniform vec4 uK;uniform vec3 uMu;uniform int uOff,uKeep;varying vec3 vN,vP,vL,vM;varying float vD,vQ;${FOG}${CSH}${REAL}${ENV}
     float H1(float p){return fract(sin(p*127.1)*43758.5);}float V1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(H1(i),H1(i+1.),f);}
     // the world in the paint: sky and clouds above, a tree line that streams past, the road below
     vec3 env(vec3 r,float ro){float e=dot(r,uUp);vec3 k=skyl(normalize(r+uUp*max(0.,.04-e)));float x=dot(r,uAx),z=dot(r,uAz),az=atan(z,x)*6.+uK.w*.13*x+uK.w*.13*z,h=.05+.15*V1(az)+.07*V1(az*2.7),t=1.-smoothstep(h-.02-ro*.3,h+.02+ro*.3,e);k=mix(k,vec3(.035,.050,.022)*(uRA*1.1+uRS*.16),t*.92);k=mix(k,vec3(.085,.083,.080)*(uRB*2.+uRA*.7+uRS*.42),smoothstep(.02+ro*.4,-.10-ro*.4,e));return k;}
@@ -45,16 +45,22 @@ export function makeCarKit({U,FOG,CSH}){
   const VS=`attribute float mt;uniform vec4 uDp[8],uDq[8];varying vec3 vN,vP,vL,vM;varying float vD,vQ;void main(){vL=position;vM=vec3(uv,mt);vec3 p=position;vQ=0.;vec3 o=vec3(0.);
     #ifndef WHOLE
     for(int i=0;i<8;i++){float d=uDp[i].w;if(d<=0.)continue;vec3 e=position-uDp[i].xyz;float k=exp(-dot(e,e)/(uDq[i].w*uDq[i].w)*1.8);o+=uDq[i].xyz*d*k;vQ+=k*min(1.,d*5.);}
-    vec3 c=normalize(vec3(position.x/.85,position.y-.62,position.z/2.1)+1e-4);o-=c*max(dot(o,c),0.);o*=min(1.,.30/max(length(o),.001));vQ=min(vQ,1.);p+=o+.024*vQ*vec3(sin(p.y*41.+p.z*23.),sin(p.x*37.+p.z*31.),sin(p.y*29.+p.x*43.));
+    vec3 c=normalize(vec3(position.x/.85,position.y-.62,position.z/2.1)+1e-4);o-=c*max(dot(o,c),0.);o*=min(1.,.50/max(length(o),.001));vQ=min(vQ,1.);p+=o+.045*vQ*vec3(sin(p.y*41.+p.z*23.),sin(p.x*37.+p.z*31.),sin(p.y*29.+p.x*43.));
     #endif
     vec4 w=modelMatrix*vec4(p,1.);vN=mat3(modelMatrix)*normal;vP=w.xyz;vec4 m=viewMatrix*w;vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
   // uK: brake, reverse, lights on, metres driven
-  const mats=col=>{const own={uDp:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,0,0))},uDq:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,1,1))},uMu:{value:new THREE.Vector3()},uP:{value:new THREE.Color(col)},uK:{value:new THREE.Vector4()},map}
+  const mats=col=>{const own={uDp:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,0,0))},uDq:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,1,1))},uMu:{value:new THREE.Vector3()},uP:{value:new THREE.Color(col)},uK:{value:new THREE.Vector4()},uOff:{value:0},uKeep:{value:-1},map}
     const body=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,fragmentShader:`uniform sampler2D map;${HEAD}
     float bar(float v,float a,float b){float w=fwidth(v)+1e-5;return clamp((v-a)/w+.5,0.,1.)*clamp((b-v)/w+.5,0.,1.);}
     float sbox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
     float in0(float d){float w=fwidth(d)+1e-5;return clamp(.5-d/w,0.,1.);}
-    void main(){vec3 p=vL;if(uMu.z>.5&&p.z<1.04)discard;float t=vM.x,ax=abs(p.x),back=smoothstep(-2.185,-2.205,p.z);vec3 n=normalize(vN),v=normalize(-vP);
+    // which part of the car a point belongs to: 0 front bumper, 1 rear bumper, 2 bonnet, 3 boot lid, 4 and 5 doors, 6 windscreen, 7 rear window, 8 and 9 side windows. In the part shader 10 and 11 mirrors, 12 to 15 wheels
+    int reg(vec3 p,float t){float ax=abs(p.x),belt=.865+.035*smoothstep(.2,-1.2,p.z);if(p.z>1.02&&p.z<1.98&&p.y>.6&&ax<.665-.006*p.z*p.z)return 2;if(p.z>1.72&&p.y<.82)return 0;if(p.z<-1.76&&p.y>.80&&ax<.665)return 3;if(p.z<-1.95)return 1;
+      if(t>9.18&&p.z>.33&&p.z<1.06&&p.y>.80)return 6;if(t>9.18&&p.z>-1.72&&p.z<-.72&&p.y>.9)return 7;if(t>7.10&&t<8.92&&p.z<.84-(p.y-.86)*1.55&&p.z>-1.50+(p.y-.88)*1.55)return p.x>0.?8:9;
+      if(ax>.5&&p.y>.27&&p.y<belt&&p.z<.66-.10*smoothstep(.8,.3,p.y)&&p.z>-.60-.16*smoothstep(.55,.85,p.y))return p.x>0.?4:5;return -1;}
+    void main(){vec3 p=vL;if(uMu.z>.5&&p.z<1.04)discard;if(uOff!=0||uKeep>=0){int id=reg(p,vM.x);if(uKeep>=0?id!=uKeep:id>=0&&((uOff>>id)&1)==1)discard;
+        if(dot(normalize(vN),vP)>0.){vec3 q=normalize(-vN);float g=texture2D(uNz,p.zy*2.3).r;vec3 o=lit(vec3(.045,.045,.05)*(.5+g),q,vP,.35,.6);gl_FragColor=vec4(fog(tone(o),vD),1.);return;}}
+      float t=vM.x,ax=abs(p.x),back=smoothstep(-2.185,-2.205,p.z);vec3 n=normalize(vN),v=normalize(-vP);
       // bent metal has facets, bare spots and dead lamps
       float dq=smoothstep(.06,.55,vQ),live=1.-smoothstep(.25,.5,vQ);if(dq>0.){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(fn,n)<0.)fn=-fn;n=normalize(mix(n,fn,dq*.85));}
       vec2 sc=ax>.6?p.zy:p.xy;float s1=texture2D(uNz,sc*vec2(.35,1.9)).r,s2=texture2D(uNz,sc*vec2(.9,.7)+.3).g,bare=max(smoothstep(.50,.62,s1+dq*.30-.06)*smoothstep(.1,.5,vQ),smoothstep(.66,.70,s1+uMu.y*.10)*uMu.y*step(p.y,.95)),mud=uMu.x*smoothstep(.95,.10,p.y+(s2-.5)*.9)*smoothstep(.25,.75,s2+.35);if(dot(n,v)<0.)n=-n;
@@ -89,6 +95,10 @@ export function makeCarKit({U,FOG,CSH}){
       em*=live;o+=em;gl_FragColor=vec4(fog(tone(o),vD),1.);}`})
     const part=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,fragmentShader:`${HEAD}
     void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float m=floor(vM.z+.5),sh=shade(vP,n);vec3 o;
+      if(m>9.5){m-=10.;if(uMu.z>.5&&vL.z<1.)discard;}
+      #ifndef WHOLE
+      else if(uOff!=0||uKeep>=0){int id=-1;if(vL.y>.84&&abs(vL.x)>.74&&vL.z>.4&&vL.z<.75)id=vL.x>0.?10:11;else if(vL.z<-1.9&&vL.y<.5)id=1;else if(m>1.5&&m<5.5&&abs(vL.x)>.55)id=(vL.z>0.?12:14)+(vL.x>0.?1:0);if(uKeep>=0?id!=uKeep:id>=0&&((uOff>>id)&1)==1)discard;}
+      #endif
       if(m<1.5)o=paint(vec3(.016),n,v,0.,.40,.5,.75,sh);
       else if(m<2.5){float r=length(vL.yz),a=atan(vL.y,vL.z);vec3 al=vec3(.020);if(r>.343){float g=step(.5,fract(a*22.+abs(vL.x)*5.))*.35+smoothstep(.012,.004,abs(abs(vL.x)-.030));al*=1.-.6*min(g,1.);}else al*=1.+.7*smoothstep(.004,.0,abs(r-.296))+.35*step(.72,fract(a*1.9))*smoothstep(.012,.006,abs(r-.27));al=mix(al,vec3(.10,.095,.085),.10);o=paint(al,n,v,0.,.22,.8,.8,sh);}
       else if(m<3.5)o=paint(vec3(.26,.27,.29)*mix(.35,1.,smoothstep(.02,.10,vL.x)),n,v,.85,.6,.28,.85,sh);
@@ -111,11 +121,23 @@ export function makeCarKit({U,FOG,CSH}){
         // a small lip on the boot lid with the third brake lamp, and a wiperless clean roof fin
         const lip=new THREE.Shape();lip.moveTo(0,0);lip.lineTo(-.16,.055);lip.lineTo(-.165,.045);lip.lineTo(-.05,-.02);const w=new THREE.ExtrudeGeometry(lip,{depth:1.42,bevelEnabled:true,bevelSize:.006,bevelThickness:.006,bevelSegments:2,curveSegments:4}).translate(0,0,-.71).rotateY(-Math.PI/2);{const p=w.attributes.position;for(let i=0;i<p.count;i++){const x=Math.abs(p.getX(i));p.setY(i,p.getY(i)-.042*(x/.71)**2);p.setZ(i,p.getZ(i)+.09*(x/.71)**2)}w.computeVertexNormals()}l.push([bx(.40,.012,.02,0,1.222,-.752),7])
         l.push([new THREE.ConeGeometry(.032,.09,12).scale(.5,1,1.8).rotateX(-.55).translate(0,1.268,-.66),1]);return join(l)}
-      const cal=join([[bx(.05,.20,.085,0,0,-.150,0,0,0),5]]);return{hi:skin(110,60),lo:skin(26,20),exHi:ex(0),exLo:ex(1),wHi:wheel(0),cal}})()
+      const cal=join([[bx(.05,.20,.085,0,0,-.150,0,0,0),5]])
+    // what you see when panels are gone: engine, radiator, bars, seats. +10: only then
+    const guts=join([[bx(.60,.30,.60,0,.50,1.33),11],[bx(.44,.05,.48,0,.665,1.33),15],[bx(.16,.05,.46,.19,.66,1.33),13],[bx(1.05,.34,.06,0,.45,1.84),13],[bx(1.25,.11,.07,0,.42,1.96),14],[bx(1.30,.50,.04,0,.52,.97),11],[bx(.08,.12,1.1,.50,.34,1.42),13],[bx(.08,.12,1.1,-.50,.34,1.42),13],[bx(.20,.18,.28,.38,.52,1.58),11],[new THREE.CylinderGeometry(.09,.09,.22,14).translate(-.40,.52,1.55),14],
+      ...[-.36,.36].flatMap(x=>[[bx(.44,.15,.48,x,.34,-.12),11],[bx(.44,.60,.13,x,.68,-.46,-.2),11],[bx(.10,.50,.015,x,.70,-.385,-.2),15]]),[bx(1.24,.18,.26,0,.72,.60),11],[bx(.20,.18,1.3,0,.28,-.02),11],[bx(1.15,.55,.04,0,.55,-.86),11],[bx(1.05,.04,.8,0,.46,-1.35),13],[bx(1.25,.11,.07,0,.50,-1.93),14],[new THREE.CylinderGeometry(.10,.10,.9,14).rotateZ(Math.PI/2).translate(0,.33,-1.80),14],[bx(.05,.05,1.2,.70,.30,0),13],[bx(.05,.05,1.2,-.70,.30,0),13]])
+    return{guts,hi:skin(110,60),lo:skin(26,20),exHi:ex(0),exLo:ex(1),wHi:wheel(0),cal}})()
+  // a loose piece of the car: the triangles around it, the shader cuts it out exactly
+  const BOX=[[-1,1,0,.9,1.6,3],[-1,1,0,.95,-3,-1.85],[-.75,.75,.5,1.2,.92,2.08],[-.75,.75,.7,1.2,-3,-1.66],[.42,1.1,.2,.98,-.9,.76],[-1.1,-.42,.2,.98,-.9,.76]],MID=[[0,.42,1.95],[0,.55,-2.05],[0,.72,1.5],[0,.9,-1.95],[.89,.57,-.02],[-.89,.57,-.02]],subs={}
+  const subset=(g,key,b)=>subs[key]??=(()=>{const p=g.attributes.position,I=g.index.array,o=[],inn=i=>{const x=p.getX(i),y=p.getY(i),z=p.getZ(i);return x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3]&&z>=b[4]&&z<=b[5]};for(let i=0;i<I.length;i+=3)if(inn(I[i])||inn(I[i+1])||inn(I[i+2]))o.push(I[i],I[i+1],I[i+2]);const q=new THREE.BufferGeometry();for(const a in g.attributes)q.setAttribute(a,g.attributes[a]);q.setIndex(o);return q})()
   // a car: the detailed one you drive, or a simple parked one
-  return function makeCar(col,lod=0){const g=forms(),m=mats(col),root=new THREE.Group(),tilt=new THREE.Group(),add=(geo,mt,to)=>{const o=new THREE.Mesh(geo,mt);o.so=2.6;o.frustumCulled=!!lod;to.add(o);return o};root.add(tilt);const b=add(lod?g.lo:g.hi,m.body,tilt);add(lod?g.exLo:g.exHi,m.part,tilt)
+  return function makeCar(col,lod=0){const g=forms(),m=mats(col),root=new THREE.Group(),tilt=new THREE.Group(),add=(geo,mt,to)=>{const o=new THREE.Mesh(geo,mt);o.so=2.6;o.frustumCulled=!!lod;to.add(o);return o};root.add(tilt);const b=add(lod?g.lo:g.hi,m.body,tilt);add(lod?g.exLo:g.exHi,m.part,tilt);const guts=add(g.guts,m.part,tilt);guts.visible=false
     const wheels=[];if(!lod)for(const[z,f]of[[AXF,1],[AXR,0]])for(const s of[-1,1]){const h=new THREE.Group(),sp=new THREE.Group();h.position.set(s*TRACK,WR,z);h.rotation.y=s<0?Math.PI:0;add(g.wHi,m.wh,sp);h.add(sp);add(g.cal,m.wh,h);root.add(h);wheels.push({h,sp,f,s})}
-    const meshes=[];root.traverse(o=>o.isMesh&&meshes.push(o));return{root,tilt,wheels,meshes,K:m.own.uK.value,paint:c=>m.own.uP.value.set(c),mu:m.own.uMu.value,dents(l=[]){for(let i=0;i<8;i++){const d=l[i];if(d){m.own.uDp.value[i].set(...d.p,d.d);m.own.uDq.value[i].set(...d.w,d.r)}else m.own.uDp.value[i].w=0}},free(){m.body.dispose();m.part.dispose();m.wh.dispose()}}}}
+    const meshes=[];root.traverse(o=>o.isMesh&&meshes.push(o));return{root,tilt,wheels,meshes,K:m.own.uK.value,paint:c=>m.own.uP.value.set(c),mu:m.own.uMu.value,dents(l=[]){for(let i=0;i<8;i++){const d=l[i];if(d){m.own.uDp.value[i].set(...d.p,d.d);m.own.uDq.value[i].set(...d.w,d.r)}else m.own.uDp.value[i].w=0}},off(k=0){m.own.uOff.value=k;guts.visible=!!(k&1023);wheels.forEach((w,i)=>w.h.visible=!(k>>(12+i)&1))},
+      // number i as an own object, its middle at the origin: {root, c where it was, thin the axis it lies flat on, r half its thickness}
+      piece(i){const r=new THREE.Group(),keep=mt=>new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:mt.vertexShader,fragmentShader:mt.fragmentShader,uniforms:{...mt.uniforms,uP:{value:m.own.uP.value.clone()},uMu:{value:new THREE.Vector3(m.own.uMu.value.x,m.own.uMu.value.y,0)},uK:{value:new THREE.Vector4()},uOff:{value:0},uKeep:{value:i},uDp:{value:m.own.uDp.value.map(v=>v.clone())},uDq:{value:m.own.uDq.value.map(v=>v.clone())}}}),put=(geo,mt,c)=>{const o=new THREE.Mesh(geo,mt);o.so=2.6;o.frustumCulled=false;o.position.set(-c[0],-c[1],-c[2]);r.add(o)}
+        if(i>11){const w=wheels[i-12],c=[w.s*TRACK,WR,w.f?AXF:AXR];put(g.wHi,m.wh,[0,0,0]);return{root:r,c,thin:[1,0,0],r:.13,round:1,flip:w.s<0}}
+        const s=i===10?1:-1;if(i>9){const c=[s*.95,.945,.55];put(subset(g.exHi,i,s>0?[.7,1.2,.8,1.1,.35,.8]:[-1.2,-.7,.8,1.1,.35,.8]),keep(m.part),c);return{root:r,c,thin:[0,1,0],r:.06}}
+        put(subset(g.hi,i,BOX[i]),keep(m.body),MID[i]);if(i===1)put(subset(g.exHi,'x1',[-1,1,0,.6,-3,-1.85]),keep(m.part),MID[1]);return{root:r,c:MID[i],thin:i<2?[0,0,1]:i<4?[0,1,0]:[1,0,0],r:i<2?.16:.09}},free(){m.body.dispose();m.part.dispose();m.wh.dispose()}}}}
 
 /* ---------- the seat inside: drawn on its own over the finished picture, so it can sit right in front of the eye ---------- */
 export const EYE=[.36,1.085,-.16]

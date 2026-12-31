@@ -1,0 +1,15 @@
+  p palace 1641
+  slow: temple 6 0 500 SPARQL-QUERY: queryStr=SELECT ?i (SAMPLE(?co) AS ?c) (SAMPLE(?s0) AS ?s) (SA
+  slow: temple 2 1 500 SPARQL-QUERY: queryStr=SELECT ?i (SAMPLE(?co) AS ?c) (SAMPLE(?s0) AS ?s) (SA
+  p temple 2581
+  slow: monument 6 0 500 SPARQL-QUERY: queryStr=SELECT ?i (SAMPLE(?co) AS ?c) (SAMPLE(?s0) AS ?s) (SA
+  slow: monument 12
+  slow: monument 25
+  slow: monument 2 1 500 SPARQL-QUERY: queryStr=SELECT ?i (SAMPLE(?co) AS ?c) (SAMPLE(?s0) AS ?s) (SA
+  p monument 0
+  p square 1233
+  n reserve 748
+  g volcano 1167
+  g crater 2554
+saved sights3 1264 KB
+sights 453 s

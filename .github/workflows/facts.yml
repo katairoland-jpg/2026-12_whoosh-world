@@ -1,33 +1,36 @@
 name: Check the facts
-# Never runs by itself: only from the "Run workflow" button, or when the list on the branch "facts" is changed on purpose
+# Never runs by itself: only from the "Run workflow" button, or when the list on the branch "facts" is changed on purpose.
+# Every part writes its answers to a branch of its own (facts-items, facts-rivers, ...), never into the game
 on:
   workflow_dispatch:
-    inputs:
-      parts:
-        description: items, rivers, sights, hun, numbers, species, live. Empty means all
-        required: false
   push:
     branches: [facts]
-    paths: [data/check/in.json]
+    paths: [data/check/in.json, tools/facts.mjs]
 permissions:
   contents: write
-concurrency: facts
 jobs:
   facts:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [items, rivers, hun, numbers, species, live, sights 0 6, sights 1 6, sights 2 6, sights 3 6, sights 4 6, sights 5 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node tools/facts.mjs "$PARTS"
+      - run: node tools/facts.mjs ${{ matrix.part }} 2>&1 | tee data/check/log.txt
+        timeout-minutes: 50
+      - name: Save the answers on a branch of their own
+        if: always()
         env:
-          PARTS: ${{ inputs.parts }}
-      - name: Save the answers on the branch "facts", never in the game
+          PART: ${{ matrix.part }}
         run: |
           git config user.name "Whoosh collector"
           git config user.email "actions@github.com"
-          git checkout -B facts-out
+          B="facts-$(echo $PART | cut -d' ' -f1,2 | tr -d ' ')"
+          git checkout -B "$B"
           git add -f data/check
           git commit -m "Facts to compare" || exit 0
-          git push -f origin facts-out
+          for i in 1 2 3; do git push -f origin "$B" && exit 0; sleep 10; done

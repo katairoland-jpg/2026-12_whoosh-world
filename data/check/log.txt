@@ -1,0 +1,9 @@
+  p basilica 969
+  p museum 7056
+  p theatre 1138
+  p citywall 39
+  n zoo 518
+  g waterfall 891
+  g geyser 23
+saved sights5 1437 KB
+sights 71 s

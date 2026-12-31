@@ -1,0 +1,33 @@
+name: Check the facts
+# Never runs by itself: only from the "Run workflow" button, or when the list on the branch "facts" is changed on purpose
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: items, rivers, sights, hun, numbers, species, live. Empty means all
+        required: false
+  push:
+    branches: [facts]
+    paths: [data/check/in.json]
+permissions:
+  contents: write
+concurrency: facts
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/facts.mjs "$PARTS"
+        env:
+          PARTS: ${{ inputs.parts }}
+      - name: Save the answers on the branch "facts", never in the game
+        run: |
+          git config user.name "Whoosh collector"
+          git config user.email "actions@github.com"
+          git checkout -B facts-out
+          git add -f data/check
+          git commit -m "Facts to compare" || exit 0
+          git push -f origin facts-out

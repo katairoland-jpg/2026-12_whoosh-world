@@ -1,0 +1,10 @@
+  p fort 450
+  p church 9643
+  p tower 872
+  p skyscraper 1404
+  p dam 1429
+  n wetland 206
+  g glacier 2006
+  g arch 215
+saved sights1 2186 KB
+sights 67 s

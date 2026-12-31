@@ -69,7 +69,7 @@ Beyond about 140 m (80 m on a phone) every tree in the real look is one flat car
 `src/sat.js` lays satellite and air photos on the ground of the realistic look, `src/photo-sources.js` lists them. `src/shapes.js` holds the roof forms and the typical house colours of each region, `src/worker.js` builds the houses from Overture Maps and takes roof colours and tree places from the pictures. `src/photos.js` is the "Real photos" panel. `src/flowers.js` also sows the crops. `tools/collect.mjs` prepares places as small files in `docs/world` (start it with the "Collect the world" action or by changing `data/collect.json`), `src/over.js` reads and packs them. Sources, ratings and next steps: [DATA-PLAN.md](DATA-PLAN.md). Test options: `&nosat` (no pictures), `&ov=` (simple houses).
 
 ## Driving
-Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive, or use "Nearest car" in the menu. One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
+Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive. Or press "Start driving" in the menu (E on a keyboard) and a car stands under you right there: on the street if one is near, otherwise on the spot, over water on the closest street (`start()` in `src/drive.js`). One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 
 Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected places only: `tools/arrows.mjs` writes `docs/arrows` ("Collect lane arrows" on GitHub, or change `data/arrows.json`). In snow the car leaves tracks, they stay when you get out.
 
@@ -101,7 +101,7 @@ A phone closes a page that uses too much memory: white screen, the page loads ag
 - all of it is kept in this browser. If the browser deletes it, the phone starts at step 1 again
 - the limits hold: when too many pieces of ground or satellite pictures are in use, all of them get a little coarser (`room`, `bias`)
 - the ground behind you is coarser
-- weak phones (`weak()` in `src/main.js`: old ones, those that had a crash, and those locked to 30) get road surfaces and parked cars only within 350 m and below 250 m. Driving and "Nearest car" look as far as on every device
+- weak phones (`weak()` in `src/main.js`: old ones, those that had a crash, and those locked to 30) get road surfaces and parked cars only within 350 m and below 250 m. Driving and "Start driving" look as far as on every device
 - houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
 
 ## The cartoon look
@@ -121,7 +121,7 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 | Space, C | Up, down. C at the ground lands |
 | Shift | Boost, or run |
 | 1 to 4, wheel | The four steps of the speed lever |
-| E | Into a parked car and out, where you have all four badges. W gas, S brake, A D steer, Shift fast, Space handbrake |
+| E | Into a car, wherever you are, and out, where you have all four badges. W gas, S brake, A D steer, Shift fast, Space handbrake |
 | F, J | Go to a place, challenges |
 | L, M, H | Names, sound, help |
 

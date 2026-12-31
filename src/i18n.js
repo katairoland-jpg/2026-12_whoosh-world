@@ -11,6 +11,7 @@ if(HU){
 put(`
 Discover the world=Fedezd fel a világot
 Discover the world!=Fedezd fel a világot!
+(Hungarian dialect for "Off you go!" Say it: EHR-dyeh)=(dunántúli tájszó: indulj, menj!)
 Fly anywhere. What you have earned looks real=Repülj bárhová. Amit megszereztél, valósághű
 Learn and play=Tanulj és játssz
 Pass tests and play games to earn new areas=Tesztekkel és játékokkal új területeket szerzel

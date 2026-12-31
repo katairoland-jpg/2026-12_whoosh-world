@@ -934,7 +934,7 @@ const carBtn=()=>{const b=$('#bCar'),lk=!DR.on&&!UN.canDrive(UN.at),t=mode!=='fl
 $('#bSeat').onclick=e=>{e.currentTarget.blur();DR.sit();carBtn()};$('#bFix').onclick=e=>{e.currentTarget.blur();DR.repair();carBtn()}
 $('#bCar').onclick=e=>{e.currentTarget.blur();startSound();DR.on?DR.leave():DR.near&&UN.mayDrive()&&DR.enter(DR.near)}
 // a car wherever you are: in the menu "Start driving", on a keyboard E
-const startCar=()=>{if(mode!=='fly'||realm!=='world'||RC.on||DR.on||!UN.mayDrive())return;if(S.globe)toggleGlobe(false);startSound();DR.start()}
+const startCar=()=>{if(mode!=='fly'||realm!=='world'||RC.on||DR.on||!UN.mayDrive())return;startSound();DR.start()}
 $('#bNear').onclick=()=>{closePanels();if(DR.on)DR.rescue();else startCar()}
 
 /* ===== stop and look around ===== */

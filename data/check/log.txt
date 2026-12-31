@@ -1,0 +1,10 @@
+  p castle 3000
+  p monastery 1778
+  p bridge 1887
+  p lighthouse 560
+  p stadium 3312
+  n forest 447
+  g canyon 176
+  g mine 221
+saved sights0 1458 KB
+sights 48 s

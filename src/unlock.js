@@ -90,10 +90,11 @@ export function makeUnlock(X){
   let shownC='';function card(a){const c=$('#lock'),n=a?cnt(bits(a)):0,key=a?a.id+n:'';if(key===shownC)return;shownC=key;c.hidden=!a;document.body.classList.toggle('locked',!!a);if(!a)return
     $('#lkN').textContent=a.name;$('#lkP').replaceChildren(...[0,1,2,3].map(i=>{const e=el('i',i<n?'on':'');if(i===1)e.className+=' stop';return e}));$('#lkT').textContent=n?L('1 more quiz: the real world. All 4: driving.','Még 1 kvíz: a valódi világ. Mind a 4: vezetés.'):L('2 quizzes: the real world. All 4: driving.','2 kvíz: a valódi világ. Mind a 4: vezetés.');$('#lkB').textContent=L('Unlock with a quiz','Nyisd meg kvízzel')}
   let was=undefined,trail=[],told=0;function tick(now){const[la,lo]=X.pos(),mode=X.mode();if(X.realm()!=='world'||mode!=='fly'){if(mode==='menu')U.open=true;U.locked=false;card(null);return}
-    const a=areaAt(la,lo,9);U.at=a;U.open=X.high()<30000&&open(a);U.locked=!!a&&!open(a);card(U.locked&&X.high()<30000?a:null);const b=$('#bArea'),n=home(a)?4:cnt(bits(a)),t=a?n===4?'✓':n+'/4':'–';if(b.t!==t)b.textContent=b.t=t
-    if(a&&!ME.seen[a.id]&&X.high()<3000){ME.seen[a.id]=1;points(5)}
+    const a=areaAt(la,lo,9),rush=X.speed()>5000;U.at=a; // rushing over an area at globe speed is not a visit
+    U.open=X.high()<30000&&open(a);U.locked=!!a&&!open(a);card(U.locked&&!rush&&X.high()<30000?a:null);const b=$('#bArea'),n=home(a)?4:cnt(bits(a)),t=a?n===4?'✓':n+'/4':'–';if(b.t!==t)b.textContent=b.t=t
+    if(a&&!ME.seen[a.id]&&!rush&&X.high()<3000){ME.seen[a.id]=1;points(5)}
     if(X.driving()){if(drive(a)){if(!trail.length||now-trail[trail.length-1].t>300){trail.push({t:now,...X.carAt()});if(trail.length>8)trail.shift()}}else if(trail.length){X.carBack(trail[0]);trail=trail.slice(0,1);if(now-told>2500){told=now;toast(a?L(`${a.name} is not yours yet. Four badges open the road.`,`${a.name} még nincs meg. Négy jelvény nyitja meg az utat.`):L('The road ends here','Itt véget ér az út'),3200)}}}else trail=[]
-    if(a!==was){if(was!==undefined&&a&&X.high()<9000&&!X.driving()&&!X.auto())toast(open(a)?a.name:`${a.name}: ${L('locked, play the quizzes','zárva, játszd le a kvízeket')}`,2200);was=a}}
+    if(a!==was){if(was!==undefined&&a&&!rush&&X.high()<9000&&!X.driving()&&!X.auto())toast(open(a)?a.name:`${a.name}: ${L('locked, play the quizzes','zárva, játszd le a kvízeket')}`,2200);was=a}}
   const mayDrive=()=>{const a=U.at;if(drive(a))return true;if(a){show(a);toast(L('Four badges and you can drive here','Négy jelvény, és itt vezethetsz'),2800)}return false}
   // the map: what is not yours lies in a shade
   const merc=la=>(1-Math.asinh(Math.tan(Math.max(-85,Math.min(85,la))*D))/Math.PI)/2

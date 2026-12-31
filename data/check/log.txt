@@ -1,0 +1,9 @@
+  p fortress 1033
+  p mosque 2221
+  p site 6088
+  p statue 434
+  n nationalpark 2457
+  n biosphere 162
+  g geopark 0
+saved sights2 1529 KB
+sights 72 s

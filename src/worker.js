@@ -454,7 +454,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     if(A<(p.part?.6:7))return
     const o=clean[0];let cx=0,cy=0;for(const q of o){cx+=q.x;cy+=q.y}cx/=o.length;cy/=o.length
     if(cx<0||cy<0||cx>=4096||cy>=4096){if(o.every(q=>q.x<=0||q.y<=0||q.x>=4096||q.y>=4096))return}
-    if(near(cx,cy)||(p.cls==='bridge_structure'||A<900&&inWet(cx,cy))&&atMark((x+cx/4096)/n,(y+cy/4096)/n,1,14)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
+    if(near(cx,cy)||(p.cls==='bridge_structure'||A<900&&inWet(cx,cy)||SPN.mk.some(m=>gh(cx,cy)<m.low+2.5))&&atMark((x+cx/4096)/n,(y+cy/4096)/n,1,14)||p.own&&(cx<0||cy<0||cx>=4096||cy>=4096))return
     const dead=ghost&&(x+cx/4096)>9010.2&&(x+cx/4096)<9010.75&&(y+cy/4096)>5756.95&&(y+cy/4096)<5757.45
     const jit=.02+hash(Math.round(cx*3),Math.round(cy*3))*.16/mk
     clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})

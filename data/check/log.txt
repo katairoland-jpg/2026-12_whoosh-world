@@ -1,0 +1,9 @@
+  p cathedral 2225
+  p synagogue 518
+  p ruins 728
+  p mausoleum 451
+  n botanical 437
+  g cave 1313
+  g hotspring 68
+saved sights4 812 KB
+sights 23 s

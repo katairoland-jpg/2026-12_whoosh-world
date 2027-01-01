@@ -56,6 +56,14 @@ async function review(browser, lang, width, height) {
     await shot('form')
     const box = await p.locator('#rpG').boundingBox()
     if(!box || box.y+box.height>height+1 || box.y<0) flag('UI-02',scope,box)
+    row.noticeVisible = await p.evaluate(()=>{
+      const panel=document.querySelector('#repP')
+      const note=panel.querySelector('.hintline')
+      if (!note || !note.innerText.trim()) return false
+      const a=panel.getBoundingClientRect(), b=note.getBoundingClientRect()
+      return b.height>0 && b.top>=Math.max(0,a.top)-1 && b.bottom<=Math.min(innerHeight,a.bottom)+1
+    })
+    if(!row.noticeVisible) flag('SAFE-02',scope,'notice missing or clipped on open')
     row.pictureDefault = await p.isChecked('#rpP')
     if(row.pictureDefault && await p.isVisible('#rpC')) flag('IDEA-01',scope,'picture selected')
     if(await p.isVisible('#rpP')) await p.uncheck('#rpP')

@@ -141,10 +141,13 @@ Settings, "Picture": Auto (the start value), Smooth, Balanced, Beautiful. It bel
 ## Stop and look around
 Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
 
+**On a computer** one click switches between flying and looking. While the mouse steers, no mark is shown. A click frees the mouse, the flight stops, and up to 18 small clues appear, each with a line to its place. A click on a clue opens its card, a click on the view flies on. `I` or Esc also free the mouse. A free mouse always means clues, also in the realistic look. On a phone they wait behind "?" there. Code: `lookFree` and `cue` in `src/main.js`.
+
 ## Controls
 | Key | What it does |
 |---|---|
 | W, mouse | Fly where you look |
+| Click | Free mouse and clues. Click the view to fly on |
 | A D | Turn |
 | Space, C | Up, down. C at the ground lands |
 | Shift | Boost, or run |

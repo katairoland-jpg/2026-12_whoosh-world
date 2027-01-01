@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {L as _L} from './i18n.js'
 import {R,C,DEG,mxOf,myOf,dirOf,basisOf} from './geo.js'
-import {RU,makeShadow,roadMat,makeNearTrees,makeFarTrees,makeBlur} from './real.js'
+import {RU,makeShadow,roadMat,makeNearTrees,makeFarTrees,makeBlur,growForms} from './real.js'
 import {makeCarKit,makeCabin,EYE,PAINTS,WR} from './car.js'
 // Driving: roads as ribbons near you, parked cars, the car's movement, the camera behind it, engine sound and dust.
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mixn=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},ease=(dt,k)=>1-Math.exp(-dt*k)
@@ -39,7 +39,7 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
 
   /* ---------- in and out ---------- */
   // built piece by piece while you come close to a car, so getting in does not make the picture stop
-  let cab=null,blur=null,ps=0,bk=null;function prep(now){if(ps>4)return false;if(bk){if(bk.bake()){D.far=bk;bk=null}return true}ps++;if(ps===1){trees=makeNearTrees({U,FOG,CSH,LOW,TREES});if(D.fine===0)trees.rich=0}else if(ps===2){sh=makeShadow({ren,LOW});bk=makeFarTrees({ren,U,FOG,CSH,LOW,near:trees})}else if(ps===3){car=kit(PAINTS[0],0);D.car=car}else if(ps===4){cab=makeCabin({U,FOG,CSH});blur=makeBlur({ren,LOW});for(let i=0;i<2;i++){const g=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),shadowMat);car.root.add(g);g.scale.set(i?2.5:2.05,1,i?5.2:4.6);g.position.y=.035+i*.004;g.so=2.45}}else if(!now){const g=new THREE.Group();g.add(trees.root,car.root);ren.compileAsync?.(g,X.cam,scene).catch(()=>{}).finally(()=>{for(const o of[trees.root,car.root])if(o.parent===g)g.remove(o)})}return ps<=4}
+  let cab=null,blur=null,ps=0,bk=null;function prep(now){if(ps>4)return false;if(!ps&&!now&&!growForms(LOW))return true;if(bk){if(bk.bake()){D.far=bk;bk=null}return true}ps++;if(ps===1){trees=makeNearTrees({U,FOG,CSH,LOW,TREES});if(D.fine===0)trees.rich=0}else if(ps===2){sh=makeShadow({ren,LOW});bk=makeFarTrees({ren,U,FOG,CSH,LOW,near:trees})}else if(ps===3){car=kit(PAINTS[0],0);D.car=car}else if(ps===4){cab=makeCabin({U,FOG,CSH});blur=makeBlur({ren,LOW});for(let i=0;i<2;i++){const g=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),shadowMat);car.root.add(g);g.scale.set(i?2.5:2.05,1,i?5.2:4.6);g.position.y=.035+i*.004;g.so=2.45}}else if(!now){const g=new THREE.Group();g.add(trees.root,car.root);ren.compileAsync?.(g,X.cam,scene).catch(()=>{}).finally(()=>{for(const o of[trees.root,car.root])if(o.parent===g)g.remove(o)})}return ps<=4}
   // "Start driving": a car right here. On the street if one is near (from the air within 150 m), otherwise on the spot. Over water, inside a house or in a wood of walls: the closest street.
   // High up you come down first and wait a moment for the streets to load
   function start(){if(D.on||D.go)return;if(D.near&&!D.near.wreck){enter(D.near);return}for(const c of D.cars)if(c.wreck&&c.d<40)unshow(c);D.cars=D.cars.filter(c=>!(c.wreck&&c.d<40));const h=S.alt-S.gnd;S.auto=S.perch=null;S.swoop=S.fall=S.hold=false;S.v=[0,0,0];S.vu=0;S.speed=0;D.go={t0:0,far:h>15?150:20,high:h>90};if(h>90){S.alt=S.gnd+90;S.pitch=-.5;S.fresh=true}arrive(0)}

@@ -96,7 +96,7 @@ const VS=`attribute vec3 col;attribute vec4 pv,ip,ia,ib;uniform vec3 uUp,E,Y,Nn;
     rx(p,n,vec3(0.),-ib.x);p*=ip.w;float s=sin(ia.x),c=cos(ia.x);vC=col;vN=E*(n.x*c+n.z*s)-Nn*(-n.x*s+n.z*c)*-1.+Y*n.y;vec3 w=ip.xyz+E*(p.x*c+p.z*s)+Nn*(-p.x*s+p.z*c)+Y*p.y;
     vec4 m=modelMatrix*vec4(w,1.);vP=m.xyz;vec4 v=viewMatrix*m;vD=length(v.xyz);gl_Position=projectionMatrix*v;}`.replace(/uTm/g,'uT').replace('uniform vec3 uUp','uniform float uT;uniform vec3 uUp').replace('-Nn*(-n.x*s+n.z*c)*-1.','+Nn*(-n.x*s+n.z*c)')
 
-export function makeWild(X){const{U,FOG,CSH,LOW,S,ren,ground,groundAt,roadAt,near2}=X,V3=()=>({value:new THREE.Vector3()}),own={E:V3(),Y:V3(),Nn:V3()},root=new THREE.Group(),MAXN=LOW?6:26,kinds=new Map(),herds=[],anchor=[0,0,0];let la0=0,lo0=0,cl=1,has=false,tryAt=0,t0=0
+export function makeWild(X){const{U,FOG,CSH,LOW,S,ren,ground,groundAt,roadAt}=X,V3=()=>({value:new THREE.Vector3()}),own={E:V3(),Y:V3(),Nn:V3()},root=new THREE.Group(),MAXN=LOW?6:26,kinds=new Map(),herds=[],anchor=[0,0,0];let la0=0,lo0=0,cl=1,has=false,tryAt=0,t0=0
   const rnd=Math.random,clamp=(x,a,b)=>x<a?a:x>b?b:x,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   const FS=s=>`uniform vec3 uUp;uniform float uCov;${FOG}${CSH}${REAL}varying vec3 vN,vC,vP,vL;varying float vD,vK,vS;
     void main(){if(vK<.995&&ign(gl_FragCoord.xy)>vK)discard;vec3 n=normalize(vN),v=normalize(vP),c=vC;if(dot(n,v)>0.)n=-n;vec2 q=vec2(vL.z+vL.x*.35,vL.y);
@@ -111,7 +111,7 @@ export function makeWild(X){const{U,FOG,CSH,LOW,S,ren,ground,groundAt,roadAt,nea
   const W={root,herds,SP,here,get meshes(){return[...kinds.values()].filter(k=>k.m.visible).map(k=>k.m)}},M1=1/R
   const toE=(la,lo)=>[(lo-lo0)*R*cl,(la-la0)*R],lat=n=>la0+n*M1,lon=e=>lo0+e*M1/cl
   const free=(e,n,me)=>{const g=ground(e-me[0],n-me[1]);if(!g)return null;const r=roadAt(lat(n),lon(e));return r&&r.q<2?null:g} // never on a road, a house or water
-  function spawn(now,me,head,only){const l=here(S.lat/DEG,S.lon/DEG,S.gnd);if(!l.length)return;const id=only||l[rnd()*l.length|0],s=SP[id];if(herds.some(h=>h.id===id)&&!only&&rnd()<.7)return
+  function spawn(now,me,head,only){if(!only&&X.open()<.75)return;const l=here(S.lat/DEG,S.lon/DEG,S.gnd);if(!l.length)return;const id=only||l[rnd()*l.length|0],s=SP[id];if(herds.some(h=>h.id===id)&&!only&&rnd()<.7)return
     const a=head+(rnd()-.5)*(only?.5:2.6),d=only?16:55+rnd()*75,e=me[0]+Math.sin(a)*d,n=me[1]+Math.cos(a)*d,g=free(e,n,me);if(!g||!only&&!s.hab.includes(g==='wood'?'w':g==='crop'?'c':'g'))return
     // open country on all sides, not a strip of lawn in a town
     if(!only){let ok=0;for(let i=0;i<8;i++){const w=i*.785,r=i%2?22:38;if(ground(e+Math.sin(w)*r-me[0],n+Math.cos(w)*r-me[1]))ok++}if(ok<7)return}

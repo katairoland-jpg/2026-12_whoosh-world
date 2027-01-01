@@ -79,7 +79,8 @@ Computers show much more close up, phones stay as light as before.
 - **Trees** (`src/real.js`): within 46 m a tree is drawn by its rich twin: same trunk, branches and outline, but each card of leaves becomes five small twigs, with real branches inside. 11 shapes in place of 8 (oak, beech, birch and pine are new), each still bent by its own numbers. Trunks have roots, moss and bark made in the shader (oak, beech, birch, pine, palm).
 - **Woods**: bushes, young trees, fallen trunks and stumps between the trees (`under` in `src/drive.js`), never on a road, a fallen trunk only where the ground is even. Ferns, ivy, old leaves and in spring wild garlic cover the floor (`src/flowers.js`).
 - **Meadows**: a denser grid, and real bent grass blades within 9 m.
-- **Animals** (`src/wild.js`, also on phones, fewer): 20 kinds, each from a few measures. `here()` says who lives where. Groups graze, look up, walk and run away together. They keep off roads, houses and water, and only come where the land is open all around, not on a lawn in town. Stop, and their card opens.
+- **Animals** (`src/wild.js`, also on phones, fewer): 20 kinds, each from a few measures. `here()` says who lives where. Groups graze, look up, walk and run away together. They keep off roads, houses and water, and only come where the land is open all around (over 75 % of 460 m without streets, houses and yards), so none in a town. Stop, and their card opens.
+- **Dry open land** (savanna, steppe, outback) is told from fields by the colour of its climate (`src/climate.js`): dry grass there, not grain.
 - **Slow computers**: `pace.js` takes the extra detail away first (`RICH` 2, 1, 0), and on a 120 Hz screen also when the rate falls below 72 %.
 
 ## Far trees

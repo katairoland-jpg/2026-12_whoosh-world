@@ -17,7 +17,7 @@ export function makeSat({LOW,lv=0,countryAt,aniso,test,off}){
       const P=four?[0,1,2,3].map(k=>get(s,z+1,x*2+(k&1),y*2+(k>>1)).then(b=>{g.drawImage(b,(k&1)*256,(k>>1)*256,256,256);b.close()})):[get(s,z,x,y).then(b=>{g.drawImage(b,0,0,256,256);b.close()})];await Promise.all(P)
       // an empty picture (all white or all black) counts as missing
       if(s!==EOX){pg.drawImage(c,0,0,6,6);const d=pg.getImageData(0,0,6,6).data;let e=0;for(let i=0;i<144;i+=4){const v=d[i]+d[i+1]+d[i+2];if(v>756||v<6)e++}if(e>5)throw Error('empty')}
-      const q=t.tex=new THREE.Texture(c);q.flipY=false;q.colorSpace=THREE.NoColorSpace;q.generateMipmaps=true;q.minFilter=THREE.LinearMipmapLinearFilter;q.anisotropy=aniso;q.needsUpdate=true;if(LOW)q.onUpdate=()=>{c.width=0;q.onUpdate=null};t.res=40075016/2**z/W;t.st=2;X.loaded++}
+      const q=t.tex=new THREE.Texture(c);q.flipY=false;q.colorSpace=THREE.NoColorSpace;q.generateMipmaps=true;q.minFilter=THREE.LinearMipmapLinearFilter;q.anisotropy=aniso;q.needsUpdate=true;q.onUpdate=()=>{c.width=0;q.onUpdate=null};t.res=40075016/2**z/W;t.st=2;X.loaded++}
     catch(e){t.st=3;t.bad=(t.bad||0)+1;t.next=performance.now()+(e.message==='empty'||e.message==='404'?1e9:4000*3**t.bad);X.failed++}busy--}
   const key=(s,z,x,y)=>s.id+z+'/'+x+'/'+y
   function find(s,n){for(let z=Math.min(n.z,s.max-(s.max>14?0:1));z>=0;z--){const d=n.z-z,t=T.get(key(s,z,n.x>>d,n.y>>d));if(t){t.used=tick;if(t.st===2)return t}}return null}

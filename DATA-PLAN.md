@@ -50,7 +50,12 @@ Value = how much more you recognise the place. Cost = work and loading time. "Te
 | Real cloud cover | how many clouds stand in the sky | same answer as the wind | 3 | 1 | in |
 | Weather stations: NOAA works, METAR blocked for web pages | same as Open-Meteo, only at stations | no gain over Open-Meteo | 1 | 2 | not needed |
 | Mountain tops with their true height (OpenStreetMap `ele`) | summits that are too low where no laser scan exists: Sugarloaf 304 of 396 m, Huayna Picchu 2584 of 2693 m | measured | 4 | 2 | next |
-| National 3D city models: 3DBAG Netherlands, swissBUILDINGS3D, German LoD2, PLATEAU Japan | true roof of every house | not tested | 4 | 5 | later, one country first |
+| Roof worked out from the outline and the neighbours (`src/roofs.js`) | 96 % of the houses have no roof form in the map | every one of 13,400 outlines but 3 solved (Amsterdam, Budapest, Paris), no slower to build, triangles +2 to +11 % on computers | 5 | 2 | in, whole world |
+| Height of the neighbours | 79 % of the houses have no height in the map | 57,000 known heights hidden and guessed: median error 4.8 to 2.5 m. Real gaps are less even, so trust falls where few heights are known | 5 | 1 | in, whole world |
+| Google Open Buildings 2.5D (CC BY 4.0) | height of single houses in Africa, South and South-East Asia, Latin America | 5,900 houses with a known height: median error 5.0 to 3.4 m. Poor for towers | 4 | 2 | in for 214 squares, 1.35 million houses, 0.9 MB |
+| EUBUCCO v0.2 | height of single houses in Europe, 43 % from official data, the rest estimated | not tested, server not reachable from the workspace. Licence still to check | 4 | 3 | next, through the collector |
+| National 3D city models: 3DBAG Netherlands, swissBUILDINGS3D, German LoD2, PLATEAU Japan | true roof of every house | not tested, servers not reachable from the workspace. PLATEAU may be used like CC BY 4.0 | 4 | 5 | after EUBUCCO, one country first |
+| OSM2World, Streets GL, Blosm for Blender | building generators | read, not run. They draw the same map data, so the missing roofs stay missing. Streets GL (MIT) is the closest relative | 2 | 4 | no |
 | Overture places | shops, schools, hotels: right kind of house and sign | data set is there, not tested | 3 | 2 | next |
 | Tree height maps (Meta, ETH) and ESA WorldCover | height of forests, fields where the map is empty | blocked for web pages, would need the collector | 3 | 4 | later |
 | Crop maps (EUCROPMAP, USDA) | which crop stands in which field | not tested | 3 | 3 | later |

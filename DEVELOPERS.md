@@ -75,7 +75,7 @@ The world stands on open data. Thank you to everyone who maps, measures and shar
 | Streets, water, land use, names | OpenStreetMap, served by OpenFreeMap |
 | Buildings, roofs, single trees | Overture Maps |
 | Heights | Terrain Tiles on AWS, Mapterhorn |
-| House heights where the map has none | Global Human Settlement Layer |
+| House heights where the map has none | Neighbouring houses, Google Open Buildings 2.5D (CC BY 4.0), Global Human Settlement Layer |
 | Ground pictures | EOxCloudless (Sentinel-2) and national air photos |
 | Borders and outlines | Natural Earth, OpenStreetMap for Hungary |
 | Facts and photos | Wikidata, Wikipedia, Wikimedia Commons, iNaturalist, GBIF, Macrostrat, Panoramax |

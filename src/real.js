@@ -53,9 +53,10 @@ export const roadMat=({U,FOG,CSH})=>new THREE.ShaderMaterial({uniforms:U,depthWr
   float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1.,0.)),f.x),mix(H(i+vec2(0.,1.)),H(i+vec2(1.,1.)),f.x),f.y);}
   vec4 T(vec2 p){return texture2D(uNz,p);}
   float ln(float d,float w,float px){return 1.-smoothstep(w-px*.5,w+px*.5+.004,d);}
-  void main(){if(uReal<.01)discard;float u=R.x,s=R.y,h=R.z,au=abs(u),rk=J.z,px=max(fwidth(u),.0005),py=max(fwidth(s),.0005);vec2 g=vec2(u,s);float big=T(g*vec2(.031,.0113)).r,mid2=T(g*vec2(.21,.083)+.3).g,near=1.-smoothstep(9.,38.,vD),fine=near>0.?H(floor(g*95.))*.6+N(g*31.)*.4:.5,a=1.,ro=1.;vec3 al,n=uUp;
-    if(R.w>4.5){ // an arrow of white paint. J.w: 1 left, 2 straight on, 4 right, 8 turn round
-      float k=J.w,w=px*.7+.004,L=mod(k,2.),S=step(2.,mod(k,4.)),Q=step(4.,mod(k,8.)),K=step(7.5,k),y=s,side=max(max(L,Q),K),yb=S>.5?-.35:.75;ro=.3;
+  void main(){if(uReal<.01)discard;float jw=J.w,cov=uCov,wet0=uWet;if(jw>4999.){jw-=5000.;cov=wet0=0.;} // a tunnel: no snow, no rain
+    float u=R.x,s=R.y,h=R.z,au=abs(u),rk=J.z,px=max(fwidth(u),.0005),py=max(fwidth(s),.0005);vec2 g=vec2(u,s);float big=T(g*vec2(.031,.0113)).r,mid2=T(g*vec2(.21,.083)+.3).g,near=1.-smoothstep(9.,38.,vD),fine=near>0.?H(floor(g*95.))*.6+N(g*31.)*.4:.5,a=1.,ro=1.;vec3 al,n=uUp;
+    if(R.w>4.5){ // an arrow of white paint. jw: 1 left, 2 straight on, 4 right, 8 turn round
+      float k=jw,w=px*.7+.004,L=mod(k,2.),S=step(2.,mod(k,4.)),Q=step(4.,mod(k,8.)),K=step(7.5,k),y=s,side=max(max(L,Q),K),yb=S>.5?-.35:.75;ro=.3;
       float st=max(abs(u)-.085,max(-2.2-y,y-(S>.5?1.15:yb+.085))),d=st;if(S>.5)d=min(d,max(abs(u)-(2.2-y)*.32,1.1-y));
       if(max(L,K)>.5){d=min(d,max(abs(y-yb)-.085,max(u-.0,-.36-u)));d=min(d,max(abs(y-yb)-(u+.80)*.72,u+.34));}if(Q>.5){d=min(d,max(abs(y-yb)-.085,max(-u,u-.36)));d=min(d,max(abs(y-yb)-(.80-u)*.72,.34-u));}
       a=(1.-smoothstep(-w,w,d))*(.72+.28*smoothstep(.28,.6,T(g*vec2(.9,.5)).r+.12*fine));al=vec3(.62,.61,.57)*(.86+.2*fine);if(a<.01)discard;}
@@ -68,7 +69,7 @@ export const roadMat=({U,FOG,CSH})=>new THREE.ShaderMaterial({uniforms:U,depthWr
     else if(R.w<.5){ // the strip beside the asphalt: gravel, dust, trodden grass
       float t=(au-h)/1.5,e=T(g*vec2(.35,.16)).r*.7+mid2*.3;a=(1.-smoothstep(.15,.85,t+(e-.5)*1.1))*.92;al=mix(vec3(.105,.092,.066),vec3(.195,.175,.140),fine*.6+big*.4)*(.8+.4*mid2);ro=.2;}
     else if(rk<.5){float e=T(g*vec2(.4,.12)).r;float tr=1.-smoothstep(.22,.55,abs(au-h*.52)+(e-.5)*.5);al=mix(vec3(.16,.125,.08),vec3(.29,.235,.16),fine*.5+big*.5)*(.85+.3*mid2);a=clamp(max(tr,1.-smoothstep(.1,.9,au/h+e*.5))*.95,0.,1.)*(1.-smoothstep(h*.85,h,au+e*.3));ro=.15;}
-    else{float sf=floor(J.w/100.+.001),lanes=J.w-sf*100.,two=step(19.5,lanes),mainr=step(2.5,rk);lanes-=two*20.;
+    else{float sf=floor(jw/100.+.001),lanes=jw-sf*100.,two=step(19.5,lanes),mainr=step(2.5,rk);lanes-=two*20.;
       // asphalt: stones, bleached and dark patches, two polished wheel tracks in each lane
       al=mix(vec3(.118,.115,.112),vec3(.092,.093,.097),mainr)*(.62+.42*fine+.42*big)*(.86+.28*mid2);
       float lw=lanes>.5?2.*h/max(lanes,1.):h,lp=lanes>.5?mod(u+h,lw)-lw*.5:au-h*.5,tr=1.-smoothstep(.12,.42,abs(abs(lp)-.78)+(mid2-.5)*.25);al*=1.-.20*tr;ro=1.-.35*tr;
@@ -84,14 +85,14 @@ export const roadMat=({U,FOG,CSH})=>new THREE.ShaderMaterial({uniforms:U,depthWr
       L*=min(1.,.14/max(px,.001)+.25);al=mix(al,vec3(.62,.61,.57)*(.86+.2*fine),L*mix(.55,1.,wear)*.92);
       a=1.-smoothstep(h-.16,h,au+(T(g*vec2(.8,.31)).g-.5)*.34*step(rk,3.5));}
     if(near>0.){vec2 e=vec2(.012,0.);float k=N(g*42.);n=normalize(n+(uAx*(N((g+e.xy)*42.)-k)+uAz*(N((g+e.yx)*42.)-k))*.32*near*ro);}
-    float pud=0.;if(uWet>.02){float w=T(g*vec2(.055,.024)+.4).r*.7+T(g*vec2(.23,.11)).g*.3;pud=uWet*smoothstep(.54,.60,w+.05*uWet)*step(.5,R.w);al*=1.-.52*uWet*(1.-.3*pud);}
-    if(uCov>.01){float lp=au-h*.5,tr=R.w>.5?1.-smoothstep(.16,.5,abs(abs(lp)-.78)):0.;float sn=uCov*clamp(.55+mid2*.7-tr*1.05,0.,1.);al=mix(al,vec3(.80,.84,.90),sn);a=max(a,0.);}
+    float pud=0.;if(wet0>.02){float w=T(g*vec2(.055,.024)+.4).r*.7+T(g*vec2(.23,.11)).g*.3;pud=wet0*smoothstep(.54,.60,w+.05*wet0)*step(.5,R.w);al*=1.-.52*wet0*(1.-.3*pud);}
+    if(cov>.01){float lp=au-h*.5,tr=R.w>.5?1.-smoothstep(.16,.5,abs(abs(lp)-.78)):0.;float sn=cov*clamp(.55+mid2*.7-tr*1.05,0.,1.);al=mix(al,vec3(.80,.84,.90),sn);a=max(a,0.);}
     vec3 v=normalize(-vP);float c=uCv.x>.01?csh(vP):1.,sh=shade(vP,uUp)*c;vec3 o=lit(al,n,vP,sh,1.);
     // a low sun lays its light along the road, and rain turns the road into a mirror
-    vec3 hv=normalize(v+uRL);float nh=max(dot(n,hv),0.),fr=pow(1.-max(dot(v,uUp),0.),5.),gl=mix(26.,170.,max(uWet*.7,pud));o+=uRS*sh*step(0.,dot(uRL,uUp))*(.035+.75*pow(1.-max(dot(hv,v),0.),5.))*pow(nh,gl)*(gl+8.)*.045*mix(.75,1.6,uWet)*ro;
-    vec3 rf=reflect(-v,normalize(mix(n,uUp,max(pud,.75))));rf+=uUp*max(0.,.02-dot(rf,uUp));vec3 sk=skyl(normalize(rf));float K=(.05+.5*fr)*mix(.16,1.,uWet)*mix(1.,1.7,pud);
-    if(uRfK>.01){vec3 q=vec3(0.);float w=0.,rp=mix(.034,.008,pud),jt=ign(gl_FragCoord.xy);vec3 r2=normalize(rf+(uAx*(N(g*3.+uT*.3)-.5)+uAz*(N(g*3.7-uT*.2)-.5))*rp);for(int i=0;i<3;i++){vec4 p=uPV*vec4(vP+r2*max(7.,vD*.7)*(i==0?.5:i==1?1.2:2.8)*(.72+.56*jt),1.);vec2 t=p.xy/max(p.w,.001)*.5+.5;float e=step(0.,p.w)*smoothstep(0.,.25,t.x)*smoothstep(1.,.75,t.x)*smoothstep(1.01,.62,t.y)*step(0.,t.y);q+=pow(min(texture2D(uRf,clamp(t,0.,1.)).rgb,vec3(1.)),vec3(2.2))*e;w+=e;}if(w>0.)sk=mix(sk,q/w*1.2,min(w*.4,.9));K=uWet*(.05+.42*fr+pud*(.12+.40*fr))*mix(1.,.72+.56*T(g*vec2(.5,.06)).r,1.-pud);}
-    o=mix(o,sk,clamp(K,0.,.9)*(1.-uCov)*step(.5,R.w));
+    vec3 hv=normalize(v+uRL);float nh=max(dot(n,hv),0.),fr=pow(1.-max(dot(v,uUp),0.),5.),gl=mix(26.,170.,max(wet0*.7,pud));o+=uRS*sh*step(0.,dot(uRL,uUp))*(.035+.75*pow(1.-max(dot(hv,v),0.),5.))*pow(nh,gl)*(gl+8.)*.045*mix(.75,1.6,wet0)*ro;
+    vec3 rf=reflect(-v,normalize(mix(n,uUp,max(pud,.75))));rf+=uUp*max(0.,.02-dot(rf,uUp));vec3 sk=skyl(normalize(rf));float K=(.05+.5*fr)*mix(.16,1.,wet0)*mix(1.,1.7,pud);
+    if(uRfK>.01){vec3 q=vec3(0.);float w=0.,rp=mix(.034,.008,pud),jt=ign(gl_FragCoord.xy);vec3 r2=normalize(rf+(uAx*(N(g*3.+uT*.3)-.5)+uAz*(N(g*3.7-uT*.2)-.5))*rp);for(int i=0;i<3;i++){vec4 p=uPV*vec4(vP+r2*max(7.,vD*.7)*(i==0?.5:i==1?1.2:2.8)*(.72+.56*jt),1.);vec2 t=p.xy/max(p.w,.001)*.5+.5;float e=step(0.,p.w)*smoothstep(0.,.25,t.x)*smoothstep(1.,.75,t.x)*smoothstep(1.01,.62,t.y)*step(0.,t.y);q+=pow(min(texture2D(uRf,clamp(t,0.,1.)).rgb,vec3(1.)),vec3(2.2))*e;w+=e;}if(w>0.)sk=mix(sk,q/w*1.2,min(w*.4,.9));K=wet0*(.05+.42*fr+pud*(.12+.40*fr))*mix(1.,.72+.56*T(g*vec2(.5,.06)).r,1.-pud);}
+    o=mix(o,sk,clamp(K,0.,.9)*(1.-cov)*step(.5,R.w));
     gl_FragColor=vec4(fog(tone(o),vD),a*uReal);}`})
 
 /* ---------- trees near the car: trunk, branches and leaves with holes, instead of the round cartoon crowns ---------- */

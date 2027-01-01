@@ -121,7 +121,7 @@ Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten 
 - **Damage in layers** (`hurt`, `loosen`, `flap`, `lose` in `src/drive.js`, `reg` and `MORE` in `src/car.js`): a touch scratches the paint, a hit bends the metal (12 dents at once), then a part comes loose and hangs on its last hinge, then it is gone. 31 parts: bumpers, lip, diffuser, exhausts, bonnet, boot, doors, wings, sills, mirrors, lamps, all glass, wheels. The wind lifts a loose bonnet until it blocks the view and tears off, doors swing in bends, bumpers drag with sparks. Bent wheels lean, wobble and pull. Broken headlamps give less light. Each side of the car counts its own damage (`FALL`). Parked cars get dents too. At full damage the car falls apart
 
 ## Memory on phones
-A phone closes a page that uses too much memory: white screen, the page loads again, no error. `src/memory.js` has three steps for phones and tablets: 0 full picture, 1 light, 2 very light. Computers have none. The numbers are in `G` in `src/main.js`, `keepLess` in `src/worker.js` and `MAX` in `src/sat.js`. Test with `&q=low&mem=0`, `1` or `2`.
+A phone closes a page that uses too much memory: white screen, the page loads again, no error. `src/memory.js` has three steps for phones and tablets: 0 full picture, 1 light, 2 very light. Computers have none, but their graphics chip can start again too (sleep, a driver update): then the page starts again at the same place, at most three times in a row. The numbers are in `G` in `src/main.js`, `keepLess` in `src/worker.js` and `MAX` in `src/sat.js`. Test with `&q=low&mem=0`, `1` or `2`.
 - every phone starts at step 1. Two clean visits with 5 minutes of flight each earn step 0. Old phones (iOS 16 or older, Android with up to 3 GB) stay at step 1
 - after a crash the phone is one step lower. Clean visits with 5 minutes of flight earn each step back: two after the first crash, four after a second within 30 days, eight after a third. After 30 days without a crash it starts at step 1 again. The game says that it crashed, and "Discover the world" goes on at the same place
 - the step is chosen at the start of a visit and never changes in flight. It wins over the picture setting
@@ -165,7 +165,7 @@ Stop anywhere, in the air, on foot or in the car, and marks appear on what you s
 Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` creates it. The key in the code is a public one: it can add a report and nothing else, not even read. At most 60 reports an hour and 300 a day for all players together, and each is deleted after 90 days.
 
 ## Check before publishing
-`node tools/check.mjs` opens the built game as a computer, an upright and a sideways phone, in both languages, and tries menus, a test and the report form. Pictures land in `/tmp/whoosh-check`. It needs no map servers, so it cannot see faults of the real map.
+`node tools/check.mjs` opens the built game as a computer, an upright and a sideways phone, in both languages, and tries menus, a test and the report form. Pictures land in `/tmp/whoosh-check`. It also tries the smallest phones, a lost graphics chip and a browser without 3D graphics, where a card with help has to show instead of the menu. It needs no map servers, so it cannot see faults of the real map.
 
 ## Useful URL options
 `?q=low` lighter graphics, `?q=high` full graphics on a phone, `?tilejson=` and `?elev=` your own map servers.

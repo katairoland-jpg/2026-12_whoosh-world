@@ -12,8 +12,14 @@ const hurt=(s,now)=>s.lv>0&&Math.abs(now-s.t)<DAYS*864e5?Math.min(2,s.lv):0
 // iPhones that stop at iOS 16 or earlier (8, X and older) have 2 to 3 GB. An iPad says it is a Mac, so there a function that came with iOS 17 tells. Android tells its memory
 const old=()=>{const u=navigator.userAgent,m=/iPhone|iPad|iPod/.test(u)&&/ OS (\d+)_/.exec(u);return m&&+m[1]<17||/Macintosh/.test(u)&&navigator.maxTouchPoints>1&&!URL.canParse||navigator.deviceMemory<=3?1:0}
 // why: '' step 0 or a computer, 'start' still earning, 'old' small phone, 'crash'. eased: the last crash made the picture simpler
-export const MEM={lv:0,why:'',crashed:false,eased:false,back:null,beat(){},lost(){}}
-export function startMemory(phone){if(!phone)return
+export const MEM={lv:0,why:'',crashed:false,eased:false,back:null,again:0,beat(){},lost(){}}
+// Computers have the memory, but their graphics chip can start again too: after sleep, a driver update, a second game. Everything on it is gone then, so the page starts again at the same place.
+// Kept for this tab only, because all tabs lose it at the same moment. A fourth time within a minute each: it will not get better by itself, so say so and wait for the player
+function computer(){const t0=Date.now(),get=()=>{try{return JSON.parse(sessionStorage[BACK])||{}}catch(e){return{}}},put=v=>{try{sessionStorage[BACK]=JSON.stringify(v);return true}catch(e){return false}},b=get();try{sessionStorage.removeItem(BACK)}catch(e){}
+  if(fresh(b,t0)){MEM.back=b.p||null;MEM.again=b.n||1}
+  MEM.lost=place=>{const t=Date.now(),n=MEM.again&&t-t0<FRESH?MEM.again+1:1,p=place();if(n>3){window.ergyeSorry?.(true);return}
+    const go=()=>{if(document.hidden)return;if(put({t:Date.now(),n,p}))location.reload();else window.ergyeSorry?.(true)};document.addEventListener('visibilitychange',go);setTimeout(go,400)}}
+export function startMemory(phone){if(!phone){computer();return}
   const now=Date.now(),s=read(K),r=read(RUN),b=read(BACK),low=old(),bad=hurt(s,now),force=/^[012]$/.test(Q.get('mem')),why=h=>!MEM.lv?'':h?'crash':low?'old':'start'
   let lv=bad?Math.max(low,bad):low||(s.ok>=need(s,now)?0:1);drop(RUN);drop(BACK)
   const c=fresh(r,now)?!r.flat&&r:fresh(b,now)&&b.lv>=0&&b,at=c&&c.lv>=0?Math.min(2,c.lv):lv

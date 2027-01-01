@@ -63,6 +63,6 @@ export function makeUnlock(X){
   function hits(q){const l=q?search(q,6):[];$('#wR').replaceChildren(...l.map(a=>{const b=el('button','',full(a));b.type='button';b.onclick=()=>{form.home=a;$('#wHA').value='';hits('');draw()};return b}))}
   $('#wHA').oninput=e=>hits(e.target.value);$('#wF').onsubmit=e=>{e.preventDefault();if(!form.home){const a=search($('#wHA').value,1)[0];if(!a){toast(L('Choose your home area first','Előbb válaszd ki az otthonodat'));$('#wHA').focus();return}form.home=a}create({name:$('#wN').value.trim().slice(0,14)||L('Explorer','Felfedező'),face:form.face,home:form.home.id,level:form.lv});location.reload()};$('#wX').onclick=()=>{if(form&&Players.list.length)who();else X.home()}
   let sure=0;$('#wD').onclick=()=>{if(!sure){sure=1;$('#wD').textContent=L(`Delete ${ME.name} and all progress? Tap again`,`Törlöd: ${ME.name} és minden eredménye? Koppints újra`);setTimeout(()=>{sure=0;$('#wD').textContent=L('Delete this player','Játékos törlése')},4000);return}remove(ME.id);location.reload()}
-  $('#mWho').replaceChildren(el('i','fc',ME.face),el('span','',known?`${ME.name} ★ ${num(ME.pts)}`:''));$('#mWho').onclick=who
-  const badge=()=>{$('#mWho').lastChild.textContent=known?`${ME.name} ★ ${num(ME.pts)}`:''}
+  $('#mWho').replaceChildren(el('i','fc',ME.face),el('b','',known?ME.name:''),el('span'));$('#mWho').onclick=who
+  const badge=()=>{$('#mWho').lastChild.textContent=known?`★ ${num(ME.pts)}`:''};badge()
   return Object.assign(U,{bits,open:true,isOpen:open,canDrive:drive,show,list,rows,tick,fog,test,questions,mayDrive,points,who,badge,rank,known,home:()=>byId.get(ME.home),AREAS,byId,areaAt,ME})}

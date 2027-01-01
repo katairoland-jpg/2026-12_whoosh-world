@@ -10,7 +10,7 @@ import{HU,L as _L,T as _t,num,dec,LOC}from'./i18n.js'
 import{makePlay}from'./play.js'
 import{PD}from'./store.js'
 import{makeUnlock}from'./unlock.js'
-import{makeReport,device}from'./report.js'
+import{makeReport,device,noPicture}from'./report.js'
 import{makeSky,TIMES,WNAMES,SEASONS,seasonOf}from'./sky.js'
 import{makeLife}from'./life.js'
 import{photoOf,COURSES,makeRace}from'./guide.js'
@@ -63,7 +63,7 @@ const V3=a=>new THREE.Vector3(a[0],a[1],a[2])
 
 /* ===== renderer ===== */
 THREE.ColorManagement.enabled=false
-const ren=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',canvas:$('#c')});ren.outputColorSpace=THREE.LinearSRGBColorSpace
+const ren=(()=>{try{return new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',canvas:$('#c')})}catch(e){noPicture($);throw e}})();ren.outputColorSpace=THREE.LinearSRGBColorSpace
 // Near things first, then the ground, the sky last: what is hidden behind a house is never painted. so: group (0 houses, 1 trees, 2 the rest, 3 sky), sk: distance
 ren.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||(a.object.so??2)-(b.object.so??2)||(a.object.sk||0)-(b.object.sk||0)||a.id-b.id)
 let dpr=Math.min(devicePixelRatio||1,G.dpr);ren.setPixelRatio(dpr)
@@ -497,7 +497,7 @@ const PANELS=['#help','#find','#rinks','#skyP','#pop','#clue','#finds','#chP','#
 const typing=()=>/INPUT|TEXTAREA/.test(document.activeElement?.tagName)
 addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeElement.blur();return}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)&&mode!=='menu')e.preventDefault();if(e.repeat)return;K[e.code]=1
-  if(mode==='menu'){if(e.code==='Escape'&&document.body.dataset.page==='hub')home();return}if(mode==='quiz'){if(/^Digit[1-4]$/.test(e.code))$('#qO').children[+e.code[5]-1]?.click();if(e.code==='Enter'&&!$('#qA').hidden)PL.qNext();return}
+  if(mode==='menu'){if(e.code==='Escape'){if(PANELS.some(q=>!$(q).hidden))closePanels();else if(document.body.dataset.page==='hub')home()}return}if(mode==='quiz'){if(/^Digit[1-4]$/.test(e.code))$('#qO').children[+e.code[5]-1]?.click();if(e.code==='Enter'&&!$('#qA').hidden)PL.qNext();return}
   if((e.code==='KeyE'||e.code==='Enter')&&mode==='fly'){if(DR.on){DR.leave();return}if(DR.near||e.code==='KeyE'){e.preventDefault();startCar();return}}
   if(e.code==='KeyI'&&DS.show){DS.aim?DS.openCard(DS.aim.q):0;return}if(e.code==='Escape'&&DS.open){DS.close();return}
   if(DR.on&&(e.code==='KeyC'||e.code==='KeyB')){DR.sit();return}if(DR.on&&e.code==='KeyR'){DR.repair();return}
@@ -880,8 +880,8 @@ function whereAmI(){const la=S.lat/DEG,lo=S.lon/DEG,c=countryAt(la,lo),sea=c?nul
 const Game={seq:0}
 const kmBetween=(p,la,lo)=>Math.acos(clamp(dot(p,dirOf(la*DEG,lo*DEG)),-1,1))*R/1000
 const fmtKm=k=>k<1?Math.round(k*1000)+' m':k<20?dec(k,1)+' km':num(Math.round(k))+' km'
-const credit=()=>{const c=$('#credit').classList;c.add('on');clearTimeout(credit.t);credit.t=setTimeout(()=>c.remove("on"),12000)};$('#crB').onclick=credit // the full credits for some seconds, then a small button
-const setMode=m=>{if(m!=='fly')DR.leave(1);mode=m;if(m!=='show')document.body.classList.remove('cover');document.body.dataset.mode=m;$('#pop').hidden=$('#clue').hidden=true;if(m==='fly'||m==='seek')credit();for(const k in K)K[k]=0;if(m!=='fly'&&m!=='seek'&&document.pointerLockElement)document.exitPointerLock()}
+const credit=(on=true)=>{const c=$('#credit').classList;c.toggle('on',on);clearTimeout(credit.t);if(on)credit.t=setTimeout(()=>c.remove("on"),12000)};$('#crB').onclick=()=>credit() // the full credits for some seconds, then a small button
+const setMode=m=>{if(m!=='fly')DR.leave(1);mode=m;if(m!=='show')document.body.classList.remove('cover');document.body.dataset.mode=m;$('#pop').hidden=$('#clue').hidden=true;credit(m==='fly'||m==='seek');for(const k in K)K[k]=0;if(m!=='fly'&&m!=='seek'&&document.pointerLockElement)document.exitPointerLock()}
 
 /* ===== menu, search, help, sound ===== */
 const toast=(t,ms=2600)=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
@@ -901,7 +901,7 @@ let trip=null;const keepTrip=()=>{if(realm!=='world'||mode!=='fly')return;DR.lea
 // after the phone has closed the page, "Discover the world" goes on where the trip stopped
 const tripSafe=()=>realm==='world'&&mode==='fly'?{...tripNow(),...(DR.on?{alt:S.alt+60,ground:false}:{})}:trip
 {const b=MEM.back;if(b&&['la','lo','alt','brg','pitch','gear'].every(k=>Number.isFinite(b[k]))&&Math.abs(b.la)<=85&&1){b.gear=clamp(Math.round(b.gear),0,2);trip=b}}
-if(LOW){setInterval(()=>MEM.beat(tripSafe,mode==='fly'||mode==='seek'),2000);ren.domElement.addEventListener('webglcontextlost',()=>MEM.lost(tripSafe))}
+if(LOW)setInterval(()=>MEM.beat(tripSafe,mode==='fly'||mode==='seek'),2000);ren.domElement.addEventListener('webglcontextlost',()=>MEM.lost(tripSafe))
 function setRealm(r){if(realm===r)return;keepTrip();realm=r;document.body.dataset.realm=r;S.perch=null;MP.trail=[];MP.at=0}
 const wipe=f=>{if(Q.has('manual')||CALM){f();return}const e=$('#wipe');e.hidden=false;e.animate([{clipPath:'circle(0% at 50% 50%)'},{clipPath:'circle(75% at 50% 50%)'}],{duration:380,easing:'ease-in',fill:'forwards'}).onfinish=()=>{f();e.animate([{opacity:1},{opacity:0}],{duration:520,delay:160,fill:'forwards'}).onfinish=()=>{e.getAnimations().forEach(a=>a.cancel());e.hidden=true}}}
 const home=()=>{UN.badge();closePanels();bigMap(false);if(mode==='fly')keepTrip();if(RC.on)raceOff();PL.leave();setRealm('world');document.body.dataset.page='home';setMode('menu')}
@@ -1005,6 +1005,6 @@ export function frame(now,fixed){const real=(now-last)/1000,raw=clamp(real,.001,
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);if(!PACE.skip(n))frame(n)} // ask for the next frame first: one error must never stop the game
 // ?unlocked: for testing, the whole world is open as long as this page is. Badges and saved progress stay as they are
 if(Q.has('unlocked')){UN.all=true;setTimeout(()=>toast(_L('Test version: the whole world is open.','Tesztváltozat: az egész világ nyitva van.'),4000),2500)}
-connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}if(MEM.crashed)setTimeout(()=>MEM.crashed&&toast(!MEM.eased?_L('Sorry, the game crashed. The picture is already the simplest one.','Bocs, a játék összeomlott. A kép már így is a legegyszerűbb.'):PIC.pick==='auto'?_L('Sorry, the game crashed. Auto made the picture simpler so it runs safely.','Bocs, a játék összeomlott. Az Automata mód egyszerűbb képre váltott, hogy biztonságosan fusson.'):_L('Sorry, the game crashed. The picture is simpler now so it runs safely.','Bocs, a játék összeomlott. A kép most egyszerűbb, hogy biztonságosan fusson.'),10000),900);document.body.classList.toggle('touch',TOUCH);if(!Q.has('manual'))requestAnimationFrame(loop)
+connect();setGear(1);document.body.dataset.realm='world';document.body.dataset.page='home';setMode('menu');{const h=UN.home();if(h&&h.id!=='HUN.3160')setPlace(h.la,h.lo,900,10);UN.tick(0);if(!UN.known)UN.who()}if(MEM.crashed)setTimeout(()=>MEM.crashed&&toast(!MEM.eased?_L('Sorry, the game crashed. The picture is already the simplest one.','Bocs, a játék összeomlott. A kép már így is a legegyszerűbb.'):PIC.pick==='auto'?_L('Sorry, the game crashed. Auto made the picture simpler so it runs safely.','Bocs, a játék összeomlott. Az Automata mód egyszerűbb képre váltott, hogy biztonságosan fusson.'):_L('Sorry, the game crashed. The picture is simpler now so it runs safely.','Bocs, a játék összeomlott. A kép most egyszerűbb, hogy biztonságosan fusson.'),10000),900);if(MEM.again)setTimeout(()=>toast(_L('The graphics of this device stopped for a moment, so the game started again.','Az eszköz grafikája egy pillanatra leállt, ezért a játék újraindult.')+(trip?_L(' "Discover the world" goes on where you were.',' A "Fedezd fel a világot" gomb ott folytatja, ahol jártál.'):''),8000),900);document.body.classList.toggle('touch',TOUCH);document.body.dataset.ready=1;if(!Q.has('manual'))requestAnimationFrame(loop)
 if(Q.has('perf'))frame=startPerf({frame,ren,S,PACE,MEM,LOW,SKY,UN,DR,MP,SAT,$,home,tripSafe,setMode,setPlace,closePanels,groundAt,STAT,parts:()=>[want.length,detWant,inbox.length+dinbox.length],waiting:()=>want.length+detWant+inbox.length+dinbox.length})
 if(Q.has('debug')||Q.has('manual'))window.W={MEM,PIC,PACE,G,get roomK(){return roomK},get trip(){return trip},tripSafe,SAT,PH,toHub,home,get realm(){return realm},set realm(v){realm=v},FL,FLW,WILD,MIR,goFall,setRealm,toWorld,get PL(){return PL},get UN(){return UN},DR,DS,RU,night,get NQ(){return NQ},set NQ(v){NQ=v},setView:v=>{frame.view=v},setRinks,CLD,first,stems,PO,perch,roofAt,solidsAt,CM,colourMap,MP,AIM,RC,startRace,goTo,bigMap,photoOf,minimap,mapInfo,SKY,life,U,zen,wake,QL,AD,setQ,insideHall,ARENAS,get hall(){return hall},get treeQ(){return treeQ},get RICH(){return RICH},set RICH(v){RICH=v;DR.rich(v)},Rinks,RK,markSeen,hero,rinkScan,STAT,get pieces(){return pieces.length},S,frame,draw,setPlace,setMode,flyTo,Game,K,In,setGear,det,nodes,ren,cam,marks,groundAt,get shown(){return shown},get want(){return want.length},get det1(){return detWant},get covered(){return covered},get jobs(){return jobs.size},inbox,dinbox,get camAlt(){return camAlt}}

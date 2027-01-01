@@ -7,7 +7,7 @@ const WIDE=960,MAX=270000
 const errs=[],note=m=>{m=String(m||'').slice(0,220);if(m&&!errs.includes(m)){errs.push(m);if(errs.length>5)errs.shift()}}
 addEventListener('error',e=>{if(e.message)note(e.message+' @'+(e.lineno||0)+':'+(e.colno||0))});addEventListener('unhandledrejection',e=>note('promise: '+(e.reason?.message||e.reason)))
 // canvas: the game. draw(): paints it now, a WebGL picture is gone after the frame. map: the small map or null
-function snap({canvas,draw,map}){try{draw();const k=Math.min(1,WIDE/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas'),x=c.getContext('2d');c.width=Math.max(1,Math.round(canvas.width*k));c.height=Math.max(1,Math.round(canvas.height*k));x.drawImage(canvas,0,0,c.width,c.height)
+function snap({canvas,draw,map}){if(!canvas)return null;try{draw();const k=Math.min(1,WIDE/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas'),x=c.getContext('2d');c.width=Math.max(1,Math.round(canvas.width*k));c.height=Math.max(1,Math.round(canvas.height*k));x.drawImage(canvas,0,0,c.width,c.height)
     if(map?.width){const w=Math.round(c.width*.24),h=Math.round(w*map.height/map.width);x.fillStyle='#fffaf0';x.fillRect(c.width-w-14,10,w+4,h+4);x.drawImage(map,c.width-w-12,12,w,h)}
     for(const q of[.72,.55,.4,.25]){const u=c.toDataURL('image/jpeg',q);if(u.length<MAX&&u.startsWith('data:image/jpeg'))return u}}catch(e){note('picture: '+e.message)}return null}
 export function makeReport({$,open,close,toast,context,shot}){
@@ -28,3 +28,5 @@ export function makeReport({$,open,close,toast,context,shot}){
   return{show}}
 // what kind of device, without anything that names a person
 export const device=()=>({lang:LOC,ua:navigator.userAgent.slice(0,200),w:innerWidth,h:innerHeight,dpr:Math.round((devicePixelRatio||1)*100)/100,ver:document.lastModified,test:/\/test\.html$/.test(location.pathname)||undefined})
+// The game can't start without 3D graphics, but its player can still tell us: the card in index.html gets a button for the form, without a picture and a place
+export function noPicture($){const b=$('#syR'),back=()=>{$('#repP').hidden=true;$('#sorry').hidden=false},R=makeReport({$,close:back,toast(t){back();b.disabled=true;b.textContent=t},open(q){$('#sorry').hidden=true;$(q).hidden=false},shot:()=>({}),context:()=>({mode:'no 3D',...device()})});b.hidden=false;b.onclick=()=>R.show()}

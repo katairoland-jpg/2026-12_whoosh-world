@@ -12,7 +12,8 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
   const target=()=>phone&&pick==='smooth'||pick==='auto'&&AD.lock?30:0 // a computer is never held back
   /* ---------- a change is a trial: the first tick after it does not count, the next two decide ---------- */
   const test=(end,undo,free)=>{T={end,undo,free,n:0,sum:0};low=ok=0}
-  const good=(g,was)=>g>=was*1.08||g>=(AD.lock||AD.cap?28.5:57)
+  // over 51 is good enough whatever the gain: the limit of 30 comes only below 50
+  const good=(g,was)=>g>=was*1.08||!AD.lock&&!AD.cap&&was<50&&g>=51||g>=(AD.lock||AD.cap?28.5:57)
   // what makes it hard here: 1 night, 2 the car, 4 a new place that loads. Steps and the lock that came with it go with it
   const here=()=>(night.on()?1:0)|(drive.on()?2:0)|(t0()-busyAt<6000?4:0)
   const lock=now=>{if(freed&&now-freed<8*MIN)pause=more(pause,30*MIN);AD.lock=true;AD.cap=false;freed=0;freeAt=now+pause;hold=now+5000;gap=MIN;low=ok=0}
@@ -28,6 +29,8 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     for(const[x,m]of X)if(x.on()&&x.q>0&&now>m.no){const q=x.q;x.q=q-1;return test((g,now)=>{if(!good(g,f)){x.q=q;m.no=now+m.gap;m.gap=more(m.gap)}},()=>{x.q=q})}
     if(AD.l<floor()&&now>hold){upGap=upped&&now-upped<3*MIN?more(upGap):45e3;upAt=now+upGap;return less(f,AD.l)}
     if(!phone||AD.lock||AD.cap||low<5||loading()>12&&low<12)return
+    // before a phone is held at 30 it shows what it can do with the least sharp of the cheap steps. 46 running free is better than 30
+    if(AD.l<floor()){const l=AD.l;set(floor());return test((g,now)=>{if(g>=47){hold=now+gap;upAt=now+upGap;return}set(l);lock(now)},()=>set(l))}
     lock(now)}
   function up(now,work){
     const back=undo=>test((g,now)=>{if(g<(AD.lock||AD.cap?28:55)){undo();upAt=now+upGap;upGap=more(upGap)}else{upped=now;upAt=now+8000}},undo),l=AD.l
@@ -39,7 +42,7 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     if(T){if(++T.n<2)return;T.sum+=f;if(T.n<3)return;const q=T;T=null;low=1;return q.end(q.sum/2,now)}
     if(AD.cap&&(f>34||now>probeAt)){AD.cap=false;low=0;if(f>34)probeAt=0}
     const held=AD.lock||AD.cap
-    if(f<(held?26.5:50)){low++;ok=0;if(low>=(now-busyAt<6000?5:2))down(f,now);return} // new pieces of the map make it stumble for a moment, that is no reason
+    if(f<(held?26.5:phone&&AD.l>=floor()?46:50)){low++;ok=0;if(low>=(now-busyAt<6000?5:2))down(f,now);return} // new pieces of the map make it stumble for a moment, that is no reason
     low=Math.max(0,low-2);if(busy)return
     if(f>(held?28:phone?55:57))ok++
     if(freed&&now-freed>8*MIN){freed=0;pause=1.5*MIN}

@@ -11,7 +11,7 @@ export function picLine(pick,s,why){const tab=Math.min(screen.width,screen.heigh
   if(pick==='smooth'&&s.phone)return L(`The simplest picture, the easiest one for this ${en}.`,`A legegyszerűbb kép, ezt bírja a legkönnyebben a ${hu}.`)
   if(pick!=='auto')return pick==='beautiful'&&s.mem>0?L(`As beautiful as this ${en} can safely show.`,`Ennél szebbet ez a ${hu} nem bír biztonságosan.`):''
   const slow=s.target===30||s.step>=3,now=s.auto||(slow||s.mem===2?'smooth':!s.target&&!s.step&&!s.mem?'beautiful':'balanced')
-  const r=why==='crash'?L('The game crashed, so the picture is simpler.','A játék összeomlott, ezért egyszerűbb a kép.')
+  const r=why==='crash'?L('The game crashed, so the picture is simpler for now. Flights without trouble bring it back.','A játék összeomlott, ezért most egyszerűbb a kép. Gond nélküli repülésekkel visszajön.')
     :why==='old'?L(`The picture is simpler, to suit this ${en}.`,`Egyszerűbb a kép, hogy ez a ${hu} is bírja.`)
     :why==='start'&&!slow?L('It gets richer after a few flights without trouble.','Néhány gond nélküli repülés után szebb lesz.') // no promise when speed is what holds it back
     :s.target===30&&!s.step?L(`The game keeps a calm, even pace that suits this ${en}.`,`A játék nyugodt, egyenletes tempót tart, ahogy ennek a ${hu==='tablet'?'tabletnek':'telefonnak'} jó.`)

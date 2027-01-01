@@ -66,6 +66,10 @@ Code: `src/play.js` games, hub, challenges. `src/learn-data.js` what there is to
 ## Flower meadows
 In the real look, meadows bloom: 16 real species, by region (Central Europe, Mediterranean, high mountains, North America, Asia, Australia). Stop next to them and they become cards to guess. Code: `src/flowers.js`. All flowers are one draw call of 6 triangles each (65,000 on a computer, 13,000 on a phone). The grid walks with you and every flower comes from a hash of its place, so nothing is stored. Far away they are fewer but bigger. A small picture of the ground from above says how high it is and where it is green. None in winter, few in autumn.
 
+## Leaves and flowers are cut to shape
+
+A leaf or flower is a picture on a flat card, and the empty part of the card costs drawing time too. `src/fit.js` reads each picture once and cuts its card close to the outline: eight corners for a spray of leaves, a leaning four-cornered card for fir, palm and the plants of meadows and fields. New pictures are fitted by themselves. Counted card pixels in the same view: broad-leaved trees -24 %, firs and palms -38 %, meadow and crops -11 to -13 %. The price is more triangles (a leaf card has 6, not 2).
+
 ## Far trees
 Beyond about 140 m (80 m on a phone) every tree in the real look is one flat card with pictures of the full leafy tree, taken from 36 directions (25 on a phone), from the side up to straight above. The three nearest pictures are mixed, so trees stay right when you fly over them. Card: eight corners that hug the tree. Light, shadow and season are worked out live. Code: `makeFarTrees` in `src/real.js`, baked at the start, one kind of tree per frame. When a tree changes between card and full tree, the two melt over in a quarter of a second (`TREE_FADE`), by time and not by distance, so no tree is drawn twice for longer than that.
 

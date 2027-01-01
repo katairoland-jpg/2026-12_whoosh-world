@@ -1,0 +1,36 @@
+name: Check the facts
+# Never runs by itself: only from the "Run workflow" button, or when the list on the branch "facts" is changed on purpose.
+# Every part writes its answers to a branch of its own (facts-items, facts-rivers, ...), never into the game
+on:
+  workflow_dispatch:
+  push:
+    branches: [facts]
+    paths: [data/check/in.json, tools/facts.mjs]
+permissions:
+  contents: write
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [hunmap 0 1, osmrivers 0 4, osmrivers 1 4, osmrivers 2 4, osmrivers 3 4, sight2 0 5, sight2 1 5, sight2 2 5, sight2 3 5, sight2 4 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/facts.mjs ${{ matrix.part }} 2>&1 | tee data/check/log.txt
+        timeout-minutes: 50
+      - name: Save the answers on a branch of their own
+        if: always()
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          git config user.name "Whoosh collector"
+          git config user.email "actions@github.com"
+          B="facts-$(echo $PART | cut -d' ' -f1,2 | tr -d ' ')"
+          git checkout -B "$B"
+          git add -f data/check
+          git commit -m "Facts to compare" || exit 0
+          for i in 1 2 3; do git push -f origin "$B" && exit 0; sleep 10; done

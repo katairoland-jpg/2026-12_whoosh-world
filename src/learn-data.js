@@ -68,6 +68,22 @@ export const LIVES={"African elephant":"Kenya,Tanzania,South Africa,Botswana,Zim
 "Saguaro":"United States of America,Mexico",
 "Rafflesia arnoldii":"Indonesia,Malaysia",
 "Edelweiss":"Switzerland,Austria,Italy,France,Slovenia,Germany,Spain,Romania,Slovakia,Poland,Bulgaria,Liechtenstein"}
+// Countries where it also lives, or was brought to, outside of the circles above. It is never a wrong answer there. Compared with the sightings in GBIF
+export const ALSO={"African elephant":"Gabon,Congo,Dem. Rep. Congo,Eq. Guinea,Benin,Burkina Faso,Niger,Nigeria,Ghana,Togo,Côte d'Ivoire,Liberia,Sierra Leone,Guinea,Guinea-Bissau,Mali,Senegal,Somalia,Eritrea,eSwatini,Lesotho",
+"Lion":"India,Benin,Burkina Faso,Niger,Nigeria,Cameroon,Chad,Central African Rep.,Senegal,Mali,Guinea,Somalia,Sudan,Dem. Rep. Congo,Rwanda,Malawi,eSwatini",
+"Polar bear":"United States of America,Iceland",
+"Dromedary":"India,Pakistan,Iran,Kenya,Ethiopia,Australia,Syria,Israel,Palestine,Lebanon,Turkey,Turkmenistan,Uzbekistan,Kazakhstan,Afghanistan,Senegal,Nigeria,Bahrain,Spain,Burkina Faso,Cameroon,S. Sudan,Uganda",
+"Hungarian grey cattle":"Austria,Slovakia,Romania,Serbia,Germany,Croatia,Slovenia",
+"Koala":"","Reindeer":"Iceland,Greenland,Mongolia,China,United Kingdom,S. Geo. and the Is.,Fr. S. Antarctic Lands,Denmark,Estonia",
+"Brown-throated sloth":"Argentina,Paraguay,Guatemala,Belize,El Salvador,Guyana,Suriname,France,Trinidad and Tobago",
+"Tiger":"Thailand,Malaysia,Myanmar,China,Laos,Vietnam,Cambodia,North Korea",
+"Bornean orangutan":"Brunei","Jaguar":"Mexico,Belize,Guatemala,Honduras,Nicaragua,Costa Rica,Panama,El Salvador,Argentina,United States of America,France,Uruguay",
+"Andean condor":"Venezuela,Paraguay,Brazil,Falkland Is.",
+"Bald eagle":"Mexico,Bermuda,St. Pierre and Miquelon,Belize,Greenland","American bison":"Mexico,Russia",
+"European bison":"Russia,Germany,Bulgaria,Latvia,Moldova,Czechia,Hungary,Switzerland,Denmark,Sweden,Netherlands,Spain,Azerbaijan,United Kingdom,France,Italy,Austria",
+"Great bustard":"Austria,Germany,Slovakia,Czechia,Serbia,Romania,Ukraine,Russia,Turkey,Kazakhstan,Mongolia,China,Morocco,Iran,Iraq,Syria,Uzbekistan,Kyrgyzstan,Turkmenistan,Tajikistan,Azerbaijan,Armenia,Georgia,United Kingdom,Poland,Moldova,Bulgaria,Croatia,South Korea,North Korea,Japan",
+"Meerkat":"Angola,Lesotho,Zimbabwe","Snow leopard":"","Giant sequoia":"United Kingdom,France,Germany,Switzerland,Austria,Italy,Spain,Hungary,New Zealand,Australia,Canada,Belgium,Netherlands,Czechia,Slovakia,Slovenia,Croatia,Poland,Romania,Bulgaria,Serbia,Portugal,Ireland,Luxembourg",
+"Edelweiss":"Croatia,Bosnia and Herz.,Serbia,Montenegro,Albania,Macedonia,Kosovo,Andorra,Greece,Ukraine,Czechia,Hungary","Rafflesia arnoldii":"Brunei"}
 // is this place inside its home? tight: only the middle of the circle, for questions that must be true
 export const livesAt=(q,la,lo,country,tight=1)=>{const D=Math.PI/180,km=z=>{const x=Math.sin((z[0]-la)*D/2)**2+Math.cos(la*D)*Math.cos(z[0]*D)*Math.sin((z[1]-lo)*D/2)**2;return 12742*Math.asin(Math.min(1,Math.sqrt(x)))};const l=LIVES[q[0]];return(!l||l.split(',').includes(country)||!country&&Math.hypot(la-q[5][0],(lo-q[5][1])*Math.cos(la*D))<.5)&&q[6].some(z=>km(z)<z[2]*tight)}
 // Rivers: name, level, length in km, rough course from the spring to the mouth (lat, lon). tools/courses.mjs finds the exact line on the world map

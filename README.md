@@ -113,6 +113,8 @@ Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one hei
 
 Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 
+The map draws the towers of a bridge as filled outlines, which would become houses in the middle of the road. `src/gates.js` opens everything a deck runs through: a tower becomes a gate with a leg on each side and beams above, an anchorage ends below the deck, a house gets a passage, a small roof is lifted. Large buildings with their own roads inside (car parks, stations) stay as they are. Check after a change: `node tools/gates-check.mjs` goes through all collected squares.
+
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 
 ## Handling

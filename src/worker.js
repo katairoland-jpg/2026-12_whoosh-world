@@ -4,6 +4,7 @@ import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
 import {PMTiles,FetchSource} from 'pmtiles'
+import {gate} from './gates.js'
 import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
 import {readBuildings,readSmall,cut,unpack,withBox,SC,WIDE,ONE,TWO} from './over.js'
 import {region,isMuslimStyle,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
@@ -441,7 +442,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     const dead=ghost&&(x+cx/4096)>9010.2&&(x+cx/4096)<9010.75&&(y+cy/4096)>5756.95&&(y+cy/4096)<5757.45
     const jit=.02+hash(Math.round(cx*3),Math.round(cy*3))*.16/mk
     clean.forEach((r,k)=>{const q=r.map((b,i)=>{const a=r[(i+r.length-1)%r.length],c=r[(i+1)%r.length],l1=Math.hypot(b.x-a.x,b.y-a.y)||1,l2=Math.hypot(c.x-b.x,c.y-b.y)||1,nx=(b.y-a.y)/l1+(c.y-b.y)/l2,ny2=-(b.x-a.x)/l1-(c.x-b.x)/l2;return{x:b.x+nx*jit*.5,y:b.y+ny2*jit*.5}});clean[k]=q})
-    const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=hash(seed,sd2),rn2=hash(sd2,seed)
+    const seed=(x*4096+Math.round(cx))|0,sd2=(y*4096+Math.round(cy))|0,rn=p.rn??hash(seed,sd2),rn2=p.rn2??hash(sd2,seed)
     const gc=gh(cx,cy);let gl=gc;for(const q of o)gl=Math.min(gl,gh(q.x,q.y))
     if(p.cls==='roof'&&p.floors&&!p.syn&&Math.abs(p.render_height-(p.floors*3.15+(p.rhh||1)))<.12)p.render_height=0 // floors, but no height: a low roof over a yard
     const known=p.render_height&&Math.abs(p.render_height-5)>.01 // 5 m is the map's "height unknown": guess from the shape instead
@@ -536,10 +537,13 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     const cx=(f.x0+f.x1)/2+ox,cy=(f.y0+f.y1)/2+oy,hut=A<34&&stops.some(q=>Math.hypot(q.x-cx,q.y-cy)*mk<16);if(hut)huts.push([cx,cy]);if(!ox&&!oy&&!hut)return f
     // a hut at a bus stop is an open shelter
     return{...f,x0:f.x0+ox,x1:f.x1+ox,y0:f.y0+oy,y1:f.y1+oy,p:hut?{...p,cls:'roof',floors:0,render_height:2.7,render_min_height:0,rs:'flat',rc:[96,104,112],wc:[96,104,112]}:p,g:f.g.map(r=>r.map(q=>({x:q.x+ox,y:q.y+oy})))}}
-  for(const f0 of T.building||[]){if(f0.t!==3||f0.p.hide_3d)continue;const f=placed(f0);if(!f)continue
+  // a building that a bridge may run through waits until the decks are known (gates.js)
+  const BRD=(T.transportation||[]).filter(f=>f.t===2&&f.L*mk>=5&&ROAD[f.p.class]),waits=[],plates=[]
+  const draw=f=>{
     let cur=null,sg=0;const flush=()=>{if(cur)try{building(cur,f.p)}catch(e){}}
     for(const r of f.g){if(r.length<4)continue;let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y)
       if(!sg)sg=Math.sign(s)||1;if(s*sg>0||!cur){flush();cur=[r]}else cur.push(r)}flush()}
+  for(const f0 of T.building||[]){if(f0.t!==3||f0.p.hide_3d)continue;const f=placed(f0);if(!f)continue;if(!f.p.own&&BRD.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0))waits.push(f);else draw(f)}
 
   // fences and hedges of the village
   // the plot lines and the map's roads do not always agree: never put a fence on a street
@@ -671,8 +675,10 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
         if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){{const m=(wr-wl)/2/mk,n=(prev.wr-prev.wl)/2/mk;decks.push(prev.px-prev.dy*n,prev.py+prev.dx*n,prev.t-.12,px-dy*m,py+dx*m,t-.12,(wl+wr+prev.wl+prev.wr)/4)}const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7]);for(const k of[8,10])if(p[k]>=0&&s[k]>=0)idx.push(...(k===8?[p[k+1],p[k],s[k],p[k+1],s[k],s[k+1]]:[p[k],p[k+1],s[k+1],p[k],s[k+1],s[k]]))}
         // both squares know the piece on their border, so a car is never without a floor there
         if(prev&&(px+prev.px)/2>-26&&(py+prev.py)/2>-26&&(px+prev.px)/2<4122&&(py+prev.py)/2<4122){
-          solids.push({r:[[ex(prev.lx),ny(prev.ly),ex(prev.rx),ny(prev.ry),ex(rx),ny(ry),ex(lx),ny(ly)]],b:Math.min(u,prev.u),t:(t+prev.t)/2,deck:1})}
+          solids.push({r:[[ex(prev.lx),ny(prev.ly),ex(prev.rx),ny(prev.ry),ex(rx),ny(ry),ex(lx),ny(ly)]],b:Math.min(u,prev.u),t:(t+prev.t)/2,deck:1})
+          plates.push({q:[{x:prev.lx,y:prev.ly},{x:prev.rx,y:prev.ry},{x:rx,y:ry},{x:lx,y:ly}],b:Math.min(u,prev.u),t:Math.max(t,prev.t),car:!/^(rail|transit|path)$/.test(f.p.class)})}
         prev={s,lx,ly,rx,ry,u,t,px,py,wl,wr,dx,dy}}}}
+  for(const f of waits)for(const q of gate(f,plates,{mk,gh,wet:inWet,un:h=>h>30&&tall?30+(h-30)/1.6:h})||[f])draw(q)
   // pillars below every high deck
   for(const[px,py,dir,h,g0,w]of SPN.piers()){const H1=h-1.2-g0;if(H1<3.2||near(px,py))continue;const a=Math.min(5.5,1.3+H1*.05),b=Math.min(w*1.5,11),c=[172,170,178];crate(px,py,g0-1.5,a,b,H1+1.5,c,-dir);crate(px,py,h-2.5,a+.8,Math.min(w*1.85,b+5),1.35,c,-dir)
     const s=Math.sin(-dir),o=Math.cos(-dir);solids.push({r:[[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([i,j])=>[ex(px)+(i*a*o-j*b*s)/2,ny(py)+(i*a*s+j*b*o)/2])],b:-1e4,t:h-1.2})}

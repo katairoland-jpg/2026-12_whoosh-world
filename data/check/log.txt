@@ -1,0 +1,45 @@
+
+== hu: 20 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+2  1 Ez a növény itt él: …. Mi ez?
+2  1 Melyik természeti érték van itt: …?
+2  2 Melyik park, védett terület vagy kert van itt: …?
+2  2 Melyik híres hely van itt: …?
+2  3 Melyiket láthatod vagy találod meg itt: …?
+1  0 Melyik folyó folyik át itt: …?
+1  0 Melyik város van itt: …?
+1  0 Melyik tájhoz tartozik: …?
+1  0 Kb. mekkora: …?
+1  0 … és még # terület: melyik van a legészakabbra?
+1  1 Melyik park, védett terület vagy kert van itt: …?
+1  2 Melyik híres hely van a legközelebb ehhez: …?
+1  3 Melyik hegység, fennsík, medence vagy sivatag van itt: …?
+1  3 Melyik hegy van itt: …?
+1  3 <hegy> magas
+English-looking in Hungarian: 1 CN Tower
+every test can start
+
+== en: 20 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+2  1 This plant grows in …. What is it?
+2  1 Which natural treasure is in …?
+2  2 Which famous place is in …?
+2  2 Which park, reserve or garden is in …?
+2  3 Which one can you see or find in …?
+1  0 … and # others: which one is the biggest?
+1  0 Which outline is …?
+1  0 About how big is …?
+1  0 … and # others: which one is the furthest north?
+1  0 Which river runs through …?
+1  1 Which park, reserve or garden is in …?
+1  2 Which famous place is the closest to …?
+1  3 Which mountains, plateau, basin or desert is here: …?
+1  3 <mountain> high
+1  3 Which mountain is in …?
+every test can start

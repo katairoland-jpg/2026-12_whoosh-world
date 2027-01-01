@@ -155,6 +155,7 @@ Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` 
 `?q=low` lighter graphics, `?q=high` full graphics on a phone, `?tilejson=` and `?elev=` your own map servers.
 
 **Measuring** (`src/perf.js`, does nothing without `?perf`):
+- `?unlocked` opens the whole world for testing: realistic look and driving everywhere, as long as the page is open. No badge is given and nothing of it is saved. Works together with the others, for example `?unlocked&perf`
 - `?perf` shows a small panel: frames per second and the lowest second of the last 10, the target of the game (none = no limit), time of our own code per frame, draw calls and triangles per frame, resolution, ladder step, memory step, shapes and textures in memory, map pieces still due, minutes running. The - button makes it small.
 - `?perf=tour` adds a test flight of about 5 minutes, always the same: low over Budapest, Balaton in the evening, New York at night in rain, low along a road, then Budapest again. Nothing has to be unlocked, and nothing is saved: time, weather, trip and progress are as before when it ends. The result can be copied as text. The first and the last part are the same flight, so a lower rate at the end points to heat. If the phone closes the game on the way, the next start says where. It is a flight, not a drive: it shows the road, its trees and shadows, but not the car and the speed blur.
 - `&short` flies each part for a tenth of the time, to try it out.

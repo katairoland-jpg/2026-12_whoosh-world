@@ -1,0 +1,13 @@
+// Plans the power lines of every collected square (docs/world) and looks for wires that hang in the air: node tools/wires-check.mjs [x_y ...]
+// Every wire has to end at the tip of a support, and the square that draws the support has to put it in the same place.
+import fs from 'fs';import{gunzipSync}from 'zlib';import{planWires,isPower,TIPS,TIPS3}from '../src/wires.js';import{unpack}from '../src/over.js'
+const D='docs/world/',have=new Set(fs.readdirSync(D).filter(f=>f.endsWith('.gz')).map(f=>f.slice(0,-3))),arg=process.argv.slice(2),files=new Map()
+const load=(x,y)=>{const k=x+'_'+y;if(!have.has(k))return null;if(!files.has(k))files.set(k,JSON.parse(gunzipSync(fs.readFileSync(D+k+'.gz'))).i.map(([c,h,s,t,g])=>({c,s,t,g:unpack(g)})).filter(isPower));return files.get(k)}
+const plans=new Map(),plan=(x,y)=>{const k=x+'_'+y;if(!plans.has(k))plans.set(k,planWires({x,y,mk:40075016.7*Math.cos(Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/16384))))/16384/4096,load:(a,b)=>load(x+a,y+b),spot:()=>(u,v)=>[u,v]}));return plans.get(k)}
+const sum={squares:0,wires:0,towers:0,towersBare:0,poles:0,polesBare:0,addedTowers:0,addedGantries:0,addedPoles:0,spansMax:0,loadedMax:0},bad=[],long=[]
+for(const k of arg.length?arg:have){const[x,y]=k.split('_').map(Number);if(!load(x,y)?.length)continue;const p=await plan(x,y);sum.squares++;sum.spansMax=Math.max(sum.spansMax,p.spans.length);sum.loadedMax=Math.max(sum.loadedMax,p.loaded)
+  for(const n of p.nodes){const bare=!n.dir.length;if(!n.map)sum[{tower:'addedTowers',gantry:'addedGantries'}[n.kind]||'addedPoles']++;else if(n.tower){sum.towers++;sum.towersBare+=bare}else{sum.poles++;sum.polesBare+=bare}}
+  for(const s of p.spans){sum.wires+=s.p.length;if(s.L>900)long.push([k,Math.round(s.L)]);for(const[n,tips]of[[s.a,s.p],[s.b,s.q]]){const a=Math.floor(n.at.x/4096),b=Math.floor(n.at.y/4096),o=a||b?await plan(x+a,y+b):p,X=n.at.x-a*4096,Y=n.at.y-b*4096,m=o.nodes.find(q=>Math.hypot(q.at.x-X,q.at.y-Y)<1)
+      if(!m){bad.push(`${k}: no ${n.kind} at the end of a wire, ${Math.round(X)},${Math.round(Y)} in ${x+a}_${y+b}`);continue}
+      const mk=s.L/Math.hypot(s.b.at.x-s.a.at.x,s.b.at.y-s.a.at.y);for(const[u,v,h]of tips){const d=Math.min(...(tips.length===4?TIPS:TIPS3)[m.kind]?.flatMap(([o2,h2])=>[1,-1].map(z=>Math.hypot((m.at.x+m.s[0]*o2*z/mk-(u-a*4096))*mk,(m.at.y-m.s[1]*o2*z/mk-(v-b*4096))*mk,h-h2)))??[99]);if(d>.15){bad.push(`${k}: wire ends ${d.toFixed(2)} m beside the ${m.kind}/${n.kind} at ${Math.round(X)},${Math.round(Y)} in ${x+a}_${y+b}`);break}}}}}
+console.log(sum,'spans over 900 m:',long.length,JSON.stringify(long.slice(0,8)));for(const b of bad.slice(0,25))console.log('BAD ',b);console.log(bad.length?bad.length+' BAD':'all wires end at a support');process.exit(bad.length?1:0)

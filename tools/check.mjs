@@ -34,5 +34,8 @@ for(const lang of['en','hu'])for(const[name,w,h,touch]of SIZES){const id=lang+' 
   // tests without internet still have five questions, all about the place
   ok(await p.evaluate(async()=>{for(const i of['HUN.Pest','HUN.3160','VAT','USA.3563'])for(let s=0;s<4;s++){const a=W.UN.byId.get(i),l=await W.UN.questions(a,s);if(l.length<4||l.some(q=>!q.q.includes(a.name)))return false}return true}),id+': tests are about the place')
   await p.evaluate(()=>W.UN.show(W.UN.byId.get('HUN.Pest')));await p.waitForTimeout(150);ok(/Budapest/.test(await p.textContent('#arL')),id+': the page of Pest names Budapest');await shot('pest')
+  // the result page of the test flight, from a made-up flight of five parts
+  await p.evaluate(()=>{const r=i=>({p:'Part '+i,n:3000,ms:5e4,cpu:4,worst:20,calls:400,tris:5e5,slow:2,held:0,low:50,fps:58,hs:Array.from({length:130},()=>({n:30,ms:500})),chip:40,full:true,wait:5,due:'',left:'0',from:0,to:0,work:'',night:2,dpr:1.2});sessionStorage.whooshTour=JSON.stringify({res:[1,2,3,4,5].map(r),at:'Part 5'})})
+  await p.goto(`${base}?manual&lang=${lang}&q=low&perf=tour`);await p.waitForFunction(()=>window.W,null,{timeout:60000});ok(await p.evaluate(()=>{const c=document.querySelector('#perfC');return!c.hidden&&c.querySelectorAll('tr').length===6&&!/NaN|undefined/.test(c.textContent)}),id+': the test flight shows its result')
   ok(!err.length,id+': no page errors '+err.slice(0,3).join(' | '));await cx.close()}
 await b.close();srv.close();console.log(bad.length?`${bad.length} BAD`:'all ok','- pictures in',out);process.exit(bad.length?1:0)

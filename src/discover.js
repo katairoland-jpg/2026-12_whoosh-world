@@ -37,6 +37,8 @@ export function makeDiscover(X){const{S,$,TOUCH,dirOf,groundAt,run,countryAt,wor
     if(hi>30000){const c=countryAt(la/DEG,lo/DEG);if(c)put({kind:'country',name:T(c),en:c,la,lo,pr:0});const m=hi>400000?2:4;for(const q of world.cities)if(q[3]<=m&&dist(la,lo,q[1]*DEG,q[2]*DEG)<Math.min(3e6,hi*4))put({kind:'town',name:T(q[0]),en:q[0],la:q[1]*DEG,lo:q[2]*DEG,pr:1+q[3]*.2,big:1});return}
     // the flowers that stand right here
     for(const[i,f]of X.flowers().entries())put({kind:'plant',name:f.name,sci:f.sci,la:f.la,lo:f.lo,pic:f.pic,img:f.pic,own:1,others:f.others,wurl:'https://en.wikipedia.org/wiki/'+f.sci.replace(/ /g,'_'),pr:.45+i*.4,near:1})
+    // and the animals you see
+    for(const[i,f]of(X.animals?.()||[]).entries())put({kind:'animal',name:f.name,sci:f.sci,la:f.la,lo:f.lo,pic:f.pic,img:f.pic,own:1,others:f.others,wurl:'https://en.wikipedia.org/wiki/'+f.sci.replace(/ /g,'_'),pr:.3+i*.2,near:1})
     for(const f of X.falls){const d=dist(la,lo,f.lat*DEG,f.lon*DEG);if(d<Math.max(15000,hi*5))put({kind:'fall',name:T(f.name),en:f.name,la:f.lat*DEG,lo:f.lon*DEG,h:f.h,page:f.page,pl:f.pl,x:f.x,pr:.2})}
     // names from the map: wide picture for towns, peaks and lakes, close one for streams
     const zs=hi>9000?[[9,1]]:[[11,1],[14,0]];for(const[z,r]of zs){const n=2**z,mx=(lo/DEG+180)/360*n,my=(1-Math.asinh(Math.tan(la))/Math.PI)/2*n;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const x=((Math.floor(mx)+i)%n+n)%n,y=Math.floor(my)+j;if(y<0||y>=n)continue;let tries=0;const go=()=>{if(!ok())return;if(!run('info',z,x,y,{},res=>{if(ok())for(const t of res.items)fromMap(t,hi)},()=>{})&&tries++<40)setTimeout(go,150)};go()}}

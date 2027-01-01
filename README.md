@@ -72,6 +72,16 @@ In the real look, meadows bloom: 16 real species, by region (Central Europe, Med
 
 A leaf or flower is a picture on a flat card, and the empty part of the card costs drawing time too. `src/fit.js` reads each picture once and cuts its card close to the outline: eight corners for a spray of leaves, a leaning four-cornered card for fir, palm and the plants of meadows and fields. New pictures are fitted by themselves. Counted card pixels in the same view: broad-leaved trees -24 %, firs and palms -38 %, meadow and crops -11 to -13 %. The price is more triangles (a leaf card has 6, not 2).
 
+## Close nature and wild animals
+
+Computers show much more close up, phones stay as light as before.
+
+- **Trees** (`src/real.js`): within 46 m a tree is drawn by its rich twin: same trunk, branches and outline, but each card of leaves becomes five small twigs, with real branches inside. 11 shapes in place of 8 (oak, beech, birch and pine are new), each still bent by its own numbers. Trunks have roots, moss and bark made in the shader (oak, beech, birch, pine, palm).
+- **Woods**: bushes, young trees, fallen trunks and stumps between the trees (`under` in `src/drive.js`), never on a road, a fallen trunk only where the ground is even. Ferns, ivy, old leaves and in spring wild garlic cover the floor (`src/flowers.js`).
+- **Meadows**: a denser grid, and real bent grass blades within 9 m.
+- **Animals** (`src/wild.js`, also on phones, fewer): 20 kinds, each from a few measures. `here()` says who lives where. Groups graze, look up, walk and run away together. They keep off roads, houses and water, and only come where the land is open all around, not on a lawn in town. Stop, and their card opens.
+- **Slow computers**: `pace.js` takes the extra detail away first (`RICH` 2, 1, 0), and on a 120 Hz screen also when the rate falls below 72 %.
+
 ## Far trees
 Beyond about 140 m (80 m on a phone) every tree in the real look is one flat card with pictures of the full leafy tree, taken from 36 directions (25 on a phone), from the side up to straight above. The three nearest pictures are mixed, so trees stay right when you fly over them. Card: eight corners that hug the tree. Light, shadow and season are worked out live. Code: `makeFarTrees` in `src/real.js`, baked at the start, one kind of tree per frame. When a tree changes between card and full tree, the two melt over in a quarter of a second (`TREE_FADE`), by time and not by distance, so no tree is drawn twice for longer than that.
 

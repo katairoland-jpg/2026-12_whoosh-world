@@ -4,16 +4,16 @@
 export const LAD=[[1,1,1,1],[.8,1,1,1],[.7,.7,.85,1],[.62,.45,.7,.9],[.5,.28,.55,.8]]
 const KEY='whooshPace',DAYS=14*864e5,P=100/3,LAST=LAD.length-1,MIN=6e4
 // apply(step) puts a step of LAD to work. loading(): map pieces that are still missing. drive, night: extras with their own small steps, {on(), q} with q 2 full, 1, 0 none
-export function makePace({phone,mem,pick,apply,loading,drive,night}){
+export function makePace({phone,mem,pick,apply,loading,rich={on:()=>false,q:2},drive,night}){
   // l: step, lock: 30 pictures (phones only), cap: the browser itself gives only 30. The rest are clocks and counters
-  const AD={l:0,lock:false,cap:false},t0=()=>performance.now(),X=[[drive,{no:0,gap:MIN}],[night,{no:0,gap:MIN}]]
-  let fps=0,T=null,eased=false,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,why=0,busyAt=-1e9,easeAt=0,easeGap=MIN,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0
+  const AD={l:0,lock:false,cap:false},t0=()=>performance.now(),X=[[rich,{no:0,gap:MIN}],[drive,{no:0,gap:MIN}],[night,{no:0,gap:MIN}]]
+  let fps=0,T=null,eased=false,low=0,ok=0,calm=0,hold,gap,upAt,upGap,upped,freeAt,pause,freed,keep=null,saved='',seen='',seenAt=0,wrote=-1e9,due=0,last=0,why=0,busyAt=-1e9,easeAt=0,easeGap=MIN,all=0,even=0,steady=false,probe=0,fast=0,probeAt=0,top=0
   const set=l=>{AD.l=Math.max(0,Math.min(LAST,l));apply(LAD[AD.l])},more=(g,m=16*MIN)=>Math.min(g*2,m)
   const target=()=>phone&&pick==='smooth'||pick==='auto'&&AD.lock?30:0 // a computer is never held back
   /* ---------- a change is a trial: the first tick after it does not count, the next two decide ---------- */
   const test=(end,undo,free)=>{T={end,undo,free,n:0,sum:0};low=ok=0}
   // over 51 is good enough whatever the gain: the limit of 30 comes only below 50
-  const good=(g,was)=>g>=was*1.08||!AD.lock&&!AD.cap&&was<50&&g>=51||g>=(AD.lock||AD.cap?28.5:57)
+  const good=(g,was)=>g>=was*1.08||!AD.lock&&!AD.cap&&was<50&&g>=51||was<57&&g>=(AD.lock||AD.cap?28.5:57)
   // what makes it hard here: 1 night, 2 the car, 4 a new place that loads. Steps and the lock that came with it go with it
   const here=()=>(night.on()?1:0)|(drive.on()?2:0)|(t0()-busyAt<6000?4:0)
   const lock=now=>{if(freed&&now-freed<8*MIN)pause=more(pause,30*MIN);AD.lock=true;AD.cap=false;freed=0;freeAt=now+pause;hold=now+5000;gap=MIN;low=ok=0}
@@ -26,7 +26,8 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
   // An even 30 can be a slow device or a browser that saves power. So three pictures are left out: if the browser still calls only 30 times, it is the browser
   function down(f,now){why|=here()
     if(!AD.lock&&!AD.cap&&steady&&Math.abs(f-30)<1.5&&now>probeAt){probe=3;fast=1e3;probeAt=now+5*MIN;return}
-    for(const[x,m]of X)if(x.on()&&x.q>0&&now>m.no){const q=x.q;x.q=q-1;return test((g,now)=>{if(!good(g,f)){x.q=q;m.no=now+m.gap;m.gap=more(m.gap)}},()=>{x.q=q})}
+    for(const[x,m]of X)if(x.on()&&x.q>0&&now>m.no&&(f<50||x===rich)){const q=x.q;x.q=q-1;return test((g,now)=>{if(!good(g,f)){x.q=q;m.no=now+m.gap;m.gap=more(m.gap)}},()=>{x.q=q})}
+    if(f>=50)return // only the extra detail was up for a trial: a fast screen (120) had dropped a lot
     if(AD.l<floor()&&now>hold){upGap=upped&&now-upped<3*MIN?more(upGap):45e3;upAt=now+upGap;return less(f,AD.l)}
     if(!phone||AD.lock||AD.cap||low<5||loading()>12&&low<12)return
     // before a phone is held at 30 it shows what it can do with the least sharp of the cheap steps. 46 running free is better than 30
@@ -42,7 +43,8 @@ export function makePace({phone,mem,pick,apply,loading,drive,night}){
     if(T){if(++T.n<2)return;T.sum+=f;if(T.n<3)return;const q=T;T=null;low=1;return q.end(q.sum/2,now)}
     if(AD.cap&&(f>34||now>probeAt)){AD.cap=false;low=0;if(f>34)probeAt=0}
     const held=AD.lock||AD.cap
-    if(f<(held?26.5:phone&&AD.l>=floor()?46:50)){low++;ok=0;if(low>=(now-busyAt<6000?5:2))down(f,now);return} // new pieces of the map make it stumble for a moment, that is no reason
+    if(!phone&&!busy&&f<250)top=Math.max(top*.9995,f)
+    if(f<(held?26.5:phone&&AD.l>=floor()?46:!phone&&top>80&&rich.on()&&rich.q>0&&now>X[0][1].no?Math.max(50,top*.72):50)){low++;ok=0;if(low>=(now-busyAt<6000?5:2))down(f,now);return} // new pieces of the map make it stumble for a moment, that is no reason
     low=Math.max(0,low-2);if(busy)return
     if(f>(held?28:phone?55:57))ok++
     if(freed&&now-freed>8*MIN){freed=0;pause=1.5*MIN}

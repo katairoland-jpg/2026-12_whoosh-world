@@ -1,0 +1,50 @@
+
+== hu: 20 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+2  1 Ez az állat itt él: …. Mi ez?
+2  2 Melyik híres hely van itt: …?
+1  0 Melyik van közvetlenül emellett: …?
+1  0 Kb. mekkora: …?
+1  0 … és még # terület: melyik a legnagyobb?
+1  0 Melyik város van itt: …?
+1  0 Melyik tájhoz tartozik: …?
+1  1 Melyik NEM él vadon itt: …?
+1  1 Melyik park, védett terület vagy kert NINCS itt: …?
+1  1 Melyik park, védett terület vagy kert van itt: …?
+1  2 Melyik híres hely van a legközelebb ehhez: …?
+1  2 Melyik híres hely NINCS itt: …?
+1  2 Ezt itt láthatod: …. Mi ez?
+1  3 Kb. milyen idős a kőzet itt, középen: …?
+1  3 Melyik hegy van a legközelebb ehhez: …?
+1  3 Mi van a talaj alatt itt, középen: …?
+1  3 A földkéreg lemezekből áll. Melyiken fekszik ez a terület: …?
+1  3 Kb. hány km légvonalban: … közepe és Kilimandzsáró?
+English-looking in Hungarian: 3 Six Flags Great Adventure | Bank of America torony, Providence | Reunion Tower
+every test can start
+
+== en: 20 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+2  1 You can see this in …. What is it?
+2  2 Which famous place is in …?
+2  2 You can see this in …. What is it?
+1  0 Which landscape does … belong to?
+1  0 About how big is …?
+1  0 Which town is in …?
+1  0 … and # others: which one is the furthest north?
+1  0 Which river runs through …?
+1  1 This plant grows in …. What is it?
+1  1 Which one does NOT live wild in …?
+1  1 This animal lives in …. What is it?
+1  2 Which famous place is NOT in …?
+1  3 <mountain> high
+1  3 Which natural wonder is NOT in …?
+1  3 About how old is the rock under the middle of …?
+1  3 What lies under the middle of …?
+1  3 You can see this in …. What is it?
+every test can start

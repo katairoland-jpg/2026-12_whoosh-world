@@ -27,7 +27,7 @@ import {makePhotos} from './photos.js'
 import {makeSat,satUniforms,SATGL} from './sat.js'
 import {RINKS} from './features.js'
 import {at as countryAt,Rinks,loadRinks,near as rinksNear,visit as markSeen,visited} from './rinks.js'
-import world from '../data/world.json'
+import world from '../data/world.json' // build.mjs stores its lines as steps from point to point, here they are whole again
 import {RU,REAL,NEARK,SKYL,ENV} from './real.js'
 import {makeDrive} from './drive.js'
 import {makeDiscover} from './discover.js'

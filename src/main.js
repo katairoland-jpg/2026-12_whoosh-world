@@ -431,8 +431,10 @@ function edge(pt,a,b,x,y,rs,r0,r1){let best=1e9,o=null;const ring=(a,b)=>{for(le
 
 /* ===== landmarks ===== */
 const marks=[...markInfo,...ARENAS].map(m=>({...m,dir:dirOf(m.lat*DEG,m.lon*DEG),near:1e9}))
-function landmarks(now){for(const m of marks){const d=len(add(mul(m.dir,R+S.gnd),camPos,-1));m.near=d;const show=d<(m.arena?6500:45000)&&camAlt<40000&&S.speed<30000
-    if(show&&!m.mesh){const b=buildMark(m),a=m.face*DEG,B=basisOf(m.lat*DEG,m.lon*DEG),F=add(mul(B.n,Math.cos(a)),B.e,Math.sin(a)),X=cross(B.u,F)
+// one new landmark per picture, the nearest first: a whole city at once (Budapest has over ten) would stop the picture for a moment
+let marksDue=null;function landmarks(now){const next=marksDue;marksDue=null;for(const m of marks){const d=len(add(mul(m.dir,R+S.gnd),camPos,-1));m.near=d;const show=d<(m.arena?6500:45000)&&camAlt<40000&&S.speed<30000
+    if(show&&!m.mesh&&m!==next){if(!marksDue||d<marksDue.near)marksDue=m}
+    else if(show&&!m.mesh){const b=buildMark(m),a=m.face*DEG,B=basisOf(m.lat*DEG,m.lon*DEG),F=add(mul(B.n,Math.cos(a)),B.e,Math.sin(a)),X=cross(B.u,F)
       m.B=B;m.grow={value:0};m.t0=now;m.mesh=new THREE.Mesh(b.geo,buildMat(new THREE.Vector3(0,1,0),m.grow,m.arena,0));m.mesh.matrixAutoUpdate=false;m.rot=new THREE.Matrix4().makeBasis(V3(X),V3(B.u),V3(F));m.mesh.visible=true
       m.vs=m.vs||1;m.hgt=b.geo.boundingBox?b.geo.boundingBox.max.y:(b.geo.computeBoundingBox(),b.geo.boundingBox.max.y);m.cx=-Math.cos(a);m.sx=Math.sin(a);m.sz=Math.sin(a);m.cz=Math.cos(a) // local x,z from east,north
       m.dk=b.dk;m.bent=0;m.solid=b.solid.map(s=>({b:s.b,t:s.t,f:s.r.flat()}));m.base=0;m.reach=0;m.foot=m.footT=0;for(const s of m.solid)for(let i=0;i<s.f.length;i+=2)m.reach=Math.max(m.reach,Math.hypot(s.f[i],s.f[i+1]))
@@ -983,7 +985,7 @@ let sdt=1/60;document.addEventListener('visibilitychange',()=>{away=true})
 // two waits for a picture without the ground search if one comes soon, and only one of the smaller jobs runs in a picture
 let beat=0,was=0,wait=0;const on=(n,k)=>Math.floor((beat-k)/n)>Math.floor((was-k)/n),jobs2=[],JOB={2:details,3:landmarks,4:t=>FL.tick(t,camPos,camAlt,U.uSpace.value)}
 const count=b=>{was=beat;beat+=Math.abs(b-1)<.15?1:Math.min(3,b)}
-function turns(now){const s=on(3,0);if(s)stream(now);for(const[j,n,k]of[[2,12,1],[3,9,2],[4,9,5]])if(on(n,k)&&!jobs2.includes(j))jobs2.push(j)
+function turns(now){const s=on(3,0);if(s)stream(now);for(const[j,n,k]of[[2,12,1],[3,9,2],[4,9,5]])if((on(n,k)||j===3&&marksDue)&&!jobs2.includes(j))jobs2.push(j)
   if(jobs2.length){const i=s&&jobs2[0]===2&&wait++<2?1:0,j=jobs2.splice(i,1)[0];if(j===2)wait=0;if(j)JOB[j](now)}}
 PACE.choose(PIC.pick)
 export function frame(now,fixed){const real=(now-last)/1000,raw=clamp(real,.001,.05);if(!fixed)sdt+=(raw-sdt)*(Math.abs(raw-sdt)>.012?.6:.18);const dt=fixed||sdt;last=now;frames++;count((fixed||raw)*60)

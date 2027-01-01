@@ -87,7 +87,10 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
     let w=D.st*v/(4.8+.0185*sp1*sp1)*(1+.45*D.drift)*same;w-=D.beta*3.4*(1-smooth(.08,.40,Math.abs(D.st)));if(D.air)w*=.35
     const turn=v>0?Math.sin(D.beta)*(D.air?0:grip):w;D.beta=clamp(D.beta+(w-turn)*dt,-BM,BM);if(v<=0)D.beta*=Math.exp(-dt*9)
     if(turn)S.f=rot(S.f,S.p,-turn*dt);S.f=norm(add(S.f,S.p,-dot(S.f,S.p)));D.F=rot(S.f,S.p,-D.beta);D.w=turn;D.lat=clamp(turn*v,-16,16)
-    v*=1-Math.abs(Math.sin(D.beta))*(thr>.1?.10:.60)*dt;D.v=v;D.shake*=Math.exp(-dt*5);D.cool=Math.max(0,(D.cool||0)-dt)
+    v*=1-Math.abs(Math.sin(D.beta))*(thr>.1?.10:.60)*dt
+    // below the ground there is no land to go on over: in a tunnel the car waits at the border of a map square that is still loading
+    if(tun&&v){const sv=Math.sign(v),miss=m=>{const[la,lo]=geo(norm(add(mul(S.p,R+S.alt),S.f,m*sv)));return!tileAt(la,lo)};if(miss(5+v*v/80)){v=miss(4)?0:sv*Math.max(0,Math.abs(v)-45*dt);if(Math.abs(v)<3&&performance.now()-(D.told||0)>4e3){D.told=performance.now();toast(_L('The tunnel is still loading','Még töltődik az alagút'),1800)}}}
+    D.v=v;D.shake*=Math.exp(-dt*5);D.cool=Math.max(0,(D.cool||0)-dt)
     if(D.off>.5&&sp1>5)D.mud=Math.min(1,D.mud+dt*sp1*.0022*(1+wet));else if(U.uRain.value>.3)D.mud=Math.max(0,D.mud-dt*.01)
     const n=clamp(Math.ceil(Math.abs(v)*dt/.7),1,8);D.sk=clamp(Math.ceil(Math.abs(v)/42),1,8)*dt*60/n;for(let i=0;i<n&&D.v;i++){moveBy(D.v>0?S.f:mul(S.f,-1),Math.abs(D.v)*dt/n/(R+S.alt));[S.lat,S.lon]=geo(S.p);bump()}
     // springs: the wheels follow the ground, the body floats above them. After a jump the car takes over the slope it lands on (vs),

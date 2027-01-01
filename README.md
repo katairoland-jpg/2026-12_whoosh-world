@@ -107,7 +107,7 @@ Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one hei
 5. Two decks above each other (a motorway with the railway below it, as on the Oresund) keep that room all along, and posts on both sides carry the upper one.
 6. The land never comes up through a deck or a ramp. `carve()` in `src/main.js` measures every piece of land on screen against the decks and lowers its corners just as far as needed.
 7. The earth of a ramp is one bank along the whole road: cross sections every 6 m, shared by the pieces on both sides, so nothing opens in a bend or a fork. The grass slope runs out freely. Where it would cover a lower road it gets steeper, and then a wall holds the earth. The ends under a bridge are closed. In the realistic look the slope takes the colour of the ground there.
-8. A lane, a quay or a path that passes within 40 m of the shore end of a long bridge does not lift the bridge head with its streets. It gets just room for a car, or crosses on the level (Pont d'Iena, Paris).
+8. A lane or a path that passes within 40 m (a main road within 25 m) of the shore end of a long bridge does not lift the bridge head with its streets. It gets just room for a car, or crosses on the level (Pont d'Iena, Paris).
 9. Two roadways side by side on one level are one bridge: same height, one surface. `wings()` in `src/worker.js` widens every roadway up to the outline of the real bridge where the map has one, over the pavements, and halfway to the other roadway. Pavements are not painted on the water any more.
 10. The car stands on the whole deck, not only on the roadway (`rideOn`, `plate` in `src/drive.js`), and the parapet stops it (`held`).
 

@@ -113,7 +113,7 @@ export async function planSpans({load,height,mk,wide,known,marks=[]}){
             if(h.br){const dl=l.layer&&h.layer?l.layer-h.layer:0,dh=baseAt(l,j,t)-baseAt(h,i,u);if(dl<0||!dl&&(dh<-.5||dh<=.5&&(l.o.len<h.o.len-.5||Math.abs(l.o.len-h.o.len)<=.5&&l.x0+l.y0<h.x0+h.y0)))[hi,lo]=[lo,hi]}
             // A quay, a lane or a path that passes right at the shore end of a long bridge: the heights do not know that it lies lower there. Full room would lift
             // the whole bridge head with all its streets. So it gets just enough for a car, and where both are nearly level they simply cross
-            let room=ROOM(lo[0].c)+(lo[0].br?.6:0);if(!lo[0].br&&hi[0]===l&&l.o.len>60&&/^(service|minor|track|path)$/.test(lo[0].c)&&(s<40&&land.has(l.o.a)||l.o.len-s<40&&land.has(l.o.b))){if(baseAt(...hi)-baseAt(...lo)<1.2)continue;room=Math.min(room,2.8)}
+            let room=ROOM(lo[0].c)+(lo[0].br?.6:0);const sm=/^(service|minor|track|path)$/.test(lo[0].c),E0=sm?40:25;if(!lo[0].br&&hi[0]===l&&l.o.len>(sm?60:100)&&(sm||lo[0].c!=='rail'&&l.c!=='rail')&&(s<E0&&land.has(l.o.a)||l.o.len-s<E0&&land.has(l.o.b))){room=Math.min(room,2.8);const gap=baseAt(...hi)-baseAt(...lo),e=Math.min(land.has(l.o.a)?s:1e9,land.has(l.o.b)?l.o.len-s:1e9);if(gap<1.2||gap<room-.05*e)continue}
             dem.push({hi,lo,hw:lo[0].w+1.5,room,need:0})}}}}
   // decks above each other: the same way, one inside the outline of the other, and the map puts them on different layers
   const lay=l=>l.layer||(l.br?1:0);for(const l of Nr){if(!l.br||l.o.len<40)continue;for(const h of Nr){if(h===l||h.c==='path'||lay(h)>=lay(l)||h.br&&h.o.len<40||h.x1<l.x0-30||h.x0>l.x1+30||h.y1<l.y0-30||h.y0>l.y1+30)continue

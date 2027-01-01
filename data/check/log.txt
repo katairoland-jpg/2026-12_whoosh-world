@@ -1,0 +1,97 @@
+
+== hu: 160 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+14  1 Ez az állat itt él: …. Mi ez?
+12  2 Melyik híres hely van a legközelebb ehhez: …?
+8  3 Melyik hegy van a legközelebb ehhez: …?
+8  3 A földkéreg lemezekből áll. Melyiken fekszik ez a terület: …?
+7  0 … és még # terület: melyik a legnagyobb?
+7  1 Melyik NEM él vadon itt: …?
+6  0 Melyik van közvetlenül emellett: …?
+6  0 Melyik folyó folyik át itt: …?
+6  1 Melyik park, védett terület vagy kert van itt: …?
+5  0 Melyik város van itt: …?
+5  0 Kb. mekkora: …?
+5  2 Melyik park, védett terület vagy kert van itt: …?
+5  2 Melyik természeti csoda van itt: …?
+5  3 Melyik természeti csoda van itt: …?
+5  0 … és még # terület: melyik van a legészakabbra?
+4  1 Melyik él a világnak ezen a részén: …?
+4  2 Melyik híres hely van itt: …?
+3  0 Melyik körvonal ez: …?
+3  3 <hegy> magas
+3  3 Melyik hegy van itt: …?
+3  3 Mi van a talaj alatt itt, középen: …?
+3  3 Melyik hegység, fennsík, medence vagy sivatag van itt: …?
+3  1 Melyik hónapban a leghosszabbak a nappalok itt: …?
+2  1 Milyen hosszú a leghosszabb nappal itt: …?
+2  1 Milyen hosszú a legrövidebb nappal itt: …?
+2  2 Kb. hány km légvonalban: … közepe és Brandenburgi kapu?
+2  3 Kb. milyen idős a kőzet itt, középen: …?
+2  2 Melyik híres hely NINCS itt: …?
+2  2 Ezt itt láthatod: …. Mi ez?
+2  3 Kb. hány km légvonalban: … közepe és Teide?
+1  2 Melyik természeti csoda NINCS itt: …?
+1  3 Melyik természeti csoda NINCS itt: …?
+1  1 Melyik park, védett terület vagy kert NINCS itt: …?
+1  2 Melyik park, védett terület vagy kert NINCS itt: …?
+1  0 Melyik tájhoz tartozik: …?
+1  2 Kb. hány km légvonalban: … közepe és Taipei #?
+1  0 Melyik tó tartozik ide: …?
+1  2 Kb. hány km légvonalban: … közepe és Dózse-palota?
+1  2 Kb. hány km légvonalban: … közepe és Kék mecset, Isztambul?
+1  1 Január van. Milyen évszak van itt: …?
+1  3 Kb. hány km légvonalban: … közepe és Tábla-hegy?
+1  2 Kb. hány km légvonalban: … közepe és Marina Bay Sands?
+1  0 Melyik országhoz tartozik: …?
+1  2 Kb. hány km légvonalban: … közepe és Fehér Ház?
+1  2 Kb. hány km légvonalban: … közepe és Diadalív?
+English-looking in Hungarian: 12 Gibraltar Falls | Tolmer Falls | Florence Falls | Jim Jim Falls | Stirling Range Nemzeti Park | Twin Falls | Sky Tower, Auckland | Sydney Harbour Bridge | Mount Cook | Mount Ord | Mount Kosciuszko | Tower híd
+every test can start
+
+== en: 160 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+12  2 You can see this in …. What is it?
+11  2 Which famous place is in …?
+10  3 Which natural wonder is in …?
+8  0 … and # others: which one is the biggest?
+8  1 Which one does NOT live wild in …?
+8  1 This animal lives in …. What is it?
+8  1 This plant grows in …. What is it?
+7  2 Which famous place is NOT in …?
+6  2 Which famous place is the closest to …?
+6  3 Which natural wonder is NOT in …?
+6  0 About how big is …?
+5  0 Which one is right next to …?
+5  0 Which outline is …?
+5  1 Which park, reserve or garden is in …?
+5  3 Which mountain is in …?
+4  0 Which town is in …?
+4  1 Which one lives in this part of the world: …?
+4  0 Which river runs through …?
+3  3 <mountain> high
+3  1 Which one lives wild in …?
+3  0 … and # others: which one is the furthest north?
+3  3 The Earth's crust is made of plates. Which one carries …?
+3  3 Which mountains, plateau, basin or desert is here: …?
+3  1 You can see this in …. What is it?
+3  3 Which of these mountains is the closest to …?
+2  0 Which lake belongs to …?
+2  3 About how old is the rock under the middle of …?
+2  0 Which landscape does … belong to?
+2  2 About how far is it from the middle of … to Florence Cathedral?
+2  3 What lies under the middle of …?
+1  2 About how far is it from the middle of … to Stonehenge?
+1  3 You can see this in …. What is it?
+1  0 Which country does … belong to?
+1  1 In which month are the days the longest in …?
+1  2 About how far is it from the middle of … to Mount Fuji?
+1  3 About how far is it from the middle of … to Triglav?
+1  3 About how far is it from the middle of … to Ben Nevis?
+every test can start

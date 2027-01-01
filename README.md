@@ -130,7 +130,7 @@ A phone closes a page that uses too much memory: white screen, the page loads ag
 - the limits hold: when too many pieces of ground or satellite pictures are in use, all of them get a little coarser (`room`, `bias`)
 - the ground behind you is coarser
 - weak phones (`weak()` in `src/main.js`: old ones, those that had a crash, and those locked to 30) get road surfaces and parked cars only within 350 m and below 250 m. Driving and "Start driving" look as far as on every device
-- houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
+- houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again. Since 2027-01-01 this is so for satellite pictures on computers too
 
 ## The cartoon look
 `src/look.js`, chosen by Roland on 2026-12-30: clearly drawn. Roofs in one clean colour, windows as a light rhythm, two steps of light, calm water without a mirrored shore, few benches and lamps, no fences. Landmarks and churches keep every detail, so they stand out. A small mistake of the map then reads as style, and there is about half as much to draw. The realistic look, which players earn, is not touched by it. `?look=old` shows the cartoon look from before.
@@ -174,6 +174,8 @@ Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` 
 - `?unlocked` opens the whole world for testing: realistic look and driving everywhere, as long as the page is open. No badge is given and nothing of it is saved. Works together with the others, for example `?unlocked&perf`
 - `?perf` shows a small panel: frames per second and the lowest second of the last 10, the target of the game (none = no limit), time of our own code per frame, draw calls and triangles per frame, resolution, ladder step, memory step, shapes and textures in memory, map pieces still due, minutes running. The - button makes it small.
 - `?perf=tour` adds a test flight of about 5 minutes, always the same: low over Budapest, Balaton in the evening, New York at night in rain, low along a road, then Budapest again. Nothing has to be unlocked, and nothing is saved: time, weather, trip and progress are as before when it ends. The result can be copied as text. The first and the last part are the same flight, so a lower rate at the end points to heat. If the phone closes the game on the way, the next start says where. It is a flight, not a drive: it shows the road, its trees and shadows, but not the car and the speed blur.
+- `?perf=drive` is the same for the car: about 3 minutes on a street in Budapest, a country road and again in Budapest at night in rain. The car steers itself along the road at up to 70 km/h. The result also says what the search for the road costs.
+- "Graphics, ms" is the time of the graphics chip, in the result split into picture, shadows and mirror. Chrome and Edge can give it, where the browser does not the panel shows "-". The final full-screen copies of the night are not in it.
 - `&short` flies each part for a tenth of the time, to try it out.
 - Slow frames are those over 25 ms, or over 42 ms while the game holds a steady 30. On an iPhone switch Low Power Mode off, it limits every page to 30.
 
@@ -182,6 +184,7 @@ Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` 
 - `src/landmarks.js` hand-built landmarks. `src/places.js` places of the photo game.
 - `src/worker.js` turns map tiles into ground, houses, bridges and trees. Colours are at the top of each section.
 - `src/main.js` streaming, flight, camera, game. Speeds and detail levels are at the top.
+- `build.mjs` stores the lines of `data/world.json` as steps from point to point, which makes the packed page 0.28 MB smaller. The build stops if they do not come back exactly.
 - `data/make.mjs` rebuilds the far-away globe outline from Natural Earth. It needs the 50m GeoJSON files from the natural-earth-vector repo saved in `data/`.
 
 ## Hockey rinks (switched off)

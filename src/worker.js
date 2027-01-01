@@ -1,5 +1,6 @@
 import {climate,mix,ss,vn} from './climate.js'
 import {planSpans} from './spans.js'
+import {curveRoads} from './curve.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
@@ -73,7 +74,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       if(n==='transportation'&&o.t===2&&o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}
       a.push(o)}}
   if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}else live(out)}
-  if(z===14)onto(out.transportation,x,y)
+  if(z===14)curved(onto(out.transportation,x,y),y)
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
 
@@ -367,10 +368,10 @@ function paintAt(B,px,py,wc,rc,h,cls,m){let b=null,best=1e9;const far=140*m
   const edge=r=>{let d=1e9;for(let i=0,j=r.length-1;i<r.length;j=i++){const ax=r[j].x,ay=r[j].y,dx=r[i].x-ax,dy=r[i].y-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1)));d=Math.min(d,Math.hypot(ax+dx*t-px,ay+dy*t-py))}return d}
   for(const f of B){if(f.p.part||px<f.x0-far||px>f.x1+far||py<f.y0-far||py>f.y1+far)continue;const size=Math.sqrt((f.x1-f.x0)*(f.y1-f.y0))/m;if(inRing(f.g[0],px,py)&&size>16){const q=-size*.5-25;if(q<best){best=q;b=f}continue}if(size<18||/apart|residen|house|roof|garage|office|hotel|retail/.test((f.p.cls||'')+(f.p.sub||'')))continue;const d=edge(f.g[0])/m;if(d>Math.min(130,25+size*.6))continue;const q=d-size*.5;if(q<best){best=q;b=f}}
   const x0=b?b.x0:px-35*m,x1=b?b.x1:px+35*m,y0=b?b.y0:py-35*m,y1=b?b.y1:py+35*m;for(const f of B){if(f!==b){if(!f.p.part)continue;const X=(f.x0+f.x1)/2,Y=(f.y0+f.y1)/2;if(X<x0||X>x1||Y<y0||Y>y1)continue;if(b&&!inRing(b.g[0],X,Y))continue}else if(h){f.p.render_height=h;f.p.floors=0}if(cls&&!GRAND.test(f.p.cls||'')&&f.p.cls!=='roof')f.p.cls=cls;if(wc&&!f.p.wc)f.p.wc=wc;if(rc&&!f.p.rc&&!f.p.rm)f.p.rc=rc}}
-// roads as line pieces in a grid of 40 x 40. Gives back the place itself where it is free, a place next to the road (move), or null
+// roads as line pieces in a grid of 80 x 80. Gives back the place itself where it is free, a place next to the road (move), or null
 // side: metres kept free beside the road, for each class. With move the answer also has the direction of the road
 const BESIDE=c=>c==='path'?.9:c==='track'?1.2:c==='rail'||c==='transit'?1.6:2.3
-function offRoad(fs,mk,side=BESIDE){const N=40,k=N/4096,cells=Array.from({length:N*N},()=>[]),ci=v=>Math.max(0,Math.min(N-1,Math.floor(v*k)))
+function offRoad(fs,mk,side=BESIDE){const N=80,k=N/4096,cells=Array.from({length:N*N},()=>[]),ci=v=>Math.max(0,Math.min(N-1,Math.floor(v*k)))
   for(const f of fs){if(f.t!==2||f.p.brunnel==='tunnel')continue;const c=f.p.class,w=(rwd(f)*.55+side(c))/mk;for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],s=[a.x,a.y,b.x,b.y,w];if(Math.max(a.x,b.x)<-w||Math.max(a.y,b.y)<-w||Math.min(a.x,b.x)>4096+w||Math.min(a.y,b.y)>4096+w)continue
       for(let v=ci(Math.min(a.y,b.y)-w);v<=ci(Math.max(a.y,b.y)+w);v++)for(let u=ci(Math.min(a.x,b.x)-w);u<=ci(Math.max(a.x,b.x)+w);u++)cells[v*N+u].push(s)}}
   const hit=(x,y)=>{let m=null,md=0;for(const s of cells[ci(y)*N+ci(x)]){const dx=s[2]-s[0],dy=s[3]-s[1],t=Math.max(0,Math.min(1,((x-s[0])*dx+(y-s[1])*dy)/(dx*dx+dy*dy||1))),ex=x-s[0]-dx*t,ey=y-s[1]-dy*t,d=Math.hypot(ex,ey),in0=s[4]-d;if(in0>md){md=in0;m=[ex,ey,d,s,dx,dy]}}return m&&[m,md]}
@@ -380,9 +381,11 @@ const onto=(a,x,y)=>{const n=16384;for(const f of a||[]){if(f.t!==2||f.p.brunnel
     let lo=1e9,hi=-1e9;if(f.g.every(g=>g.every(q=>{const e=((x+q.x/4096)/n-m[0])*k,u=(m[1]-(y+q.y/4096)/n)*k,l=e*s+u*c;lo=Math.min(lo,l);hi=Math.max(hi,l);return Math.abs(e*c-u*s)<10&&Math.abs(l)<h}))&&hi-lo>.7*f.g.reduce((s,g)=>{for(let i=1;i<g.length;i++)s+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y);return s},0)*k/n/4096){f.p.brunnel='bridge';roadLen(f);break}}}return a}
 // only the roads of a square, for bridges that come from far away. A collected square has no layers, so its bridges take them from the live map
 const nets=new LRU(60),netOf=(x,y)=>nets.get(x+'/'+y,()=>(async()=>{const r=await get(url(cfg.tiles,14,x,y)),b=r&&await r.arrayBuffer(),l=b?.byteLength&&new VectorTile(new PbfReader(new Uint8Array(b))).layers.transportation,a=[];if(l){const s=4096/l.extent;for(let i=0;i<l.length;i++){const f=l.feature(i);if(f.type!==2)continue;const p=f.properties;a.push(roadLen(withBox({class:p.class,brunnel:p.brunnel,layer:p.layer,oneway:p.oneway,ramp:p.ramp,service:p.service,subclass:p.subclass},2,f.loadGeometry().map(r=>r.map(q=>({x:q.x*s,y:q.y*s}))))))}}
-    const w=await collected(x,y);if(!w?.s){live({transportation:a});return onto(a,x,y)}
+    const w=await collected(x,y);if(!w?.s){live({transportation:a});return curved(onto(a,x,y),y)}
     const own=streets(w),up=a.filter(f=>f.L&&f.p.layer>1);for(const f of own)if(f.L&&up.length){const g=f.g[0],q=g[g.length>>1],p=g[(g.length>>1)-1],mx=(q.x+p.x)/2,my=(q.y+p.y)/2;let m=9;for(const u of up)if(u.p.class===f.p.class)for(const r of u.g)for(let i=1;i<r.length;i++){const A=r[i-1],dx=r[i].x-A.x,dy=r[i].y-A.y,t=Math.max(0,Math.min(1,((mx-A.x)*dx+(my-A.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(A.x+dx*t-mx,A.y+dy*t-my);if(d<m){m=d;f.p.layer=u.p.layer}}}
-    return onto(own.concat(a.filter(f=>!RD.test(f.p.class))),x,y)})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
+    return curved(onto(own.concat(a.filter(f=>!RD.test(f.p.class))),x,y),y)})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
+// corners become curves (src/curve.js), before anything is built on them: ground picture, bridges, trees, cars. Every reader of the roads gets the same lines
+const curved=(a,y)=>{curveRoads(a,C*Math.cos(latOf((y+.5)/16384))/16384/4096);for(const f of a)if(f.L)roadLen(f);return a}
 const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o}
 // the plan of all bridges and ramps in one square. detail() and roads() use the same one
 const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
@@ -420,7 +423,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   const decks=[] // middle line of every deck and ramp in pieces: x, y, height, x, y, height, half width. The land has to stay below, see carve() in main.js
   const solids=[] // for bumping and landing: rings in metres east/north of tile centre
   const ex=p=>(p-2048)*mk, ny=p=>(2048-p)*mk
-  const near=(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)
+  const mine=marks.some(m=>{const k=C*Math.cos(cla),r=Math.max(m[2],m[3]+m[4])+C*Math.cos(cla)/n;return Math.abs((x+.5)/n-m[0])*k<r&&Math.abs((y+.5)/n-m[1])*k<r}),near=(px,py)=>mine&&atMark((x+px/4096)/n,(y+py/4096)/n) // most squares have no landmark at all
 
   const inWet=(a,b)=>(T.water||[]).some(f=>f.t===3&&a>f.x0&&a<f.x1&&b>f.y0&&b<f.y1&&f.g.reduce((c,r)=>c!==inRing(r,a,b),false))
   // small upright box: centre in tile units, bottom height, size in metres, angle

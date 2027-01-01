@@ -1,0 +1,87 @@
+
+== hu: 80 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+11  2 Melyik híres hely van a legközelebb ehhez: …?
+8  3 Melyik hegy van a legközelebb ehhez: …?
+5  1 Ez az állat itt él: …. Mi ez?
+4  0 Melyik körvonal ez: …?
+4  1 Melyik él a világnak ezen a részén: …?
+3  0 … és még # terület: melyik a legnagyobb?
+3  0 Kb. mekkora: …?
+3  1 Melyik NEM él vadon itt: …?
+3  3 Mi van a talaj alatt itt, középen: …?
+2  0 Melyik város van itt: …?
+2  0 … és még # terület: melyik van a legészakabbra?
+2  0 Melyik folyó folyik át itt: …?
+2  1 Áll-e valaha a Nap pont a fejed fölött itt: …?
+2  1 Milyen hosszú a legrövidebb nappal itt: …?
+2  3 Kb. hány km légvonalban: … közepe és Ben Nevis?
+2  0 Melyik van közvetlenül emellett: …?
+2  3 Kb. hány km légvonalban: … közepe és Grossglockner?
+1  1 Hol van a földgömbön: …?
+1  1 Milyen hosszú a leghosszabb nappal itt: …?
+1  2 Kb. hány km légvonalban: … közepe és Burdzs Kalifa?
+1  2 Kb. hány km légvonalban: … közepe és Firenzei dóm?
+1  3 Kb. hány km légvonalban: … közepe és Dzsebel Tubkal?
+1  1 Melyik él vadon itt: …?
+1  2 Kb. hány km légvonalban: … közepe és Pozsonyi vár?
+1  2 Kb. hány km légvonalban: … közepe és Marina Bay Sands?
+1  3 Kb. hány km légvonalban: … közepe és Kékes?
+1  3 Melyik hegy van itt: …?
+1  3 <hegy> magas
+1  1 Ez a növény itt él: …. Mi ez?
+1  2 Kb. hány km légvonalban: … közepe és Brandenburgi kapu?
+1  2 Melyik híres hely van itt: …?
+1  2 Kb. hány km légvonalban: … közepe és Tábla-hegy?
+1  0 Melyik tájhoz tartozik: …?
+1  0 Melyik tó tartozik ide: …?
+1  2 Kb. hány km légvonalban: … közepe és Drezdai Miasszonyunk-templom?
+1  2 Kb. hány km légvonalban: … közepe és Mont-Saint-Michel?
+1  3 Kb. hány km légvonalban: … közepe és Vezúv?
+English-looking in Hungarian: 2 Mount Cook | Sky Tower, Auckland
+every test can start
+
+== en: 80 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+8  3 Which of these mountains is the closest to …?
+6  2 Which famous place is in …?
+6  1 This animal lives in …. What is it?
+4  0 About how big is …?
+4  1 Which park, reserve or garden is in …?
+3  0 Which one is right next to …?
+3  0 … and # others: which one is the biggest?
+3  0 Which town is in …?
+3  1 Which one lives in this part of the world: …?
+3  2 Which famous place is NOT in …?
+3  2 Which park, reserve or garden is in …?
+3  0 Which outline is …?
+3  1 Which one does NOT live wild in …?
+3  2 Which famous place is the closest to …?
+2  0 Which river runs through …?
+2  0 … and # others: which one is the furthest north?
+2  3 Which natural wonder is in …?
+2  3 What lies under the middle of …?
+1  1 Does the Sun ever stand straight above your head in …?
+1  1 Which park, reserve or garden is NOT in …?
+1  3 About how far is it from the middle of … to Denali?
+1  3 About how far is it from the middle of … to Matterhorn?
+1  2 About how far is it from the middle of … to Colosseum?
+1  2 Which natural wonder is in …?
+1  3 <mountain> high
+1  3 Which mountain is in …?
+1  1 You can see this in …. What is it?
+1  1 Which one lives wild in …?
+1  2 About how far is it from the middle of … to Taj Mahal?
+1  2 You can see this in …. What is it?
+1  3 About how far is it from the middle of … to Mount Everest?
+1  3 About how far is it from the middle of … to Mauna Kea?
+1  2 About how far is it from the middle of … to Matterhorn?
+1  3 Volcanic rock lies under …. What do we call melted rock when it flows out of a volcano?
+1  3 About how far is it from the middle of … to Kékes?
+every test can start

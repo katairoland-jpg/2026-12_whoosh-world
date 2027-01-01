@@ -29,5 +29,10 @@ for(const lang of['en','hu'])for(const[name,w,h,touch]of SIZES){const id=lang+' 
   await p.evaluate(()=>W.toHub());await p.waitForTimeout(200);await shot('hub');await p.click('#hRep');ok(await p.isVisible('#repP'),id+': form opens from the games');await p.click('#rpX')
   // in a test: the question travels along, and the test goes on afterwards
   await p.evaluate(()=>W.UN.show(W.UN.home()));await p.click('#arB button');const quiz=await p.waitForFunction(()=>document.body.dataset.mode==='quiz'&&!document.querySelector('#quiz').hidden,null,{timeout:15000}).catch(()=>null);ok(!!quiz,id+': a test starts');if(quiz){await shot('quiz');await p.click('#qRep');await p.waitForTimeout(150);await shot('quiz-form');await p.fill('#rpW','wrong answer 1 2');sent=[];await p.click('#rpG');await p.waitForTimeout(300);ok(sent[0]?.info.quiz?.length>5&&await p.isVisible('#quiz'),id+': question is sent, test goes on')}
+  // an area inside another one is an area of its own: flying from Pest into Budapest and back, and the same in Berlin, Vienna and the Vatican
+  ok(await p.evaluate(()=>{const at=(a,b)=>W.UN.areaAt(a,b)?.id;return at(47.60,19.35)==='HUN.Pest'&&at(47.50,19.05)==='HUN.3160'&&at(47.60,19.35)==='HUN.Pest'&&at(46.77,17.24)==='HUN.Zala'&&at(52.3,13.0)!==at(52.52,13.40)&&at(48.3,15.9)!==at(48.21,16.37)&&at(41.9022,12.4533)==='VAT'&&at(64,-150)==='USA.3563'}),id+': enclosed areas are separate')
+  // tests without internet still have five questions, all about the place
+  ok(await p.evaluate(async()=>{for(const i of['HUN.Pest','HUN.3160','VAT','USA.3563'])for(let s=0;s<4;s++){const a=W.UN.byId.get(i),l=await W.UN.questions(a,s);if(l.length<4||l.some(q=>!q.q.includes(a.name)))return false}return true}),id+': tests are about the place')
+  await p.evaluate(()=>W.UN.show(W.UN.byId.get('HUN.Pest')));await p.waitForTimeout(150);ok(/Budapest/.test(await p.textContent('#arL')),id+': the page of Pest names Budapest');await shot('pest')
   ok(!err.length,id+': no page errors '+err.slice(0,3).join(' | '));await cx.close()}
 await b.close();srv.close();console.log(bad.length?`${bad.length} BAD`:'all ok','- pictures in',out);process.exit(bad.length?1:0)

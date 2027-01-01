@@ -17,14 +17,18 @@ The world is cut into about 3,500 areas: counties, provinces, states (`src/areas
 - all four: driving opens there
 - the home area of a player is open from the start
 
-Where the questions come from (`src/unlock.js`):
-- geography: neighbours, outlines, towns, rivers, lakes, sizes, all from `data/areas.json`, works without other servers
-- nature: real sightings from iNaturalist, plus `src/learn-data.js` and `src/bank.js`
-- famous places: Wikipedia articles inside the area, plus `src/places.js`
-- geology: rock maps from Macrostrat (CC BY 4.0), peaks and landscapes, plus `src/bank.js`
+Rules for the questions (`src/quiz.js`): every question is about the area of the test, a wrong answer is really wrong there, and in Hungarian only names with a Hungarian form are used. Where they come from:
+- geography: neighbours, outlines, towns, rivers, lakes, landscapes, sizes from `data/areas.json`. Hungary is written by hand in `data/hungary.json`, its county borders come from OpenStreetMap (`data/hungary-counties.json`)
+- nature: real sightings from iNaturalist inside the area, parks and reserves, the Sun over the area by its latitude, `src/learn-data.js`
+- famous places: `docs/quiz/sights.json`, about 15,500 sights from Wikidata, each one checked by its position and its own entry, plus `src/places.js`
+- geology: rock maps from Macrostrat (CC BY 4.0) where two maps agree, tectonic plates (Bird 2003), mountains, caves, waterfalls and volcanoes
 - Hungarian counties: own list of places, nature and rocks in `src/bank.js`
 
-If a server does not answer, the test uses the built-in questions.
+Without the live servers every test still has its questions. An area inside another one (Budapest in Pest, Berlin in Brandenburg, 60 more) is an area of its own, and the outer one has a hole there.
+
+Check after every change: `node tools/quiz-check.mjs` asks for the tests of every area in both languages and at all levels and looks for faults. `LIVE=1 KINDS=1 node tools/quiz-check.mjs 1 KEN` does it with the live sources for a few areas.
+
+The facts behind it: `tools/facts.mjs` compares names, heights, sizes, rivers and sights with Wikidata, Wikipedia, GBIF and OpenStreetMap. It runs on GitHub ("Check the facts"), only when somebody pushes `data/check/in.json` to the branch `facts`. `tools/facts-apply.mjs` and `tools/facts-sights.mjs` turn the answers into `data/names.json`, `data/rivers-ok.json` and `docs/quiz/sights.json`, then `tools/areas.mjs` builds `data/areas.json`. What is not confirmed is never asked.
 
 ## Players and saving
 Several players can share a device, each with a nickname, a picture, a home area, a level and own settings. Points, badges, visited areas, finds, stars and records belong to the player. Everything is in the browser (`src/store.js`). Only a report that a player sends leaves the device, see [Problem or idea](#problem-or-idea).

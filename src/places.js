@@ -56,7 +56,7 @@ europe:[
 ["Trakai Island Castle",54.6525,24.93306,380,140,20,"Lithuania","A red castle that you reach over a wooden bridge across a lake."],
 ["Wawel Castle",50.05389,19.93472,420,160,20,"Poland","Kings lived on this hill. A dragon lived under it."],
 ["Belém Tower",38.69167,-9.21611,220,80,330,"Portugal","The last thing sailors saw before the great ocean."],
-["Edinburgh Castle",55.94861,-3.20083,460,170,300,"Scotland","A castle on an old volcano. A cannon fires every day at one."],
+["Edinburgh Castle",55.94861,-3.20083,460,170,300,"Scotland","A castle on an old volcano. A cannon fires at one o'clock, every day but Sunday."],
 ["Bratislava Castle",48.14222,17.1,380,150,10,"Slovakia","A white castle with four towers. People say it looks like a table upside down."],
 ['Eiffel Tower',48.85837,2.29448,700,240,135,'France','A temporary structure. Since 1889.'],
 ['Big Ben',51.50073,-.12463,320,100,110,'United Kingdom','The name belongs to the bell.'],

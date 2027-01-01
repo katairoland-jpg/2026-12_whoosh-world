@@ -1,0 +1,105 @@
+
+== hu: 860 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+98  2 Melyik híres hely van a legközelebb ehhez: …?
+95  3 Melyik hegy van a legközelebb ehhez: …?
+48  1 Ez az állat itt él: …. Mi ez?
+40  0 … és még # terület: melyik a legnagyobb?
+37  0 … és még # terület: melyik van a legészakabbra?
+37  0 Melyik körvonal ez: …?
+37  0 Melyik van közvetlenül emellett: …?
+36  0 Kb. mekkora: …?
+35  1 Melyik NEM él vadon itt: …?
+30  1 Melyik él a világnak ezen a részén: …?
+27  2 Melyik híres hely van itt: …?
+24  0 Melyik város van itt: …?
+22  1 Ez a növény itt él: …. Mi ez?
+17  1 Milyen hosszú a legrövidebb nappal itt: …?
+17  3 Kb. milyen idős a kőzet itt, középen: …?
+17  3 Mi van a talaj alatt itt, középen: …?
+14  1 Milyen hosszú a leghosszabb nappal itt: …?
+14  1 Január van. Milyen évszak van itt: …?
+11  1 Melyik hónapban a leghosszabbak a nappalok itt: …?
+11  1 Melyik él vadon itt: …?
+10  1 Áll-e valaha a Nap pont a fejed fölött itt: …?
+9  2 Melyik híres hely NINCS itt: …?
+8  3 Vulkáni kőzet van a talaj alatt itt: …. Hogy hívják az olvadt kőzetet, amikor kifolyik a vulkánból?
+6  3 Kb. hány km légvonalban: … közepe és Elbrusz?
+6  3 Kb. hány km légvonalban: … közepe és Muszala?
+6  3 Kb. hány km légvonalban: … közepe és K#?
+6  2 Ezt itt láthatod: …. Mi ez?
+5  2 Kb. hány km légvonalban: … közepe és Tower híd?
+5  3 Kb. hány km légvonalban: … közepe és Aconcagua?
+5  3 Kb. hány km légvonalban: … közepe és Kenya-hegy?
+4  2 Kb. hány km légvonalban: … közepe és Prágai vár?
+4  3 Kb. hány km légvonalban: … közepe és Kékes?
+4  2 Kb. hány km légvonalban: … közepe és Hallgrímskirkja?
+3  3 Kb. hány km légvonalban: … közepe és Gerlachfalvi-csúcs?
+3  2 Kb. hány km légvonalban: … közepe és Diadalív?
+3  3 Kb. hány km légvonalban: … közepe és Mauna Kea?
+3  2 Kb. hány km légvonalban: … közepe és Neuschwanstein kastélya?
+3  2 Kb. hány km légvonalban: … közepe és Marina Bay Sands?
+3  2 Kb. hány km légvonalban: … közepe és Gízai piramisok?
+3  2 Melyik természeti csoda van itt: …?
+3  3 Melyik természeti csoda van itt: …?
+3  3 Kb. hány km légvonalban: … közepe és Olümposz?
+3  2 Kb. hány km légvonalban: … közepe és CN Tower?
+3  3 Kb. hány km légvonalban: … közepe és Mount Everest?
+3  3 Kb. hány km légvonalban: … közepe és Kilimandzsáró?
+English-looking in Hungarian: 6 Mount Everest | Mount Cook | Tower híd | Sky Tower, Auckland | Mode Gakuen Cocoon Tower | San Pedro River
+every test can start
+
+== en: 860 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+77  2 Which famous place is in …?
+66  2 You can see this in …. What is it?
+51  3 Which of these mountains is the closest to …?
+48  1 This animal lives in …. What is it?
+46  3 Which natural wonder is in …?
+43  2 Which famous place is NOT in …?
+40  0 … and # others: which one is the biggest?
+39  0 Which outline is …?
+38  0 … and # others: which one is the furthest north?
+38  0 About how big is …?
+37  0 Which one is right next to …?
+37  1 Which one does NOT live wild in …?
+26  1 This plant grows in …. What is it?
+26  2 Which famous place is the closest to …?
+25  1 Which one lives in this part of the world: …?
+23  1 Which park, reserve or garden is in …?
+20  0 Which town is in …?
+16  3 What lies under the middle of …?
+16  3 Which natural wonder is NOT in …?
+15  3 About how old is the rock under the middle of …?
+12  1 Which one lives wild in …?
+9  1 It is January. What season is it in …?
+9  3 You can see this in …. What is it?
+8  1 How long is the shortest day in the middle of …?
+8  3 Volcanic rock lies under …. What do we call melted rock when it flows out of a volcano?
+7  1 How long is the longest day in the middle of …?
+7  1 Does the Sun ever stand straight above your head in …?
+5  3 Which mountain is in …?
+5  1 You can see this in …. What is it?
+4  1 In which month are the days the longest in …?
+4  3 <mountain> high
+4  1 Which park, reserve or garden is NOT in …?
+3  3 About how far is it from the middle of … to Aoraki / Mount Cook?
+3  3 About how far is it from the middle of … to Ben Nevis?
+3  3 About how far is it from the middle of … to Mauna Kea?
+3  3 About how far is it from the middle of … to Aconcagua?
+3  3 About how far is it from the middle of … to Musala?
+3  0 Which river runs through …?
+3  3 About how far is it from the middle of … to Mount Everest?
+3  3 About how far is it from the middle of … to Mount Elbrus?
+2  3 About how far is it from the middle of … to Grossglockner?
+2  3 About how far is it from the middle of … to Kilimanjaro?
+2  3 The rock under … was changed. What did that?
+2  3 Rock like granite lies under …. Where did it cool down?
+2  3 About how far is it from the middle of … to Mount Kosciuszko?
+every test can start

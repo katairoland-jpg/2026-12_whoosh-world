@@ -342,6 +342,11 @@ pairs(`Moscow=Moszkva|Mexico City=Mexikóváros|Rome=Róma|Istanbul=Isztambul|Ri
 put(`
 Hungarian Parliament=Országház
 Chain Bridge=Lánchíd
+Elisabeth Bridge=Erzsébet híd
+Liberty Bridge=Szabadság híd
+Margaret Bridge=Margit híd
+Brooklyn Bridge=Brooklyn híd
+30 Rockefeller Plaza=Rockefeller Center
 Buda Castle=Budavári Palota
 Fisherman's Bastion=Halászbástya
 Matthias Church=Mátyás-templom

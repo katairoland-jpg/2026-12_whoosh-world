@@ -15,12 +15,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [hunmap 0 1, osmrivers 0 4, osmrivers 1 4, osmrivers 2 4, osmrivers 3 4, sight2 0 5, sight2 1 5, sight2 2 5, sight2 3 5, sight2 4 5]
+        part: [sight2 0 1, osmrivers 0 1, quiz HUN.Pest, quiz HUN.Veszprem, quiz HUN.3160, quiz DEU.1591, quiz USA.3536, quiz KEN.1, quiz JPN.18, quiz BRA.60, quiz AUS.265]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node tools/facts.mjs ${{ matrix.part }} 2>&1 | tee data/check/log.txt
+      - run: |
+          set -- ${{ matrix.part }}
+          if [ "$1" = quiz ]; then npm ci --silent; LIVE=1 KINDS=1 LOG=data/check/quiz node tools/quiz-check.mjs 1 "$2" 2>&1 | tee data/check/log.txt; else node tools/facts.mjs "$@" 2>&1 | tee data/check/log.txt; fi
         timeout-minutes: 50
       - name: Save the answers on a branch of their own
         if: always()

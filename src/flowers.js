@@ -115,7 +115,7 @@ export function makeFlowers({ren,U,FOG,LOW,S,groundAt}){
         // winter: young green wheat where it was sown in autumn, cut stalks where maize, sunflower and rice stood
         if(Win>.5){stub=k==18||k==19||k==22;k=stub?16:${GRASS};}}
       ivec2 i=ivec2(floor(t));vec2 f=t-vec2(i);vec2 h=mix(mix(gt(i),gt(i+ivec2(1,0)),f.x),mix(gt(i+ivec2(0,1)),gt(i+1),f.x),f.y);pt=N(W/37.,17);
-      vec4 g0=gx(ivec2(floor(t+.5)));bool dry=g0.a>.982&&g0.a<.985;if(dry){if(R(ce,4)>g0.b*(.35+.6*N(W/17.,25))||R(ce,15)>Qk)return;gras=true;k=${GRASS}+(R(ce,16)<.7?1:0);pt=-1.1;}else
+      vec4 g0=gx(ivec2(floor(t+.5)));bool dry=g0.a>.982&&g0.a<.985;if(dry){if(R(ce,4)>g0.b*(.35+.6*N(W/17.,25))||R(ce,15)>Qk)return;gras=true;k=${GRASS}+(R(ce,16)<.7?1:0);pt=-.35;}else
       ${LOW?'':`if(g0.a>.985&&g0.a<.991){
         // the floor of the woods: old leaves everywhere, ferns, ivy and wild garlic in patches, a few blades of grass. Thinner where the map says less wood
         if(b==2||g0.b<.3||R(ce,15)>Qk)return;float r=R(ce,4),f1=N(W/14.,25),f2=N(W/19.,27);gras=true;
@@ -146,7 +146,7 @@ export function makeFlowers({ren,U,FOG,LOW,S,groundAt}){
       vec2 W=p+Og;int k=int(position.x+.5)*4+40;vec3 r=vec3(R(ce,k),R(ce,k+1),R(ce,k+2));float q=R(ce,k+3),tl=N(W/5.,23),an=r.x*6.283,ca=cos(an),sa=sin(an),H=(.10+.20*q*q+.16*tl)*(1.-.75*smoothstep(${(BR*.62).toFixed(2)},${BR.toFixed(2)},D))*(1.-uCov),y=position.z,w=mix(.0055,.0085,q)*position.y*(1.-.5*y*y),le=H*(.25+.75*r.z);p+=(r.yz-.5)*.26;
       vec2 hp=p-Ho.xy;float hd=length(hp);if(Ho.w>.5&&hd<2.7||H<.02)return;vec2 pu=hp/max(hd,.2)*(1.-smoothstep(.2,1.3,hd))*.5*step(Ho.z,1.5);float sw=(sin(uT*1.9+dot(W,vec2(.31,.12)))*.10+sin(uT*4.1+q*30.)*.03+.10*(N(W/14.+vec2(uT*.55,uT*.2),23)-.5))*uWind;
       vec3 o=vec3(ca*w-sa*le*y*y+(sw+pu.x*.3)*y*y*H*2.,H*y*(1.-.18*r.z*y),sa*w+ca*le*y*y+(sw*.4+pu.y*.3)*y*y*H*2.);vB=normalize(Au*(1.-.5*y)+(Ae*-sa+An*ca)*(-.55*y)+(Ae*ca+An*sa)*position.y*.35);
-      vec3 v=Bs+Ae*(p.x+o.x)+An*(p.y+o.z)+Au*(h.x-.02+o.y);if(length(v)<.5)return;vP=v;vY=y;tn=dy&&q>.2?.95:q;pt=dy?-1.:N(W/37.,17);vec4 mv=viewMatrix*vec4(v,1.);vD=length(mv.xyz);gl_Position=projectionMatrix*mv;}`,
+      vec3 v=Bs+Ae*(p.x+o.x)+An*(p.y+o.z)+Au*(h.x-.02+o.y);if(length(v)<.5)return;vP=v;vY=y;tn=dy&&q>.2?.95:q;pt=dy?-.35:N(W/37.,17);vec4 mv=viewMatrix*vec4(v,1.);vD=length(mv.xyz);gl_Position=projectionMatrix*mv;}`,
       fragmentShader:`${FOG}uniform vec3 uUp,uAx,uAz,uSea;uniform sampler2D uNz;${REAL}varying vec3 vP,vB;varying float vD,vY,tn,pt;void main(){vec3 v=normalize(vP),n=normalize(vB),c=mix(vec3(.44,.62,.25),vec3(.62,.75,.36),tn);if(tn>.93)c=vec3(.74,.70,.44);vec3 al=nat(c,.74,.40)*(.30+.85*vY);al*=mix(vec3(1.14,1.,.74),vec3(.88,1.,.92),pt)*mix(vec3(1.),vec3(1.25,.95,.65),uSea.x*.6);float s=shade(vP+uUp*.10,uUp);vec3 o=lit(al,n,vP,s,.40+.60*vY)+al*uRS*s*(.22*vY+pow(max(dot(v,uRL),0.),3.)*1.1*vY);gl_FragColor=vec4(fog(tone(o),vD),1.);}`}));blades.frustumCulled=false;blades.visible=false}
   // the ground from above: height in two bytes, how green, and nothing where no ground is loaded yet
   const gm=new THREE.WebGLRenderTarget(SIZE,SIZE,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});un.gm.value=gm.texture;const top=new THREE.OrthographicCamera(-SPAN/2,SPAN/2,SPAN/2,-SPAN/2,1,3000),sc=new THREE.Scene();sc.matrixWorldAutoUpdate=false;top.matrixWorldAutoUpdate=false;const mid=new THREE.Vector3()

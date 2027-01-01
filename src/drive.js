@@ -171,7 +171,7 @@ export function makeDrive(X){const{S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,
         // the trunks a car can hit: all around the car, not around the middle of the detailed circle, which lies far ahead. Taken before the list is
         // cut to what the screen can show. 45 m is enough until the next list, also at full speed. Bushes (5) are soft
         const bx=me[0]-c0[0],by=me[1]-c0[1],bz=me[2]-c0[2];D.trunks=l.filter(t=>t[1]!==5&&(t[2]-bx)**2+(t[3]-by)**2+(t[4]-bz)**2<2025).map(t=>[t[2]+c0[0],t[3]+c0[1],t[4]+c0[2],t[5]])
-        if(trees.rich)under(l,c0,bx,by,bz,B);trees.fill(l,c0,B,now)}
+        trees.cool=Math.abs(S.lat/DEG)>38;if(trees.rich)under(l,c0,bx,by,bz,B);trees.fill(l,c0,B,now)}
     trees.place(cp)
     {const w=(1-smooth(.75,1,gy)*.6)*(Q2>0&&RU.uSM.value?1:0)*(D.on?1:1-smooth(LOW?90:180,LOW?150:280,fa));RU.uShK.value=D.on?w:RU.uShK.value+(w-RU.uShK.value)*ease(dt,4)}if(Q2>0&&!X.skip()){const near=[...trees.meshes.filter(m=>m.visible),...(X.wild?.()||[]),...(D.on?car.meshes.filter(m=>m.visible&&m.parent.parent.visible&&m.parent.visible):[])],far=[];for(const c of D.cars)if(c.m&&c.d<70)near.push(...c.m.meshes.filter(m=>m.visible));for(const o of junk)o.g.traverse(m=>m.isMesh&&near.push(m));for(const t of D.tiles.values())if(t.m?.[1]&&t.d<60)near.push(t.m[1])
       const wide=tick-D.wi>3&&now-D.wt>60||!D.sh1;if(wide){D.wi=tick;D.wt=now}for(const d of det.values()){if(d.st!==2||!d.obj)continue;for(const o of d.obj){if(o.mid&&!o.isTree&&o.visible){if(o.sk<60)near.push(o);if(wide&&o.sk<sh.far*1.5)far.push(o)}else if(wide&&o.bl){for(const m of o.bl)if(m.sk<sh.far*1.3+230)far.push(m)}else if(wide&&o.isTree&&o.visible&&o.sk<sh.far*1.3+1200)far.push(o)}}for(const m of X.marks)if(m.mesh&&m.near<420){near.push(m.mesh);far.push(m.mesh)}

@@ -1,0 +1,74 @@
+
+== hu: 60 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+6  1 Ez az állat itt él: …. Mi ez?
+6  2 Melyik híres hely van a legközelebb ehhez: …?
+3  0 Melyik város van itt: …?
+3  0 Melyik körvonal ez: …?
+3  1 Melyik NEM él vadon itt: …?
+3  3 Melyik hegység, fennsík, medence vagy sivatag van itt: …?
+3  3 Mi van a talaj alatt itt, középen: …?
+3  3 Melyik hegy van a legközelebb ehhez: …?
+3  3 A földkéreg lemezekből áll. Melyiken fekszik ez a terület: …?
+2  0 Melyik tájhoz tartozik: …?
+2  0 Melyik van közvetlenül emellett: …?
+2  0 … és még # terület: melyik van a legészakabbra?
+2  1 Melyik hónapban a leghosszabbak a nappalok itt: …?
+2  3 Kb. milyen idős a kőzet itt, középen: …?
+2  2 Melyik híres hely van itt: …?
+1  1 Milyen hosszú a legrövidebb nappal itt: …?
+1  2 Kb. hány km légvonalban: … közepe és Gízai piramisok?
+1  2 Kb. hány km légvonalban: … közepe és Dózse-palota?
+1  0 Kb. mekkora: …?
+1  0 Melyik folyó folyik át itt: …?
+1  1 Melyik él vadon itt: …?
+1  2 Kb. hány km légvonalban: … közepe és Space Needle?
+1  2 Ezt itt láthatod: …. Mi ez?
+1  2 Melyik híres hely NINCS itt: …?
+1  0 … és még # terület: melyik a legnagyobb?
+1  1 Melyik él a világnak ezen a részén: …?
+1  1 Melyik park, védett terület vagy kert van itt: …?
+1  2 Kb. hány km légvonalban: … közepe és Gateway Arch?
+1  2 Melyik park, védett terület vagy kert van itt: …?
+1  3 Kb. hány km légvonalban: … közepe és Cotopaxi?
+English-looking in Hungarian: 1 Mount Everest
+every test can start
+
+== en: 60 questions
+geography: fewer than 5 in 0 areas 
+nature: fewer than 5 in 0 areas 
+places: fewer than 5 in 0 areas 
+geology: fewer than 5 in 0 areas 
+6  1 This animal lives in …. What is it?
+6  2 Which famous place is in …?
+3  0 Which river runs through …?
+3  0 … and # others: which one is the biggest?
+3  1 Which one does NOT live wild in …?
+3  2 You can see this in …. What is it?
+3  2 Which famous place is NOT in …?
+3  2 Which famous place is the closest to …?
+3  3 Which mountains, plateau, basin or desert is here: …?
+2  0 Which landscape does … belong to?
+2  1 Which park, reserve or garden is in …?
+2  3 The Earth's crust is made of plates. Which one carries …?
+2  3 About how old is the rock under the middle of …?
+2  3 Which of these mountains is the closest to …?
+2  0 … and # others: which one is the furthest north?
+2  0 Which town is in …?
+1  0 Which outline is …?
+1  0 About how big is …?
+1  1 How long is the longest day in the middle of …?
+1  3 Sandstone lies under …. What was it before?
+1  0 Which one is right next to …?
+1  1 Which one lives wild in …?
+1  1 You can see this in …. What is it?
+1  3 The rock under … was changed. What did that?
+1  3 Which natural wonder is in …?
+1  3 You can see this in …. What is it?
+1  1 Which one lives in this part of the world: …?
+1  3 What lies under the middle of …?
+1  3 About how far is it from the middle of … to Aconcagua?
+every test can start

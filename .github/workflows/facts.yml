@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [items, rivers, hun, numbers, species, live, sights 0 6, sights 1 6, sights 2 6, sights 3 6, sights 4 6, sights 5 6]
+        part: [hunmap 0 1, osmrivers 0 4, osmrivers 1 4, osmrivers 2 4, osmrivers 3 4, sight2 0 5, sight2 1 5, sight2 2 5, sight2 3 5, sight2 4 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

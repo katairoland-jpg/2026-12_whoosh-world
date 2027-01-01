@@ -273,7 +273,9 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const over=z>=15,deck=f=>f.L*C*Math.cos(lat)/2**vz/4096>=14
   const plaza=group('transportation',()=>1,f=>f.t===3&&f.p.class!=='bridge'&&f.p.brunnel!=='bridge').get(1);if(plaza&&z>=14){g.fillStyle='#f3e6d2';g.fill(plaza)}
   const key=f=>{const c=cls(f);return c&&f.p.w?c+':'+Math.round(f.p.w*2)/2+':'+(f.p.nos?1:0)+':'+(f.p.surf||0)+':'+(/^(tertiary|secondary|primary|trunk|motorway|minor)$/.test(c)?(f.p.lanes||0)+(f.p.oneway?'o':''):''):c}
-  const rd=group('transportation',key,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!(over&&deck(f))&&!own(f)&&z>=ROAD[cls(f)]?.[4])
+  // the pavements of a road bridge lie on its deck, not on the water below
+  const wide=over?(T.transportation||[]).filter(f=>f.t===2&&f.L&&deck(f)):[],mpu=C*Math.cos(lat)/2**vz/4096,onDeck=f=>{if(!wide.length||f.p.class!=='path'||f.p.brunnel!=='bridge')return false;const r=f.g[0],n=r.length>>1,x=(r[n].x+r[n-1].x)/2,y=(r[n].y+r[n-1].y)/2;if((T.transportation||[]).some(q=>q.t===3&&q.p.class==='bridge'&&q.g[0]&&inRing(q.g[0],x,y)))return true;for(const q of wide)for(const g of q.g)for(let i=1;i<g.length;i++){const a=g[i-1],dx=g[i].x-a.x,dy=g[i].y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(a.x+dx*t-x,a.y+dy*t-y)*mpu<rwd(q)*.55+7.6)return true}return false}
+  const rd=group('transportation',key,f=>f.t===2&&f.p.brunnel!=='tunnel'&&!onDeck(f)&&!(over&&deck(f))&&!own(f)&&z>=ROAD[cls(f)]?.[4])
   const cof=k=>k.split(':')[0],KO=ORDER.flatMap(c=>[...rd.keys()].filter(k=>cof(k)===c)),wd=k=>{const[c,w]=k.split(':'),r=ROAD[c];return Math.max((w?+w:r[0]*1.1)/mpp,r[1]*(z<9?.75:1))},SF=['','#a08aa0','#cdb48c','#c8b4c8'],fc=k=>SF[+k.split(':')[3]||0]||rc(cof(k)),side=k=>/^(minor|tertiary|secondary|primary)$/.test(cof(k))&&k.split(':')[2]!=='1'&&(cof(k)!=='primary'||k.includes(':'))
   if(over){const br=group('transportation',key,f=>f.t===2&&deck(f));g.save();dryClip()
     g.lineCap='butt';g.strokeStyle='#28306044';for(const[c,p]of br){g.lineWidth=wd(c)*1.2;g.stroke(p)}g.restore()}
@@ -631,6 +633,21 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   if(T.own&&ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk}),bar2=(a,h0,b,h1,w,c)=>{const m=[(a.x+b.x)/2,(a.y+b.y)/2],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l>.05)crate(m[0],m[1],(h0+h1)/2-w/2,l,w,w,c,Math.atan2(a.y-b.y,b.x-a.x))};let k=0
     for(const f of T.transportation)if(f.p.wire&&f.p.class==='rail'&&f.p.brunnel!=='tunnel')for(const g of f.g){let acc=20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.3)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=low?70:55){const p={x:a.x+ux*acc,y:a.y+uy*acc};if(p.x<0||p.y<0||p.x>=4096||p.y>=4096||k>(low?160:420))continue;k++;const o={x:p.x+uy*3,y:p.y-ux*3},h=gh(p.x,p.y);crate(o.x,o.y,h-.3,.24,.24,7.4,[132,136,140]);bar2(o,h+6.5,p,h+5.9,.09,[120,124,130])}
         if(l>6){const n=Math.ceil(l/30);for(let j=0;j<n;j++){const q={x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n},e={x:a.x+(b.x-a.x)*(j+1)/n,y:a.y+(b.y-a.y)*(j+1)/n};if(q.x>0&&q.y>0&&q.x<4096&&q.y<4096&&k<(low?160:420))bar2(q,gh(q.x,q.y)+5.7,e,gh(e.x,e.y)+5.7,.05,[84,86,92])}}acc-=l}}}
+  // How wide a bridge really is on each side of a roadway: up to the outline of the whole bridge where the map has one, over the pavements beside it,
+  // and halfway to the other roadway of the same bridge, so nothing stays open between the two
+  const OUT=(T.transportation||[]).filter(f=>f.t===3&&f.p.class==='bridge'),WALK=(T.transportation||[]).filter(f=>f.t===2&&f.p.class==='path'&&f.p.brunnel==='bridge'),MATE=(T.transportation||[]).filter(f=>f.L*mk>=30&&f.t===2&&ROAD[f.p.class]&&f.p.class!=='rail')
+  const wings=(f,w,pts)=>{const none=pts.map(()=>[w,w,1,1]);if(f.p.class==='rail'||f.p.class==='transit'||!(f.L*mk>=14))return none
+    const hit=(rings,x,y,dx,dy,max)=>{let m=max;for(const r of rings)for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i],ex=b.x-a.x,ey=b.y-a.y,D=dx*ey-dy*ex;if(Math.abs(D)<.3*Math.hypot(ex,ey)||!D)continue;const t=((a.x-x)*ey-(a.y-y)*ex)/D,u=((a.x-x)*dy-(a.y-y)*dx)/D;if(t>.5&&t<m&&u>=-.001&&u<=1.001)m=t}return m}
+    const R=30/mk;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}const by=a=>a.filter(q=>q!==f&&q.x0<x1+R&&q.x1>x0-R&&q.y0<y1+R&&q.y1>y0-R),out=by(OUT),walk=by(WALK),mate=by(MATE).filter(q=>(+q.p.layer||1)===(+f.p.layer||1));if(!out.length&&!walk.length&&!mate.length)return none
+    const W=pts.map(([x,y],i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,dx=(b[0]-a[0])/l,dy=(b[1]-a[1])/l,inside=out.find(q=>q.g[0]&&inRing(q.g[0],x,y));return[[dy,-dx],[-dy,dx]].map(([nx,ny])=>{let e=w,rail=1,far=0,to=null;if(inside){const d=hit(inside.g,x,y,nx,ny,R)*mk;if(d<29.9)e=far=Math.max(w,d)}
+        for(const q of walk){const d=hit(q.g,x,y,nx,ny,(w+7)/mk)*mk;if(d<w+6.99)e=Math.max(e,d+1.3)}
+        for(const q of mate){const w2=rwd(q)*.55+.6,d=hit(q.g,x,y,nx,ny,R)*mk;if(d>Math.max(w,w2)*.9&&d<29.9&&(far>d-w2||d-w-w2<3)){const m=Math.max(w*.6,w+(d-w-w2)/2);if(m<=e||rail&&far>d-w2||e===w){if(rail||m<e){e=m;to=q}rail=0}}}
+        return[e,rail,far||e>w||!rail?1:0,to&&(to.tops??=to.g.map(g=>[g,SPN.top(to,g)]))]})})
+    // where the outline ends a little before the line does, the last width goes on
+    for(const k of[0,1]){const v=W.map(q=>q[k]),ok=v.findIndex(q=>q[2]);if(ok<0)continue;for(let i=0;i<ok;i++)v[i]=v[ok];for(let i=ok+1;i<v.length;i++)if(!v[i][2])v[i]=v[i-1];
+      // right at an end the other roadway may just be missed: the seam goes on
+      for(let n=0;n<4;n++)v.map((q,i)=>q[1]&&(v[i-1]&&!v[i-1][1]?v[i-1]:v[i+1]&&!v[i+1][1]?v[i+1]:0)).forEach((q,i)=>{if(q)v[i]=q});v.forEach((q,i)=>W[i][k]=q)}
+    return W.map(([a,b])=>[a[0],b[0],a[1],b[1],a[3],b[3]])}
   // bridges as raised decks you can fly under and stand on
   let bi=0
   for(const f of T.transportation||[]){if(!(f.L>0)||!ROAD[f.p.class])continue
@@ -641,15 +658,21 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
       const w=rwd(f)*.55+.6,c=hex(ASPH[f.p.class]||ROAD[f.p.class][2]),edge=c.map(v=>v*.62),jit=(bi++%7)*.02
       // resample long pieces so they follow the curve
       const pts=[];for(let i=0;i<g.length-1;i++){const s=Math.max(1,Math.ceil((d[i+1]-d[i])/9));for(let k=0;k<s;k++)pts.push([g[i].x+(g[i+1].x-g[i].x)*k/s,g[i].y+(g[i+1].y-g[i].y)*k/s,d[i]+(d[i+1]-d[i])*k/s])}pts.push([a1.x,a1.y,L])
-      const top=pts.map(([px,py,s])=>topAt(px,py,s)-.2+jit),beam=SPN.slim(f,g)?0:3.6
+      const top=pts.map(([px,py,s])=>topAt(px,py,s)-.2+jit),beam=SPN.slim(f,g)?0:3.6,WG=wings(f,w,pts),PAVE=[176,171,165]
       let prev=null;idx=big9[blk(Math.max(0,Math.min(4095,mid.x)),Math.max(0,Math.min(4095,mid.y)))]
       for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
-        const[px,py]=pts[i],q=w/mk,lx=px+dy*q,ly=py-dx*q,rx=px-dy*q,ry=py+dx*q,t=top[i],u=t-1.1-Math.max(0,Math.min(beam,(t-gh(px,py)-10)*.06)) // left, right, and a thicker beam high above a valley
+        const[px,py]=pts[i],[wl,wr,ra,rb,ma,mb]=WG[i],ql=wl/mk,qr=wr/mk,lx=px+dy*ql,ly=py-dx*ql,rx=px-dy*qr,ry=py+dx*qr,t=top[i],u=t-1.1-Math.max(0,Math.min(beam,(t-gh(px,py)-10)*.06)) // left, right, and a thicker beam high above a valley
+        // where two roadways of one bridge meet, both edges lie in the middle of the two heights
+        const seam=(M,x,y)=>{let b=null,m=40/mk;for(const[g,top]of M||[])if(top)for(let k=1;k<g.length;k++){const A=g[k-1],ex=g[k].x-A.x,ey=g[k].y-A.y,q=Math.max(0,Math.min(1,((x-A.x)*ex+(y-A.y)*ey)/(ex*ex+ey*ey||1))),d=Math.hypot(A.x+ex*q-x,A.y+ey*q-y);if(d<m){m=d;b=top}}if(!b)return t;const h=b(x,y)-.2;return Math.abs(h-t)<2.5?(h+t+jit)/2:t},tl=seam(ma,lx,ly),tr=seam(mb,rx,ry)
         if(model){if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2))decks.push(prev.px,prev.py,prev.t-.4,px,py,t-.4,w);prev={px,py,t};continue}
-        const s=[V(lx,ly,t,0,0,1,c,0,8,0),V(rx,ry,t,0,0,1,c,0,8,0),V(lx,ly,t+.5,dy,dx,.3,edge,0,8,0),V(lx,ly,u,dy,dx,0,edge,0,8,0),V(rx,ry,t+.5,-dy,-dx,.3,edge,0,8,0),V(rx,ry,u,-dy,-dx,0,edge,0,8,0),V(lx,ly,u,0,0,-1,edge,0,8,0),V(rx,ry,u,0,0,-1,edge,0,8,0)]
-        if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){decks.push(prev.px,prev.py,prev.t-.12,px,py,t-.12,w);const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7])
+        const s=[V(px+dy*Math.min(w,wl)/mk,py-dx*Math.min(w,wl)/mk,t,0,0,1,c,0,8,0),V(px-dy*Math.min(w,wr)/mk,py+dx*Math.min(w,wr)/mk,t,0,0,1,c,0,8,0),V(lx,ly,tl+(ra?.75:0),dy,dx,.3,edge,0,8,0),V(lx,ly,u,dy,dx,0,edge,0,8,0),V(rx,ry,tr+(rb?.75:0),-dy,-dx,.3,edge,0,8,0),V(rx,ry,u,-dy,-dx,0,edge,0,8,0),V(lx,ly,u,0,0,-1,edge,0,8,0),V(rx,ry,u,0,0,-1,edge,0,8,0)]
+        // the pavement, a little lighter than the road
+        for(const[o,e,z]of[[wl,1,tl],[wr,-1,tr]])if(o>w+.4)s.push(V(px+dy*w/mk*e,py-dx*w/mk*e,t+.03,0,0,1,PAVE,0,8,0),V(px+dy*o/mk*e,py-dx*o/mk*e,z+.03,0,0,1,PAVE,0,8,0));else s.push(-1,-1)
+        if(prev&&inTile((px+prev.px)/2,(py+prev.py)/2)){{const m=(wr-wl)/2/mk,n=(prev.wr-prev.wl)/2/mk;decks.push(prev.px-prev.dy*n,prev.py+prev.dx*n,prev.t-.12,px-dy*m,py+dx*m,t-.12,(wl+wr+prev.wl+prev.wr)/4)}const p=prev.s;idx.push(p[0],p[1],s[1],p[0],s[1],s[0], p[2],s[2],s[3],p[2],s[3],p[3], p[4],p[5],s[5],p[4],s[5],s[4], p[6],s[6],s[7],p[6],s[7],p[7]);for(const k of[8,10])if(p[k]>=0&&s[k]>=0)idx.push(...(k===8?[p[k+1],p[k],s[k],p[k+1],s[k],s[k+1]]:[p[k],p[k+1],s[k+1],p[k],s[k+1],s[k]]))}
+        // both squares know the piece on their border, so a car is never without a floor there
+        if(prev&&(px+prev.px)/2>-26&&(py+prev.py)/2>-26&&(px+prev.px)/2<4122&&(py+prev.py)/2<4122){
           solids.push({r:[[ex(prev.lx),ny(prev.ly),ex(prev.rx),ny(prev.ry),ex(rx),ny(ry),ex(lx),ny(ly)]],b:Math.min(u,prev.u),t:(t+prev.t)/2,deck:1})}
-        prev={s,lx,ly,rx,ry,u,t,px,py}}}}
+        prev={s,lx,ly,rx,ry,u,t,px,py,wl,wr,dx,dy}}}}
   // pillars below every high deck
   for(const[px,py,dir,h,g0,w]of SPN.piers()){const H1=h-1.2-g0;if(H1<3.2||near(px,py))continue;const a=Math.min(5.5,1.3+H1*.05),b=Math.min(w*1.5,11),c=[172,170,178];crate(px,py,g0-1.5,a,b,H1+1.5,c,-dir);crate(px,py,h-2.5,a+.8,Math.min(w*1.85,b+5),1.35,c,-dir)
     const s=Math.sin(-dir),o=Math.cos(-dir);solids.push({r:[[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([i,j])=>[ex(px)+(i*a*o-j*b*s)/2,ny(py)+(i*a*s+j*b*o)/2])],b:-1e4,t:h-1.2})}

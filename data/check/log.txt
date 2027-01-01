@@ -1,0 +1,23 @@
+Somogy megye 6 1/0 4279 open:0
+Baranya megye 6 1/0 2878 open:0
+Zala megye 6 1/0 3282 open:0
+Tolna megye 6 1/0 2175 open:0
+Győr-Moson-Sopron megye 6 1/0 4533 open:0
+Vas megye 6 1/0 10255 open:0
+Komárom-Esztergom megye 6 1/0 1972 open:0
+Fejér megye 6 1/0 2154 open:0
+Pest megye 6 1/1 3513 open:0
+Bács-Kiskun megye 6 1/0 1643 open:0
+Csongrád-Csanád megye 6 1/0 1136 open:0
+Békés megye 6 1/0 1591 open:0
+Hajdú-Bihar megye 6 1/0 2062 open:0
+Szabolcs-Szatmár-Bereg megye 6 1/0 5503 open:0
+Borsod-Abaúj-Zemplén megye 6 1/0 11460 open:0
+Heves megye 6 1/0 2112 open:0
+Nógrád megye 6 1/0 8327 open:0
+Veszprém megye 6 1/0 2154 open:0
+Jász-Nagykun-Szolnok megye 6 1/0 1400 open:0
+Budapest 6 1/0 1249 open:0
+Budapest 8 1/0 1249 open:0
+saved hunmap 1472 KB
+hunmap 2 s

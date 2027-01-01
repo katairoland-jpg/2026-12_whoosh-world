@@ -1,5 +1,5 @@
 // What the tools for OpenStreetMap share: asking the free Overpass servers, and the width of a street
-const E=process.env,UA={'user-agent':'WhooshWorld-collector/1.0 (https://github.com/katairoland-jpg/2026-12_whoosh-world)'},OVER=(E.OVERPASS||'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,https://overpass.kumi.systems/api/interpreter').split(',')
+const E=process.env,UA={'user-agent':'Ergye-collector/1.0 (https://github.com/katairoland-jpg/ergye)'},OVER=(E.OVERPASS||'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,https://overpass.kumi.systems/api/interpreter').split(',')
 export const wait=ms=>new Promise(r=>setTimeout(r,ms)),log=(...a)=>console.log(...a)
 // Three free servers take turns. One that fails twice in a row rests for ten minutes, and a place gives up after about three minutes: it comes again at the end
 const SRV=OVER.map(u=>({u,bad:0,rest:0})),SLOW=(+E.WAIT||95)*1000;let turn=0

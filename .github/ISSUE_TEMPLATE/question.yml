@@ -1,0 +1,14 @@
+name: Idea for learning
+description: For teachers and parents, a new question, or what worked with children
+labels: [learning]
+body:
+  - type: markdown
+    attributes: {value: "This page is public. Please no names or photos of children. You can write in English or Hungarian."}
+  - type: dropdown
+    id: age
+    attributes: {label: "For which age?", options: ["6 to 9", "10 to 14", "15 and older", "All"]}
+    validations: {required: true}
+  - type: textarea
+    id: idea
+    attributes: {label: Your idea or what you saw, description: "For a question: the place, the right answer, and where we can check it."}
+    validations: {required: true}

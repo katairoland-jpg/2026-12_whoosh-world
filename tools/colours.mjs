@@ -1,7 +1,7 @@
 // Wall colours of famous buildings, read from their public pictures on Wikimedia Commons. Only the colour is kept, never the picture.
 // Runs on GitHub with the world layers. data/colour-fixes.json holds what was corrected by eye: name: [wall, roof, height]
 import fs from'fs';import jpeg from'jpeg-js'
-const UA={'user-agent':'WhooshWorld-colours/1.0 (https://github.com/katairoland-jpg/2026-12_whoosh-world)'},wait=ms=>new Promise(r=>setTimeout(r,ms)),log=(...a)=>console.log(...a)
+const UA={'user-agent':'Ergye-colours/1.0 (https://github.com/katairoland-jpg/ergye)'},wait=ms=>new Promise(r=>setTimeout(r,ms)),log=(...a)=>console.log(...a)
 async function get(u,f='json'){for(let i=0;;i++)try{const r=await fetch(u,{headers:UA});if(!r.ok)throw Error(r.status);return await r[f]()}catch(e){if(i>5)throw e;await wait(3000*2**i)}}
 const KIND={church:'Q16970 Q2977 Q163687 Q120560 Q56242215 Q317557',castle:'Q23413 Q57821 Q751876 Q16560 Q53536964',palace:'Q3950 Q53060 Q2519340 Q1802963',mosque:'Q32815',temple:'Q44539 Q5393308 Q697295 Q160742 Q842402',museum:'Q33506 Q207694 Q17431399',theatre:'Q24354 Q153562',government:'Q7138926 Q25550691 Q35112127 Q1137809',train_station:'Q55488',library:'Q7075'}
 const{fix,skip}=JSON.parse(fs.readFileSync('data/colour-fixes.json')),W=new Map()

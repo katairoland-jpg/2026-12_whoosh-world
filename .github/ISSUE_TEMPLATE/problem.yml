@@ -1,0 +1,16 @@
+name: Something is wrong
+description: The game breaks, looks wrong or is slow
+labels: [bug]
+body:
+  - type: markdown
+    attributes: {value: "This page is public. Please no personal data. You can write in English or Hungarian."}
+  - type: textarea
+    id: what
+    attributes: {label: "What happened?", description: "What did you do, what did you see, what did you expect? A picture helps."}
+    validations: {required: true}
+  - type: input
+    id: where
+    attributes: {label: "Where in the world?", placeholder: "Veszprém, near the castle"}
+  - type: input
+    id: device
+    attributes: {label: Device and browser, placeholder: "iPhone 12, Safari"}

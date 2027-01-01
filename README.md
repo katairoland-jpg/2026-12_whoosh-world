@@ -4,7 +4,9 @@
 
 The real globe in the browser: real streets, buildings, rivers and hills, streamed live while you fly.
 
-**Play:** https://katairoland-jpg.github.io/2026-12_whoosh-world/
+**Play:** https://katairoland-jpg.github.io/ergye/
+
+**How it is made:** [DEVELOPERS.md](DEVELOPERS.md). **Join in:** [CONTRIBUTING.md](CONTRIBUTING.md), for players, teachers, local experts and developers.
 
 Education is the goal, the game is what you earn.
 

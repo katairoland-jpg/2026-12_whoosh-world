@@ -1,0 +1,21 @@
+name: Check a change
+# Runs for every pull request, or from the "Run workflow" button. It can only read: nothing is published from here
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm install -g playwright && npx playwright install --with-deps chromium
+      - run: node tools/check.mjs
+      - run: node tools/quiz-check.mjs

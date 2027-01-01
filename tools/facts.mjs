@@ -1,7 +1,7 @@
 // Checks what the tests say against open sources: Wikidata, Wikipedia, GBIF, iNaturalist. Runs on GitHub ("Check the facts"), only when somebody starts it.
 // in: data/check/in.json (CHECK=data/check/in.json node tools/areas.mjs), out: data/check/*.json. tools/facts-apply.mjs turns that into names and sights.
 import fs from 'fs'
-const DIR='data/check/',UA={'User-Agent':'ErgyeGame/1.0 (https://github.com/katairoland-jpg/2026-12_whoosh-world)'},wait=ms=>new Promise(r=>setTimeout(r,ms))
+const DIR='data/check/',UA={'User-Agent':'ErgyeGame/1.0 (https://github.com/katairoland-jpg/ergye)'},wait=ms=>new Promise(r=>setTimeout(r,ms))
 const I=JSON.parse(fs.readFileSync(DIR+'in.json')),save=(n,o)=>{fs.writeFileSync(DIR+n+'.json',JSON.stringify(o));console.log('saved',n,(fs.statSync(DIR+n+'.json').size/1024|0)+' KB')}
 const parts=(l,n)=>Array.from({length:Math.ceil(l.length/n)},(_,i)=>l.slice(i*n,i*n+n)),ONLY=(process.argv[2]||'').split(',').filter(Boolean)
 async function get(u,o={},n=5){for(let i=0;;i++){try{if(i)console.log('  again',i,u.slice(0,60));const c=new AbortController(),t=setTimeout(()=>c.abort(),90000);try{const r=await fetch(u,{...o,headers:{...UA,...o.headers},signal:c.signal});if(r.ok)return await r.json();if(r.status===429||r.status>=500){if(i<Math.max(n,3)&&r.status===429||i<n){await wait(Math.min(60,+r.headers.get('retry-after')||4*2**i)*1000);continue}}throw new Error(r.status+' '+(await r.text()).slice(0,200))}finally{clearTimeout(t)}}catch(e){if(i>=n)throw e;await wait(3000*(i+1))}}}

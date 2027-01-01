@@ -1,0 +1,22 @@
+name: Correct a fact or a place
+description: A name, a number, a question or a place is not right
+labels: [facts]
+body:
+  - type: markdown
+    attributes: {value: "This page is public. Please no personal data. You can write in English or Hungarian."}
+  - type: input
+    id: place
+    attributes: {label: "Which place or area?", placeholder: "Balatonfüred, Veszprém megye"}
+    validations: {required: true}
+  - type: textarea
+    id: wrong
+    attributes: {label: "What does the game say?"}
+    validations: {required: true}
+  - type: textarea
+    id: right
+    attributes: {label: "What is right?"}
+    validations: {required: true}
+  - type: input
+    id: source
+    attributes: {label: "Where can we check it?", description: "A link, a book, a sign at the place. Not Google Maps."}
+    validations: {required: true}

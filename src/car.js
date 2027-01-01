@@ -42,22 +42,24 @@ export function makeCarKit({U,FOG,CSH}){
       vec3 o=lit(al*(1.-metal),n,vP,sh,ao);float g1=mix(9.,60.,1.-ro);o+=al*metal*(uRS*sh*nl*pow(nh,g1)*(g1+2.)*.075+env(normalize(mix(r,n,.45)),.6)*ao*(.35+.5*nv));
       o+=coat*(env(r,ro)*F*1.35*mix(.35,1.,ao)+uRS*sh*step(.001,nl)*(pow(nh,mix(900.,60.,ro))*mix(16.,1.2,ro)*(.25+F*3.)));return o;}`
   // damage: every dent has a place, a depth, a direction and a size. The skin is pushed in there and crumples
-  const VS=`attribute float mt;uniform vec4 uDp[8],uDq[8];varying vec3 vN,vP,vL,vM;varying float vD,vQ;void main(){vL=position;vM=vec3(uv,mt);vec3 p=position;vQ=0.;vec3 o=vec3(0.);
+  const VS=`attribute float mt;uniform vec4 uDp[12],uDq[12];varying vec3 vN,vP,vL,vM;varying float vD,vQ;void main(){vL=position;vM=vec3(uv,mt);vec3 p=position;vQ=0.;vec3 o=vec3(0.);
     #ifndef WHOLE
-    for(int i=0;i<8;i++){float d=uDp[i].w;if(d<=0.)continue;vec3 e=position-uDp[i].xyz;float k=exp(-dot(e,e)/(uDq[i].w*uDq[i].w)*1.8);o+=uDq[i].xyz*d*k;vQ+=k*min(1.,d*5.);}
-    vec3 c=normalize(vec3(position.x/.85,position.y-.62,position.z/2.1)+1e-4);o-=c*max(dot(o,c),0.);o*=min(1.,.50/max(length(o),.001));vQ=min(vQ,1.);p+=o+.045*vQ*vec3(sin(p.y*41.+p.z*23.),sin(p.x*37.+p.z*31.),sin(p.y*29.+p.x*43.));
+    for(int i=0;i<12;i++){float d=uDp[i].w;if(d<=0.)continue;vec3 e=position-uDp[i].xyz;float k=exp(-dot(e,e)/(uDq[i].w*uDq[i].w)*1.8);o+=uDq[i].xyz*d*k;vQ+=k*min(1.,d*5.);}
+    vec3 c=normalize(vec3(position.x/.85,position.y-.62,position.z/2.1)+1e-4);o-=c*max(dot(o,c),0.);o*=min(1.,.50/max(length(o),.001));vQ=min(vQ,1.);p+=o+.032*vQ*vec3(sin(p.y*41.+p.z*23.),sin(p.x*37.+p.z*31.),sin(p.y*29.+p.x*43.));
     #endif
     vec4 w=modelMatrix*vec4(p,1.);vN=mat3(modelMatrix)*normal;vP=w.xyz;vec4 m=viewMatrix*w;vD=length(m.xyz);gl_Position=projectionMatrix*m;}`
   // uK: brake, reverse, lights on, metres driven
-  const mats=col=>{const own={uDp:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,0,0))},uDq:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,1,1))},uMu:{value:new THREE.Vector3()},uP:{value:new THREE.Color(col)},uK:{value:new THREE.Vector4()},uOff:{value:0},uKeep:{value:-1},map}
+  const mats=col=>{const own={uDp:{value:Array.from({length:12},()=>new THREE.Vector4(0,0,0,0))},uDq:{value:Array.from({length:12},()=>new THREE.Vector4(0,0,1,1))},uMu:{value:new THREE.Vector3()},uP:{value:new THREE.Color(col)},uK:{value:new THREE.Vector4()},uOff:{value:0},uKeep:{value:-1},map}
     const body=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{...U,...own},vertexShader:VS,fragmentShader:`uniform sampler2D map;${HEAD}
     float bar(float v,float a,float b){float w=fwidth(v)+1e-5;return clamp((v-a)/w+.5,0.,1.)*clamp((b-v)/w+.5,0.,1.);}
     float sbox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
     float in0(float d){float w=fwidth(d)+1e-5;return clamp(.5-d/w,0.,1.);}
-    // which part of the car a point belongs to: 0 front bumper, 1 rear bumper, 2 bonnet, 3 boot lid, 4 and 5 doors, 6 windscreen, 7 rear window, 8 and 9 side windows. In the part shader 10 and 11 mirrors, 12 to 15 wheels
-    int reg(vec3 p,float t){float ax=abs(p.x),belt=.865+.035*smoothstep(.2,-1.2,p.z);if(p.z>1.02&&p.z<1.98&&p.y>.6&&ax<.665-.006*p.z*p.z)return 2;if(p.z>1.72&&p.y<.82)return 0;if(p.z<-1.76&&p.y>.80&&ax<.665)return 3;if(p.z<-1.95)return 1;
+    // which part of the car a point belongs to: 0 front bumper, 1 rear bumper, 2 bonnet, 3 boot lid, 4 and 5 doors, 6 windscreen, 7 rear window, 8 and 9 side windows. 16 and 17 front wings, 18 and 19 sills, 20 and 21 headlamps, 22 and 23 tail lamps, 24 front lip, 28 and 29 rear wings, 30 glass roof.
+    // In the part shader 10 and 11 mirrors, 12 to 15 wheels, 25 diffuser, 26 and 27 exhausts. Even numbers are on the side x > 0, doors, windows, mirrors and wings alike
+    int reg(vec3 p,float t){float ax=abs(p.x),belt=.865+.035*smoothstep(.2,-1.2,p.z);if(p.z>1.9&&abs(ax-.60)<.19&&abs(p.y-(.60+.10*(ax-.6)))<.042)return p.x>0.?20:21;if(p.z<-1.98&&ax>.42&&ax<.87&&abs(p.y-(.765+.022*smoothstep(.45,.85,ax)))<.050)return p.x>0.?22:23;if(p.z>1.55&&p.y<.235)return 24;if(p.z>1.02&&p.z<1.98&&p.y>.6&&ax<.665-.006*p.z*p.z)return 2;if(p.z>1.72&&p.y<.82)return 0;if(p.z<-1.76&&p.y>.80&&ax<.665)return 3;if(p.z<-1.95)return 1;
       if(t>9.18&&p.z>.33&&p.z<1.06&&p.y>.80)return 6;if(t>9.18&&p.z>-1.72&&p.z<-.72&&p.y>.9)return 7;if(t>7.10&&t<8.92&&p.z<.84-(p.y-.86)*1.55&&p.z>-1.50+(p.y-.88)*1.55)return p.x>0.?8:9;
-      if(ax>.5&&p.y>.27&&p.y<belt&&p.z<.66-.10*smoothstep(.8,.3,p.y)&&p.z>-.60-.16*smoothstep(.55,.85,p.y))return p.x>0.?4:5;return -1;}
+      if(ax>.5&&p.y>.27&&p.y<belt&&p.z<.66-.10*smoothstep(.8,.3,p.y)&&p.z>-.60-.16*smoothstep(.55,.85,p.y))return p.x>0.?4:5;
+      if(t>9.18&&p.z>=-.72&&p.z<=.33&&p.y>1.)return 30;if(ax>.5){if(p.y<=.27&&abs(p.z)<.88)return p.x>0.?18:19;if(p.z>.5&&p.z<=1.76&&p.y>.27&&p.y<.88)return p.x>0.?16:17;if(p.z<-.5&&p.y>.27&&p.y<belt+.02)return p.x>0.?28:29;}return -1;}
     void main(){vec3 p=vL;if(uMu.z>.5&&p.z<1.04)discard;if(uOff!=0||uKeep>=0){int id=reg(p,vM.x);if(uKeep>=0?id!=uKeep:id>=0&&((uOff>>id)&1)==1)discard;
         if(dot(normalize(vN),vP)>0.){vec3 q=normalize(-vN);float g=texture2D(uNz,p.zy*2.3).r;vec3 o=lit(vec3(.045,.045,.05)*(.5+g),q,vP,.35,.6);gl_FragColor=vec4(fog(tone(o),vD),1.);return;}}
       float t=vM.x,ax=abs(p.x),back=smoothstep(-2.185,-2.205,p.z);vec3 n=normalize(vN),v=normalize(-vP);
@@ -97,7 +99,7 @@ export function makeCarKit({U,FOG,CSH}){
     void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float m=floor(vM.z+.5),sh=shade(vP,n);vec3 o;
       if(m>9.5){m-=10.;if(uMu.z>.5&&vL.z<1.)discard;}
       #ifndef WHOLE
-      else if(uOff!=0||uKeep>=0){int id=-1;if(vL.y>.84&&abs(vL.x)>.74&&vL.z>.4&&vL.z<.75)id=vL.x>0.?10:11;else if(vL.z<-1.9&&vL.y<.5)id=1;else if(m>1.5&&m<5.5&&abs(vL.x)>.55)id=(vL.z>0.?12:14)+(vL.x>0.?1:0);if(uKeep>=0?id!=uKeep:id>=0&&((uOff>>id)&1)==1)discard;}
+      else if(uOff!=0||uKeep>=0){int id=-1;if(vL.y>.84&&abs(vL.x)>.74&&vL.z>.4&&vL.z<.75)id=vL.x>0.?10:11;else if(vL.z<-1.9&&vL.y<.5)id=abs(vL.x)>.43&&vL.y>.235?vL.x>0.?26:27:25;else if(m>1.5&&m<5.5&&abs(vL.x)>.55)id=(vL.z>0.?12:14)+(vL.x>0.?1:0);if(uKeep>=0?id!=uKeep:id>=0&&((uOff>>id)&1)==1)discard;}
       #endif
       if(m<1.5)o=paint(vec3(.016),n,v,0.,.40,.5,.75,sh);
       else if(m<2.5){float r=length(vL.yz),a=atan(vL.y,vL.z);vec3 al=vec3(.020);if(r>.343){float g=step(.5,fract(a*22.+abs(vL.x)*5.))*.35+smoothstep(.012,.004,abs(abs(vL.x)-.030));al*=1.-.6*min(g,1.);}else al*=1.+.7*smoothstep(.004,.0,abs(r-.296))+.35*step(.72,fract(a*1.9))*smoothstep(.012,.006,abs(r-.27));al=mix(al,vec3(.10,.095,.085),.10);o=paint(al,n,v,0.,.22,.8,.8,sh);}
@@ -128,16 +130,19 @@ export function makeCarKit({U,FOG,CSH}){
     return{guts,hi:skin(110,60),lo:skin(26,20),exHi:ex(0),exLo:ex(1),wHi:wheel(0),cal}})()
   // a loose piece of the car: the triangles around it, the shader cuts it out exactly
   const BOX=[[-1,1,0,.9,1.6,3],[-1,1,0,.95,-3,-1.85],[-.75,.75,.5,1.2,.92,2.08],[-.75,.75,.7,1.2,-3,-1.66],[.42,1.1,.2,.98,-.9,.76],[-1.1,-.42,.2,.98,-.9,.76]],MID=[[0,.42,1.95],[0,.55,-2.05],[0,.72,1.5],[0,.9,-1.95],[.89,.57,-.02],[-.89,.57,-.02]],subs={}
+  // the later parts: box on the side x > 0, middle, the axis they lie flat on, half the thickness, 1: cut from the small parts, not from the skin
+  const MORE={16:[[.42,1.1,.2,.95,.4,1.9],[.89,.62,1.2],[1,0,0],.07],18:[[.4,1.1,.05,.36,-1,1],[.86,.21,0],[0,1,0],.05],20:[[.35,.85,.5,.72,1.75,3],[.60,.60,2.08],[0,0,1],.06],22:[[.35,.95,.66,.88,-3,-1.85],[.65,.775,-2.2],[0,0,1],.05],24:[[-1,1,0,.32,1.4,3],[0,.19,2.0],[0,1,0],.05],25:[[-1,1,0,.5,-3,-1.85],[0,.24,-2.1],[0,1,0],.06,1],26:[[.4,.72,.15,.42,-3,-1.85],[.56,.30,-2.24],[0,1,0],.06,1],28:[[.42,1.1,.2,1.0,-2.15,-.4],[.91,.66,-1.25],[1,0,0],.08]}
   const subset=(g,key,b)=>subs[key]??=(()=>{const p=g.attributes.position,I=g.index.array,o=[],inn=i=>{const x=p.getX(i),y=p.getY(i),z=p.getZ(i);return x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3]&&z>=b[4]&&z<=b[5]};for(let i=0;i<I.length;i+=3)if(inn(I[i])||inn(I[i+1])||inn(I[i+2]))o.push(I[i],I[i+1],I[i+2]);const q=new THREE.BufferGeometry();for(const a in g.attributes)q.setAttribute(a,g.attributes[a]);q.setIndex(o);return q})()
   // a car: the detailed one you drive, or a simple parked one
   return function makeCar(col,lod=0){const g=forms(),m=mats(col),root=new THREE.Group(),tilt=new THREE.Group(),add=(geo,mt,to)=>{const o=new THREE.Mesh(geo,mt);o.so=2.6;o.frustumCulled=!!lod;to.add(o);return o};root.add(tilt);const b=add(lod?g.lo:g.hi,m.body,tilt);add(lod?g.exLo:g.exHi,m.part,tilt);const guts=add(g.guts,m.part,tilt);guts.visible=false
     const wheels=[];if(!lod)for(const[z,f]of[[AXF,1],[AXR,0]])for(const s of[-1,1]){const h=new THREE.Group(),sp=new THREE.Group();h.position.set(s*TRACK,WR,z);h.rotation.y=s<0?Math.PI:0;add(g.wHi,m.wh,sp);h.add(sp);add(g.cal,m.wh,h);root.add(h);wheels.push({h,sp,f,s})}
-    const meshes=[];root.traverse(o=>o.isMesh&&meshes.push(o));return{root,tilt,wheels,meshes,K:m.own.uK.value,paint:c=>m.own.uP.value.set(c),mu:m.own.uMu.value,dents(l=[]){for(let i=0;i<8;i++){const d=l[i];if(d){m.own.uDp.value[i].set(...d.p,d.d);m.own.uDq.value[i].set(...d.w,d.r)}else m.own.uDp.value[i].w=0}},off(k=0){m.own.uOff.value=k;guts.visible=!!(k&1023);wheels.forEach((w,i)=>w.h.visible=!(k>>(12+i)&1))},
+    const meshes=[];root.traverse(o=>o.isMesh&&meshes.push(o));return{root,tilt,wheels,meshes,K:m.own.uK.value,paint:c=>m.own.uP.value.set(c),mu:m.own.uMu.value,dents(l=[]){for(let i=0;i<12;i++){const d=l[i];if(d){m.own.uDp.value[i].set(...d.p,d.d);m.own.uDq.value[i].set(...d.w,d.r)}else m.own.uDp.value[i].w=0}},off(k=0){m.own.uOff.value=k;guts.visible=!!(k&~(15<<12|3<<10|7<<25));wheels.forEach((w,i)=>w.h.visible=!(k>>(12+i)&1))},
       // number i as an own object, its middle at the origin: {root, c where it was, thin the axis it lies flat on, r half its thickness}
       piece(i){const r=new THREE.Group(),keep=mt=>new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:mt.vertexShader,fragmentShader:mt.fragmentShader,uniforms:{...mt.uniforms,uP:{value:m.own.uP.value.clone()},uMu:{value:new THREE.Vector3(m.own.uMu.value.x,m.own.uMu.value.y,0)},uK:{value:new THREE.Vector4()},uOff:{value:0},uKeep:{value:i},uDp:{value:m.own.uDp.value.map(v=>v.clone())},uDq:{value:m.own.uDq.value.map(v=>v.clone())}}}),put=(geo,mt,c)=>{const o=new THREE.Mesh(geo,mt);o.so=2.6;o.frustumCulled=false;o.position.set(-c[0],-c[1],-c[2]);r.add(o)}
-        if(i>11){const w=wheels[i-12],c=[w.s*TRACK,WR,w.f?AXF:AXR];put(g.wHi,m.wh,[0,0,0]);return{root:r,c,thin:[1,0,0],r:.13,round:1,flip:w.s<0}}
-        const s=i===10?1:-1;if(i>9){const c=[s*.95,.945,.55];put(subset(g.exHi,i,s>0?[.7,1.2,.8,1.1,.35,.8]:[-1.2,-.7,.8,1.1,.35,.8]),keep(m.part),c);return{root:r,c,thin:[0,1,0],r:.06}}
-        put(subset(g.hi,i,BOX[i]),keep(m.body),MID[i]);if(i===1)put(subset(g.exHi,'x1',[-1,1,0,.6,-3,-1.85]),keep(m.part),MID[1]);return{root:r,c:MID[i],thin:i<2?[0,0,1]:i<4?[0,1,0]:[1,0,0],r:i<2?.16:.09}},free(){m.body.dispose();m.part.dispose();m.wh.dispose()}}}}
+        if(i>11&&i<16){const w=wheels[i-12],c=[w.s*TRACK,WR,w.f?AXF:AXR];put(g.wHi,m.wh,[0,0,0]);return{root:r,c,thin:[1,0,0],r:.13,round:1,flip:w.s<0}}
+        const s=i===10?1:-1;if(i>9&&i<12){const c=[s*.95,.945,.55];put(subset(g.exHi,i,s>0?[.7,1.2,.8,1.1,.35,.8]:[-1.2,-.7,.8,1.1,.35,.8]),keep(m.part),c);return{root:r,c,thin:[0,1,0],r:.06}}
+        if(i>15){const odd=i!==25&&i&1,q=MORE[odd?i-1:i],b=odd?[-q[0][1],-q[0][0],...q[0].slice(2)]:q[0],c=odd?[-q[1][0],q[1][1],q[1][2]]:q[1];put(subset(q[4]?g.exHi:g.hi,i,b),keep(q[4]?m.part:m.body),c);return{root:r,c,thin:q[2],r:q[3]}}
+        put(subset(g.hi,i,BOX[i]),keep(m.body),MID[i]);return{root:r,c:MID[i],thin:i<2?[0,0,1]:i<4?[0,1,0]:[1,0,0],r:i<2?.16:.09}},free(){m.body.dispose();m.part.dispose();m.wh.dispose()}}}}
 
 /* ---------- the seat inside: drawn on its own over the finished picture, so it can sit right in front of the eye ---------- */
 export const EYE=[.36,1.085,-.16]

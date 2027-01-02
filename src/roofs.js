@@ -54,6 +54,9 @@ function solve(rings,w,{s1,tb=1e9,s2=s1,max=1e9,most=170},exact=0){
   let sum=0;const ar=q=>{let s=0;for(let i=0,j=q.length-1;i<q.length;j=i++)s+=q[j][0]*q[i][1]-q[i][0]*q[j][1];return s/2}
   for(const f of F)if(f.e.w>0){const a=ar(f.q);if(a<-.05)return null;sum+=a}for(const c of caps)sum+=ar(c)
   if(Math.abs(sum-area)>Math.max(.4,area*.012))return null
+  // and no corner leaves the outline: a gable is upright, so its area above says nothing about a corner that shot away
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of rings[0]){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+  const out=p=>!(p[0]>x0-.2&&p[0]<x1+.2&&p[1]>y0-.2&&p[1]<y1+.2);if(F.some(f=>f.q.some(out))||caps.some(c=>c.some(out)))return null
   for(const f of F)for(const p of f.q)p[2]=h(p[2])
   return{F,caps,top}}
 

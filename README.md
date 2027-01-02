@@ -95,7 +95,9 @@ No two near trees are alike, from only seven models. Every corner of a model kno
 In the centres of the 220 collected places only 21 % of the houses have a height and 4 % a roof form. The rest is worked out:
 
 - **Roof** (`src/roofs.js`): `plan()` looks at the house, its neighbours and the region. Walls shared with a neighbour stay upright, so a row of houses gets one ridge along the street, narrow Dutch houses turn their gable to it, Paris gets its steep grey roofs, Athens, Delhi and Cairo stay flat. `skel()` then builds the roof over any outline, also with corners and courtyards (a straight skeleton, own code). It proves itself: the pieces must cover the outline exactly once, otherwise a simpler roof is used. Flat roofs are gravel or concrete, not roof tiles, and on computers they have a rim and a room for the stairs. What a region usually builds is our own knowledge, not map data. Phones get fewer roof pieces.
-- **Height**: from the map, else measured for this very house (`docs/tall`, 1.35 million houses in Africa, South Asia and Latin America, `tools/tall.mjs`), else what the nearest houses of the same size have, trusted only as far as the map knows heights there, else the usual height of the area.
+- **Height**: from the map, else measured for this very house (`docs/tall`: 1.77 million houses in Europe from EUBUCCO, `tools/eubucco.mjs`, and 1.35 million in Africa, South Asia and Latin America from Google, `tools/tall.mjs`), else what the nearest houses of the same size have, trusted only as far as the map knows heights there, else the usual height of the area.
+
+The European heights in `docs/tall` come from EUBUCCO v0.2 and stay under its licence, ODbL 1.0. Prague and Abruzzo are left out, because their data has other licences. Two thirds of these heights are estimates of its authors, and for large houses they are often too high, so there a big step above the usual height counts only in part. To fetch them again: Actions, Collect the world, with `only` set to `europe`.
 
 Roofs and heights that the map knows always win. `&notall` leaves the measured heights out.
 

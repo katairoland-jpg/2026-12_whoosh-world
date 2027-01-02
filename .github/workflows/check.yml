@@ -22,5 +22,6 @@ jobs:
       - run: node tools/check.mjs
       - run: node tools/gates-check.mjs
       - run: node tools/level-check.mjs
+      - run: node tools/sink-check.mjs
       - run: node tools/tunnel-check.mjs
       - run: node tools/quiz-check.mjs

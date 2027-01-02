@@ -26,14 +26,11 @@ export function makeReport({$,open,close,toast,context,shot}){
   const told=()=>{
     const picture=pic&&$('#rpP').checked
     $('#rpI').hidden=!picture
-    const details=[
-      L('your words','a szöveged'),
-      picture&&L('the picture','a kép'),
-      'la'in info&&L('place in the game and game state','játékbeli hely és játékállapot'),
-      L('device type','eszköztípus'),
-      L('recent errors, if any','esetleges hibaüzenetek')
-    ].filter(Boolean)
-    $('#rpD').textContent=L('Sent to us: ','Ezt kapjuk meg: ')+details.join(', ')+L('. Deleted after 90 days.','. 90 nap után töröljük.')
+    const image=picture?L('the picture, ','a képet, '):''
+    const game='la'in info?L('the place in the game, game state, ','a játékbeli helyet, a játék állapotát, '):''
+    $('#rpD').textContent=L(
+      `We get your words, ${image}${game}device type and any recent errors. Deleted after 90 days.`,
+      `Megkapjuk a szöveget, ${image}${game}az eszköz típusát és az esetleges hibaüzeneteket. 90 nap után töröljük.`)
   }
   // from: the button that opened the form, it gets the keyboard back
   const shut=()=>{close();from?.focus({preventScroll:true})}

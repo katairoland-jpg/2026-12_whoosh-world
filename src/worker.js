@@ -1,5 +1,6 @@
 import {climate,mix,ss,vn} from './climate.js'
 import {planSpans} from './spans.js'
+import {shoreOf,waterLine,BANK} from './shore.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
 import earcut from 'earcut'
@@ -190,6 +191,10 @@ const FS=48;function flow(T,z,mpp,sc,ox,oy,S,vis,add){const seg=[],pad=Math.max(
   // the empty pixels next to the river take its direction, so its edge does not shiver
   if(any)for(let r=0;r<2;r++){const p=o.slice();for(let j=0;j<FS;j++)for(let i=0;i<FS;i++){const n=(j*FS+i)*4;if(p[n+3])continue;let X=0,Y=0,m=0;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+u,b=j+v;if(a<0||b<0||a>=FS||b>=FS)continue;const e=(b*FS+a)*4;if(p[e+3]){X+=p[e];Y+=p[e+1];m++}}if(m){o[n]=X/m;o[n+1]=Y/m;o[n+3]=255}}}
   return any?o:null}
+// houses in the middle of a town, where they fill more than a quarter of the ground
+function denseOf(T,lat){if(T.dense||T.vil||!T.building)return;const G=20,A=new Float32Array(G*G),um=C*Math.cos(lat)/2**14/4096,ar=f=>{let a=0;for(const r of f.g)for(let i=1;i<r.length;i++)a+=r[i-1].x*r[i].y-r[i].x*r[i-1].y;return Math.abs(a)/2},at=f=>{const i=Math.floor((f.x0+f.x1)/8192*G),j=Math.floor((f.y0+f.y1)/8192*G);return i<0||j<0||i>=G||j>=G?-1:j*G+i};for(const f of T.building)if(f.t===3&&!f.p.part){const k=at(f);if(k>=0)A[k]+=ar(f)}const cell=(4096/G)**2;T.dense=T.building.filter(f=>f.t===3&&A[at(f)]>cell*.27)}
+// the banks of this square (shore.js). y: its number from north to south at zoom 14
+const shoreIn=(T,y)=>{if(T.shore)return T.shore;const lat=latOf((y+.5)/16384);denseOf(T,lat);return shoreOf(T,C*Math.cos(lat)/16384/4096,rwd)}
 async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c][2],re=c=>map?ROAD[c][3]:ROAD[c][3]&&'#9b95a8'
   const vt=z<5?null:await vectorTile(Math.min(z,14),x>>Math.max(0,z-14),y>>Math.max(0,z-14)),c0=performance.now()
   const cv=new OffscreenCanvas(S,S),g=cv.getContext('2d',{alpha:false}),labels=[]
@@ -203,7 +208,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
     g.strokeStyle=WATER;g.lineWidth=(z<3?.6:1.3)*(pol?.6:1);g.stroke(ringPath(world.rivers,sx,sy,k))
     g.fillStyle=WATER;g.fill(inv,'evenodd');g.fill(ringPath(world.lakes,sx,sy,k))
     g.strokeStyle='#fff0b8';g.lineWidth=z<3?.8:1.6;g.stroke(land)
-    return{bm:cv.transferToImageBitmap(),labels,cpu:performance.now()-c0}}
+    return{bm:cv.transferToImageBitmap(),labels,thin:[],cpu:performance.now()-c0}}
   const sc=S*k/4096,ox=(x-vx*k)*S,oy=(y-vy*k)*S
   const lat=latOf((y+.5)/2**z),mpp=C*Math.cos(lat)/2**z/S
   const pad=(40/mpp+6)/sc,bx0=ox/sc-pad,by0=oy/sc-pad,bx1=(ox+S)/sc+pad,by1=(oy+S)/sc+pad
@@ -217,7 +222,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   // small houses stand in a garden
   if(!T.vil&&z>=14&&T.building){const q=new Path2D(),um=mpp*sc;let any=0;for(const f of T.building){if(f.t!==3||!vis(f))continue;let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const v of f.g[0]){a=Math.min(a,v.x);c=Math.max(c,v.x);b=Math.min(b,v.y);d=Math.max(d,v.y)}if(Math.hypot(c-a,d-b)*um<27){add(q,f);any=1}}if(any){g.strokeStyle=g.fillStyle='#b4d67a';g.lineWidth=15/mpp;g.stroke(q)}}
   // in the middle of a town the ground between the houses is paved, not grass
-  if(!T.vil&&z>=14&&T.building){if(!T.dense){const G=20,A=new Float32Array(G*G),um=C*Math.cos(lat)/2**vz/4096,ar=f=>{let a=0;for(const r of f.g)for(let i=1;i<r.length;i++)a+=r[i-1].x*r[i].y-r[i].x*r[i-1].y;return Math.abs(a)/2},at=f=>{const i=Math.floor((f.x0+f.x1)/8192*G),j=Math.floor((f.y0+f.y1)/8192*G);return i<0||j<0||i>=G||j>=G?-1:j*G+i};for(const f of T.building)if(f.t===3&&!f.p.part){const k=at(f);if(k>=0)A[k]+=ar(f)}const cell=(4096/G)**2;T.dense=T.building.filter(f=>f.t===3&&A[at(f)]>cell*.27)}
+  if(!T.vil&&z>=14&&T.building){denseOf(T,lat)
     if(T.dense.length){const q=new Path2D();for(const f of T.dense)if(vis(f))add(q,f);g.strokeStyle=g.fillStyle='#c2aec2';g.lineJoin='round';g.lineWidth=22/mpp;g.stroke(q);g.fill(q)}}
   const cover=group('landcover',f=>f.p.class,f=>f.t===3)
   if(cover.has('farmland')){const p=cover.get('farmland');g.fillStyle=COVER.farmland;g.globalAlpha=.75;g.fill(p);g.globalAlpha=1
@@ -256,11 +261,15 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const ww=group('waterway',f=>f.p.class==='river'?'river':f.p.class==='canal'?'canal':'stream',f=>f.p.brunnel!=='tunnel')
   let fl=null;if(!map&&z>=12)fl=flow(T,z,mpp,sc,ox,oy,S,vis,add)
   g.strokeStyle=WATER;g.lineCap='round'
+  // the bank: from trodden grass at the field (BANK[0]) to wet mud at the water (BANK[1]) in small steps. The ground shader reads the step from the colour (bankT in main.js). In a town a wall of stone
+  const SH=!map&&z>=15?shoreIn(T,vy):null,um=C*Math.cos(lat)/2**vz/4096
+  if(SH){const kinds=new Map();for(const s of SH.segs){if(Math.max(s[0],s[2])<bx0||Math.min(s[0],s[2])>bx1||Math.max(s[1],s[3])<by0||Math.min(s[1],s[3])>by1)continue;const k=s[4]+' '+s[5]+' '+(s[7]?1:0);let q=kinds.get(k);if(!q)kinds.set(k,q={h:s[4]*um,w:s[5]*um,quay:s[7],p:new Path2D()});q.p.moveTo(s[0]*sc-ox,s[1]*sc-oy);q.p.lineTo(s[2]*sc-ox,s[3]*sc-oy)}
+    const n=z>=18?8:z>=16?5:3,l=[...kinds.values()];for(let i=0;i<n;i++)for(const q of l)if(!q.quay){g.strokeStyle=`rgb(${mix(BANK[0],BANK[1],(i+.5)/n).map(Math.round)})`;g.lineWidth=2*(q.h+q.w*(1-i/n))/mpp;g.stroke(q.p)}for(const q of l)if(q.quay){g.strokeStyle='#c9c0c9';g.lineWidth=2*(q.h+q.w)/mpp;g.stroke(q.p)}g.strokeStyle=WATER}
   for(const[c,p]of ww){g.lineWidth=c==='river'?Math.max(12/mpp,z<8?.8:1.6):c==='canal'?Math.max(8/mpp,1):Math.max(3/mpp,.7);if(c==='river'||z>11)g.stroke(p)}
   const wa=group('water',()=>1,f=>f.p.brunnel!=='tunnel').get(1)
   // painted shadows never lie on water: with another colour the realistic look takes it for a street
   const dryClip=()=>{if(!wa)return;const q=new Path2D();q.rect(-99,-99,S+198,S+198);q.addPath(wa);g.clip(q,'evenodd')}
-  if(wa){if(z>=7){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(!map&&z>=9){const oc=group('water',f=>f.p.class==='ocean'?1:null).get(1);if(oc){seaHere=true;dry=new Path2D();dry.rect(-99,-99,S+198,S+198);dry.addPath(oc);if(z>=12)shore(g,oc);for(const c of['wetland','sand'])if(cover.has(c)){g.save();g.clip(oc);g.fillStyle=FLATS;g.fill(cover.get(c));g.restore()}}}if(z>=17){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
+  if(wa){if(z>=7&&!SH){g.strokeStyle='#fff0b8';g.lineWidth=z>=14?7/mpp:Math.min(4,2+(z-7)*.3);g.stroke(wa)}g.fillStyle=WATER;g.fill(wa);if(!map&&z>=9){const oc=group('water',f=>f.p.class==='ocean'?1:null).get(1);if(oc){seaHere=true;dry=new Path2D();dry.rect(-99,-99,S+198,S+198);dry.addPath(oc);if(z>=12)shore(g,oc);for(const c of['wetland','sand'])if(cover.has(c)){g.save();g.clip(oc);g.fillStyle=FLATS;g.fill(cover.get(c));g.restore()}}}if(z>=17&&seaHere){g.strokeStyle='#ffffffb0';g.lineWidth=.55/mpp;g.stroke(wa)}}
   if(fr)frontier(g,fr,z,S)
   const bd=!pol&&z<9&&group('boundary',f=>f.p.maritime?null:1,f=>f.p.admin_level===2).get(1)
   if(bd){g.setLineDash([6,4]);g.strokeStyle='#ffffffb0';g.lineWidth=1.6;g.stroke(bd);g.setLineDash([])}
@@ -331,11 +340,16 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
     labels.push([cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name,latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),c,f.p.rank||20])}
   if(z>=10)for(const f of T.mountain_peak||[]){const q=f.g[0][0],a=q.x*sc-ox,b=q.y*sc-oy;if(f.p.class!=='peak'&&f.p.class!=='volcano'||a<0||b<0||a>=S||b>=S||!f.p.ele||!(f.p.name||f.p['name:latin']))continue
     labels.push([(cfg.hu&&f.p['name:hu']||f.p['name:latin']||f.p.name_en||f.p.name)+' '+Math.round(f.p.ele)+' m',latOf((y+b/S)/2**z),lonOf((x+a/S)/2**z),'peak',f.p.rank||9])}
-  const wet=wa&&z>=13&&!map?(u,v)=>g.isPointInPath(wa,u*S,v*S):null,bm=cv.transferToImageBitmap();return{bm,sea:seaHere,labels,fl,wet,cpu:performance.now()-c0}}
+  const wet=wa&&z>=13&&!map?(u,v)=>g.isPointInPath(wa,u*S,v*S):null,bm=cv.transferToImageBitmap();
+  const thin=[];let thinA=0;if(!map&&z>=15)for(const f of T.waterway||[]){if(f.t!==2||f.p.brunnel==='tunnel'||!vis(f))continue;for(const r of f.g)for(let i=1;i<r.length;i++){const ax=(r[i-1].x*sc-ox)/S,ay=(r[i-1].y*sc-oy)/S,dx=(r[i].x*sc-ox)/S-ax,dy=(r[i].y*sc-oy)/S-ay,m=Math.min(64,Math.ceil(Math.hypot(dx,dy)*16));for(let q=0;q<m;q++){const u=ax+dx*(q+.5)/m,v=ay+dy*(q+.5)/m;if(u<0||v<0||u>1||v>1)continue;thin.push([u,v]);thinA+=Math.hypot(dx,dy)/m*2*waterLine(f.p.class)[0]/(S*mpp)}}}
+  return{bm,sea:seaHere,labels,fl,wet,thin,thinA,cpu:performance.now()-c0}}
 
 /* ---------- ground mesh ---------- */
 async function node({z,x,y,N,S,pol}){
-  const[H,tex]=await Promise.all([heights(z,x,y),paint(z,x,y,S,0,pol)]),n=2**z,M=N+1
+  const[H0,tex]=await Promise.all([heights(z,x,y),paint(z,x,y,S,0,pol)]),n=2**z
+  // close to you the water lies lower than the field, and squares with a bank get finer corners
+  const wy=y>>(z-14),wx=x>>(z-14),T=z>=(cfg.low?19:18)?await vectorTile(14,wx,wy):null,sh=T&&!T.none?shoreIn(T,wy):null,k14=4096/2**(z-14),sx=(x-wx*2**(z-14))*k14,sy=(y-wy*2**(z-14))*k14,bank=!!sh&&sh.any(sx,sy,sx+k14,sy+k14)
+  if(bank)N=Math.max(N,cfg.low||z<19?16:24);const M=N+1,H=bank?(a,b)=>H0(a,b)-sh.dip((a*16384-wx)*4096,(b*16384-wy)*4096)/EX:H0
   const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),E=new Float32Array((N+3)*(N+3))
   for(let j=-1;j<=M;j++)for(let i=-1;i<=M;i++)E[(j+1)*(N+3)+i+1]=H((x+i/N)/n,(y+j/N)/n)
   const at=(i,j)=>E[(j+1)*(N+3)+i+1],h=new Float32Array(M*M);let lo=1e9,hi=-1e9
@@ -352,10 +366,12 @@ async function node({z,x,y,N,S,pol}){
       nor[o*4]=q*(-so*ge-sl*co*gn+cl*co);nor[o*4+1]=q*(cl*gn+sl);nor[o*4+2]=q*(-co*ge+sl*so*gn-cl*so);hh[o]=at(i,j)}}
   // the level of the lake or river in this tile, for the mirror
   let wl=null;if(tex.wet){const l=[];for(let j=0;j<9;j++)for(let i=0;i<9;i++){const u=(i+.5)/9,v=(j+.5)/9;if(tex.wet(u,v))l.push(H((x+u)/n,(y+v)/n)*EX)}if(l.length>2){l.sort((a,b)=>a-b);wl=[l[l.length>>1],l.length/81]}}
+  // narrow water slips through that grid: take the level along its line
+  if(!wl&&z>=15&&tex.thin.length){const l=tex.thin.map(q=>H((x+q[0])/n,(y+q[1])/n)*EX).sort((a,b)=>a-b);wl=[l[l.length>>1],tex.thinA,1]}
   const drop=Math.min(60000,C/n*.02+3) // skirts hide seams between detail levels
   for(let s=0;s<4;s++)for(let i=0;i<M;i++){const o=s===0?i:s===1?(M-1)*M+i:s===2?i*M:i*M+M-1,t=M*M+s*M+i
     for(let c=0;c<3;c++)pos[t*3+c]=pos[o*3+c]-cd[c]*drop;for(let c=0;c<4;c++)nor[t*4+c]=nor[o*4+c];hh[t]=hh[o]}
-  return[{cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,sea:tex.sea,labels:tex.labels,lat:cla,fl:tex.fl,wl},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
+  return[{N,cpu:tex.cpu,cen,pos,nor,hh,h,rad:Math.sqrt(rad)+drop,bm:tex.bm,sea:tex.sea,labels:tex.labels,lat:cla,fl:tex.fl,wl},[pos.buffer,nor.buffer,hh.buffer,h.buffer,tex.bm]]}
 
 /* ---------- 3D detail: buildings, bridges, trees ---------- */
 const hex=s=>[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]
@@ -396,10 +412,10 @@ const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,(
 const GRAND=/^(church|chapel|cathedral|monastery|mosque|temple|castle|palace|museum|library|government|courthouse|townhall|theatre|parliament|train_station|synagogue|shrine|presbytery)$/
 async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
-  const z=14,n=2**z,[T0,H,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
+  const z=14,n=2**z,[T0,HF,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
   const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   {const P=cfg.paint?.[x+'/'+y];if(P&&T.building)for(const q of P)paintAt(T.building,...q,1/mk)}
-  const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
+  const SHO=T0.none?null:shoreIn(T0,y),H=(a,b)=>HF(a,b)-(SHO?SHO.dip((a*n-x)*4096,(b*n-y)*4096)/EX:0),h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX
   let cap=1<<15,pos=new Float32Array(cap*3),nor=new Int8Array(cap*4),col=new Uint8Array(cap*4),aux=new Float32Array(cap*3),vn=0,idx=null
   const BB=3,big9=Array.from({length:BB*BB},()=>[]),fine=Array.from({length:BB*BB},()=>[]),blk=(px,py)=>Math.max(0,Math.min(BB-1,Math.floor(px/4096*BB)))+BB*Math.max(0,Math.min(BB-1,Math.floor(py/4096*BB)))
@@ -722,7 +738,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   fill(pick('landuse',['pitch','stadium','track','railway','industrial']),0);fill(pick('landcover',['sand','ice','rock']),0)
   byW(ORDER.slice(1),0,6.5);byW(['path'],0,1.5)
   line(pick('aeroway',null,2),0,60);const bp=pick('building');line(bp,0,5);fill(bp,0)
-  for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);const wp=pick('water');line(wp,0,4);fill(wp,0)
+  for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);line(path((T.waterway||[]).filter(f=>f.t===2&&f.p.brunnel!=='tunnel'&&!/^(river|canal)$/.test(f.p.class))),0,5);const wp=pick('water');line(wp,0,4);fill(wp,0)
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
   if(ST){g.fillStyle='rgb(0,0,0)';g.fill(path(ST.filter(f=>f.c==='pitch'&&f.t===3)))}
   const md=g.getImageData(0,0,MS,MS).data,la=Math.abs(cla*57.3),cl=climate(cla*57.3,clo*57.3),dry=cl[0]>212&&cl[1]>170&&cl[2]>112&&cl[2]<150

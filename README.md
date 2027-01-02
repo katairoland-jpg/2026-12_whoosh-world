@@ -132,6 +132,8 @@ Pillars are spread evenly and step aside for what runs below. Deck, ramp, road s
 
 The map draws the towers of a bridge as filled outlines, which would become houses in the middle of the road. `src/gates.js` opens everything a deck runs through: a tower becomes a gate with a leg on each side and beams above, an anchorage ends below the deck, a house gets a passage, a small roof is lifted. Large buildings with their own roads inside (car parks, stations) stay as they are. Check after a change: `node tools/gates-check.mjs` goes through all collected squares.
 
+The houses come from Overture Maps, but Overture loses some that OpenStreetMap has: mostly outlines drawn only as `building:part` with no building around them, and houses drawn in the last weeks. `missed` in `src/over.js` looks for them in the live map and adds those with a height of two floors or more. The live map does not say what lies under the ground, so lost houses with no height stay out: many of them are underground garages. Check after a change: `node tools/missed-check.mjs`.
+
 ## Level roads on sloping ground
 A road never tilts sideways with the hillside. `src/level.js` cuts it into the land: level from edge to edge as far as the shoulder, the bank above cut away, the side below filled up, both at the slope of a bank of earth until they meet the real ground. Along its length a road still climbs with the land. Where roads meet, the larger one keeps its level, of two equal ones the one that goes straight on, and the other one joins it.
 

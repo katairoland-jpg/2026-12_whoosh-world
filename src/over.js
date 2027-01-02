@@ -13,6 +13,18 @@ export function readBuildings(b){const t=tile(b),out=[],par={},L=n=>{const l=t.l
   const covered=(f,l)=>{const k=bs/ps,g=f.loadGeometry(),G=l.map(e=>[e.loadGeometry(),e.bbox()]),[x0,y0,x1,y1]=f.bbox();let n=0,c=0;for(let j=0;j<16;j++)for(let i=0;i<16;i++){const x=x0+(x1-x0)*(i+.5)/16,y=y0+(y1-y0)*(j+.5)/16;if(!inside(g,x,y))continue;n++;const X=x*k,Y=y*k;if(G.some(([e,q])=>X>=q[0]&&X<=q[2]&&Y>=q[1]&&Y<=q[3]&&inside(e,X,Y)))c++}return n?c/n:1}
   for(const f of Bu){const q=f.properties;if(q.has_parts&&pa[q.id]){if(covered(f,pa[q.id])>.45)continue;q.height=Math.min(q.height||12,16)}add(f,bs,0)}
   return out}
+// Houses the live map has and Overture lost, mostly outlines drawn only as building:part with no building around them (the 12 floors of the university in Veszprem).
+// The live map puts all houses of one height into one shape, so it is taken apart first. have: what Overture gave, map: the houses of the live map, mk: metres in one unit
+// Only with a height of two floors or more: the live map does not say what lies under the ground, and underground garages come without a height or with one floor
+export function missed(have,map,mk){const out=[],G=new Map(),K=v=>v>>8,cells=(f,fn)=>{for(let v=K(f.y0);v<=K(f.y1);v++)for(let u=K(f.x0);u<=K(f.x1);u++)fn(u+','+v)},inside=(g,x,y)=>{let c=false;for(const r of g)for(let i=0,j=r.length-1;i<r.length;j=i++)if(r[i].y>y!==r[j].y>y&&x<(r[j].x-r[i].x)*(y-r[i].y)/(r[j].y-r[i].y)+r[i].x)c=!c;return c}
+  for(const f of have)cells(f,k=>{const l=G.get(k);l?l.push(f):G.set(k,[f])})
+  for(const f of map){const p=f.p,h=p.render_height;if(f.t!==3||p.hide_3d||!(h>=6)||p.render_min_height>4)continue;const polys=[];let sg=0
+    for(const r of f.g){if(r.length<4)continue;let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y);if(!sg)sg=Math.sign(s)||1;s*sg>0||!polys.length?polys.push([r]):polys[polys.length-1].push(r)}
+    for(const g of polys){const b=withBox({ov:1,render_height:h,wc:tagColour(p.colour)},3,g),w=b.x1-b.x0,d=b.y1-b.y0;if(w*d*mk*mk<40||b.x1<0||b.y1<0||b.x0>4096||b.y0>4096)continue
+      const near=new Set();cells(b,k=>{for(const q of G.get(k)||[])if(q.x0<b.x1&&q.x1>b.x0&&q.y0<b.y1&&q.y1>b.y0)near.add(q)})
+      let n=0,c=0;for(let j=0;j<8;j++)for(let i=0;i<8;i++){const x=b.x0+w*(i+.5)/8,y=b.y0+d*(j+.5)/8;if(!inside(g,x,y))continue;n++;for(const q of near)if(inside(q.g,x,y)){c++;break}}
+      if(n&&c<n*.3&&n/64*w*d*mk*mk>=40)out.push(b)}}
+  return out}
 const KEEP=/^(crossing|traffic_signals|platform|artwork|memorial|statue|monument|fountain|flagpole|bollard|bus_stop|ferris_wheel|tree|tree_row|fence|wall|city_wall|retaining_wall|hedge|power_tower|power_pole|power_line|minor_line|generator|water_tower|mobile_phone_tower|communication_tower|observation|observation_tower|cooling|cooling_tower|chimney|silo|storage_tank|street_lamp|bench|waste_basket|fire_hydrant|post_box|pitch)$/
 export function readSmall(b){const t=tile(b),out=[];for(const n of['infrastructure','land','land_use']){const l=t.layers[n];if(l)for(let i=0;i<l.length;i++){const f=l.feature(i),q=f.properties;if(!KEEP.test(q.class)||q.level<0)continue;let g={};try{g=JSON.parse(q.source_tags||'{}')}catch(e){}const s=8192/l.extent;out.push({c:q.class,h:+q.height||0,s:g,t:f.type,g:f.loadGeometry().map(r=>r.map(p=>({x:p.x*s,y:p.y*s})))})}}return out}
 // a zoom 13 list cut to one zoom 14 tile

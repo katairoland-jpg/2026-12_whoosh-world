@@ -891,6 +891,11 @@ async function roads({x,y}){
   // junctions: points where more than two road ends meet. The markings stop there
   const deg=new Map();for(const o of use)if(o.k>1)o.g.forEach((q,i)=>{const id=Math.round(q.x)*9000+Math.round(q.y);let a=deg.get(id);if(!a)deg.set(id,a=[]);a.push([o.k,o.half,i&&i<o.g.length-1?2:1])})
   const RP=[],RO=[0],RM=[],spots=[]
+  if(TUN.tubes.some(l=>l.own&&l.c==='motorway'))for(const o of use)if(o.k===7&&(o.deck||o.z)){
+    const g=o.g,top=o.z?null:SPN.top(o.f,g)
+    if(!top&&!o.z)continue
+    console.log('PORTAL '+JSON.stringify([x,y,o.deck?'bridge':'tube',o.f.p.layer,o.f.p.oneway,o.half,g.filter((q,i)=>!i||i===g.length-1||i%6===0).map(q=>[+q.x.toFixed(2),+q.y.toFixed(2),+(top?top(q.x,q.y):o.z[g.indexOf(q)]).toFixed(2)])]))
+  }
   for(const o of use){const{g,half,k,deck}=o,cut=[];let L=0;const ds=[0];for(let i=1;i<g.length;i++)ds.push(L+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y)*mk);if(L<1)continue
     if(k>1)g.forEach((q,i)=>{const a=deg.get(Math.round(q.x)*9000+Math.round(q.y));if(!a||a.reduce((s,v)=>s+v[2],0)<3)return;let w=0,big=0;for(const v of a){if(v[1]>w)w=v[1];if(v[0]>=k)big+=v[2]}cut.push([ds[i],w+2.5,big>2?w+3:0])})
     if(o.lost&&!deck)continue // a bridge that only touches this square from outside

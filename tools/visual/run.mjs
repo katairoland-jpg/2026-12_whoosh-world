@@ -8,7 +8,7 @@ import {PLACES,real} from './real.mjs'
 import {learn} from './learn.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const out=process.env.OUT||'visual-results', base=process.env.BASELINE
-const selected=(process.env.CASES||(['schedule','workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)?['UI01,UI02,UI03,TN01,RD01,WORLD',...PLACES].join(','):'UI01,UI02,TN01,RD01')).split(',')
+const selected=(process.env.CASES||(['schedule','workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)?['UI01,UI02,UI03,TN01,RD01,WORLD',...PLACES].join(','):'UI01,UI02,TN01,RD01,TN03')).split(',')
 const inventory=JSON.parse(fs.readFileSync('review/visual/scenarios.json')).scenarios
 const html=fs.readFileSync('docs/index.html')
 if(base&&path.resolve(out)===path.resolve(base))throw Error('Use separate output and reference directories')

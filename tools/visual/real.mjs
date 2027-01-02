@@ -35,6 +35,7 @@ async function open({p,row,fail},trouble=()=>false){
   return (b===null?r.abort():b.length?r.fulfill({body:b,contentType:kind==='e'?'image/png':'application/octet-stream'}):r.fulfill({status:404})).catch(()=>{})
  })
  // the game only warns when a square of the map can't be built: a fault in its own code must not hide there
+ p.on('console',m=>{if(m.text().startsWith('PORTAL '))console.log(m.text())})
  const faults=new Set()
  p.on('console',m=>{const t=m.text().slice(0,160);if(/(Reference|Type|Range|Syntax)Error(?!: Failed to fetch)/.test(t)&&!faults.has(t)&&faults.size<5){faults.add(t);fail('A map square failed to build: '+t)}})
  const u=k=>`${host}/fixtures/${k}/{z}/{x}/{y}`
@@ -147,6 +148,8 @@ async function drive(x,o){
  const wheels=Math.max(0,...on.map(q=>Math.abs(q.alt-q.z)))
  const wide=log.filter(q=>q.m>30).reduce((m,q)=>Math.max(m,q.q),-99)
  const sum={name:o.name,metres:Math.round(l.m),of:o.metres,decks:[...seen],damage:+l.dmg.toFixed(3),hits:log.filter((q,i)=>i&&q.dmg>log[i-1].dmg).slice(0,5).map(q=>Math.round(q.m)),jump:+jump.toFixed(2),jumpAt:Math.round(jumpAt),flips,wheels:+wheels.toFixed(2),offRoad:+wide.toFixed(2),inAir:log.filter(q=>q.air).length}
+ console.log('DRIVE',JSON.stringify(sum))
+ for(const [i,q] of log.entries())if(i&& (q.deck!==log[i-1].deck||Math.abs(q.alt-log[i-1].alt)>.4))console.log('STEP',JSON.stringify([log[i-1],q]))
  ;(row.drives??=[]).push(sum)
  if(stuck>15)say('the car got stuck after '+sum.metres+' m')
  if(l.dmg>0)say(`the car was damaged at ${sum.hits.join(', ')} m`)

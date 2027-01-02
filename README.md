@@ -99,6 +99,8 @@ Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected 
 ## Bridges and the roadside
 Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one height line for everything on them. `src/spans.js` takes it from the real roads there, `bend()` in `src/main.js` bends the model to it, and road, tram and path lie on the same line. The two ends must lie on the middle of the real road. `CLEAR` holds the real clearance above the water.
 
+`src/wires.js` plans the power lines the same way: a wire always runs from the tip of one pylon or pole to the tip of the next. Where the map has a bend or an end of a line but no pylon, it adds one, at substations a low gantry. A wire that can't be held at both ends is not drawn. `node tools/wires-check.mjs` plans all collected squares and looks for wires that end in the air.
+
 `src/spans.js` plans every bridge, and every map square finds the same heights by itself, so the pieces always meet:
 1. It follows a bridge from square to square until its real ends, up to 22 squares (Koroshegy, Millau, Oresund, Pontchartrain).
 2. The deck runs from end to end in one line. Where only bridges meet, high above the ground, their heights are balanced.
@@ -114,6 +116,11 @@ Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one hei
 Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 
 The map draws the towers of a bridge as filled outlines, which would become houses in the middle of the road. `src/gates.js` opens everything a deck runs through: a tower becomes a gate with a leg on each side and beams above, an anchorage ends below the deck, a house gets a passage, a small roof is lifted. Large buildings with their own roads inside (car parks, stations) stay as they are. Check after a change: `node tools/gates-check.mjs` goes through all collected squares.
+
+## Level roads on sloping ground
+A road never tilts sideways with the hillside. `src/level.js` cuts it into the land: level from edge to edge as far as the shoulder, the bank above cut away, the side below filled up, both at the slope of a bank of earth until they meet the real ground. Along its length a road still climbs with the land. Where roads meet, the larger one keeps its level, of two equal ones the one that goes straight on, and the other one joins it.
+
+It is done in the heights themselves (`roaded` in `src/worker.js`), so land, road surface, houses, trees, guard rails, bridges and the car all agree, and every map square finds the same answer by itself. It starts at zoom 17. Close to you the land has cells of 1.6 m (`Nz` in `src/main.js`), otherwise the cut would be lost between two corners. Check after a change: `node tools/level-check.mjs`.
 
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 
@@ -143,10 +150,13 @@ Settings, "Picture": Auto (the start value), Smooth, Balanced, Beautiful. It bel
 ## Stop and look around
 Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
 
+**On a computer** one click switches between flying and looking. While the mouse steers, no mark is shown. A click frees the mouse, the flight stops, and up to 18 small clues appear, each with a line to its place. A click on a clue opens its card, a click on the view flies on. `I` or Esc also free the mouse. A free mouse always means clues, also in the realistic look. On a phone they wait behind "?" there. Code: `lookFree` and `cue` in `src/main.js`.
+
 ## Controls
 | Key | What it does |
 |---|---|
 | W, mouse | Fly where you look |
+| Click | Free mouse and clues. Click the view to fly on |
 | A D | Turn |
 | Space, C | Up, down. C at the ground lands |
 | Shift | Boost, or run |
@@ -209,7 +219,8 @@ English and Hungarian. The switch is in the main menu and in the settings. The f
 - Rock: steep ground and rocky areas get layers, cracks and moss, computed in the ground shader.
 - Rivers: the worker makes a small direction picture per tile from the map's river lines (drawn from spring to mouth), the shader moves ripples and foam along it.
 - Waterfalls: `src/falls.js`, 13 famous ones. The map has none, so they are listed there with place, height and width. Each one looks for the real edge in the height data.
-- Mirror: `src/mirror.js` draws the shore a second time, small, from below the water. Only by day, low over water, every second picture on phones, and off when the game steps its quality down.
+- Banks: `src/shore.js` works out the bank of every river, stream, canal and lake from the map's own lines and outlines, so the whole world has them. Near you the water lies 0.6 to 1.3 m lower than the field (`dip`), and squares with a bank get finer corners. Next to a road the ground stays level, so a small bridge or a culvert never sinks. The painter draws the bank in small colour steps from field to water, the ground shader reads them again (`bankT`) and makes grass, earth, wet mud and pebbles of them. Reed and sedge grow there (`src/flowers.js`). In the middle of a town the edge is stone. The sea has its tide and no bank.
+- Mirror: `src/mirror.js` draws the shore with its trees a second time, small, from below the water. Low over water, also over a stream, which shows only its own shore (400 m, on phones 180 m). Every second picture on phones and not at night there, and off when the game steps its quality down. Each pixel of water looks along its mirrored ray, so a river that falls shows the right place too.
 
 ## Licence
 The code is under the [MIT licence](LICENSE). This does not cover the data, the pictures and the font: map data, height data, satellite and air photos, articles and photos keep the licences of their owners. EOxCloudless pictures and the free Open-Meteo service are for non-commercial use only. The font Nunito is under the SIL Open Font License (`docs/fonts/LICENSE`). The village plan data in `data/szentkiralyszabadja*.json` is not under the MIT licence.

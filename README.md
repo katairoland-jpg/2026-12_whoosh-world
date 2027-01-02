@@ -91,8 +91,18 @@ No two near trees are alike, from only seven models. Every corner of a model kno
 ## The real world
 `src/sat.js` lays satellite and air photos on the ground of the realistic look, `src/photo-sources.js` lists them. `src/shapes.js` holds the roof forms and the typical house colours of each region, `src/worker.js` builds the houses from Overture Maps and takes roof colours and tree places from the pictures. `src/photos.js` is the "Real photos" panel. `src/flowers.js` also sows the crops. `tools/collect.mjs` prepares places as small files in `docs/world` (start it with the "Collect the world" action or by changing `data/collect.json`), `src/over.js` reads and packs them. Sources, ratings and next steps: [DATA-PLAN.md](DATA-PLAN.md). Test options: `&nosat` (no pictures), `&ov=` (simple houses).
 
+## Houses the map knows only as an outline
+In the centres of the 220 collected places only 21 % of the houses have a height and 4 % a roof form. The rest is worked out:
+
+- **Roof** (`src/roofs.js`): `plan()` looks at the house, its neighbours and the region. Walls shared with a neighbour stay upright, so a row of houses gets one ridge along the street, narrow Dutch houses turn their gable to it, Paris gets its steep grey roofs, Athens, Delhi and Cairo stay flat. `skel()` then builds the roof over any outline, also with corners and courtyards (a straight skeleton, own code). It proves itself: the pieces must cover the outline exactly once, otherwise a simpler roof is used. Flat roofs are gravel or concrete, not roof tiles, and on computers they have a rim and a room for the stairs. What a region usually builds is our own knowledge, not map data. Phones get fewer roof pieces.
+- **Height**: from the map, else measured for this very house (`docs/tall`: 1.77 million houses in Europe from EUBUCCO, `tools/eubucco.mjs`, and 1.35 million in Africa, South Asia and Latin America from Google, `tools/tall.mjs`), else what the nearest houses of the same size have, trusted only as far as the map knows heights there, else the usual height of the area.
+
+The European heights in `docs/tall` come from EUBUCCO v0.2 and stay under its licence, ODbL 1.0. Prague and Abruzzo are left out, because their data has other licences. Two thirds of these heights are estimates of its authors, and for large houses they are often too high, so there a big step above the usual height counts only in part. To fetch them again: Actions, Collect the world, with `only` set to `europe`.
+
+Roofs and heights that the map knows always win. `&notall` leaves the measured heights out.
+
 ## Driving
-Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive. Or press "Start driving" in the menu (E on a keyboard) and a car stands under you right there: on the street if one is near, otherwise on the spot, over water on the closest street (`start()` in `src/drive.js`). One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
+Parked cars stand beside real roads all over the world (red marks on the map, "Car 200 m" labels near you). Fly to one and press Drive. Or press "Start driving" in the menu (E on a keyboard) and a car stands under you right there: on the street if one is near, otherwise on the spot, over water on the closest street (`start()` in `src/drive.js`). One stick or W A S D. No other traffic. Code: `src/drive.js` movement, camera, sound, `src/car.js` the coupe, `src/cabin.js` its inside, `src/real.js` light, shadows, road surface, leafy trees, `roads()` in `src/worker.js` road ribbons, markings, guard rails and parking spots.
 
 Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected places only: `tools/arrows.mjs` writes `docs/arrows` ("Collect lane arrows" on GitHub, or change `data/arrows.json`). In snow the car leaves tracks, they stay when you get out.
 
@@ -117,10 +127,22 @@ Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one hei
 
 Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 
+The map draws the towers of a bridge as filled outlines, which would become houses in the middle of the road. `src/gates.js` opens everything a deck runs through: a tower becomes a gate with a leg on each side and beams above, an anchorage ends below the deck, a house gets a passage, a small roof is lifted. Large buildings with their own roads inside (car parks, stations) stay as they are. Check after a change: `node tools/gates-check.mjs` goes through all collected squares.
+
+## Level roads on sloping ground
+A road never tilts sideways with the hillside. `src/level.js` cuts it into the land: level from edge to edge as far as the shoulder, the bank above cut away, the side below filled up, both at the slope of a bank of earth until they meet the real ground. Along its length a road still climbs with the land. Where roads meet, the larger one keeps its level, of two equal ones the one that goes straight on, and the other one joins it.
+
+It is done in the heights themselves (`roaded` in `src/worker.js`), so land, road surface, houses, trees, guard rails, bridges and the car all agree, and every map square finds the same answer by itself. It starts at zoom 17. Close to you the land has cells of 1.6 m (`Nz` in `src/main.js`), otherwise the cut would be lost between two corners. Check after a change: `node tools/level-check.mjs`.
+
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 
 ## Handling
-Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. Loose parts bounce and stay on the road. Without a wheel it pulls to that side. At full damage it falls apart and stops until "Repair" (R). Houses, parked cars and tree trunks are solid, bushes are soft. "Sit inside" (C) is the driver's seat. Speed blur keeps the car sharp and is off for people who ask their device for less motion.
+Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. Loose parts bounce and stay on the road. Without a wheel it pulls to that side. At full damage it falls apart and stops until "Repair" (R). Houses, parked cars and tree trunks are solid, bushes are soft. Rough ground and jumps do no harm, the suspension takes them (`HARD` in `src/drive.js`): only a fall from about 30 m bends something. "Sit inside" (C) is the driver's seat. Speed blur is off for people who ask their device for less motion.
+
+- **Cabin** (`src/cabin.js`): dashboard, wheel, doors, seats, console and roof are made from a few measures, no model files. The sun falls in only through the windows. The screen in the middle shows the small map of the game, the right dial shows which side of the car was hit
+- **Blur and mirrors** (`pre`, `rear`, `post` in `src/drive.js`): the car is left out of the picture that gets blurred and is drawn sharp afterwards, its mirrors too. On computers the mirrors show the real world behind the car: a small second picture, at most 30 times a second and only from the seat inside. Phones and slow computers get sky and ground in them
+- **Ground**: plants grow right up to the car and lean away from it. Only under its floor there are none (`car` in `src/flowers.js`)
+- **Plate**: Hungarian, as issued since July 2022. Number 000 belongs to no real car
 
 - **Damage in layers** (`hurt`, `loosen`, `flap`, `lose` in `src/drive.js`, `reg` and `MORE` in `src/car.js`): a touch scratches the paint, a hit bends the metal (12 dents at once), then a part comes loose and hangs on its last hinge, then it is gone. 31 parts: bumpers, lip, diffuser, exhausts, bonnet, boot, doors, wings, sills, mirrors, lamps, all glass, wheels. The wind lifts a loose bonnet until it blocks the view and tears off, doors swing in bends, bumpers drag with sparks. Bent wheels lean, wobble and pull. Broken headlamps give less light. Each side of the car counts its own damage (`FALL`). Parked cars get dents too. At full damage the car falls apart
 

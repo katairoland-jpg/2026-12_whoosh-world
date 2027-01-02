@@ -29,7 +29,7 @@ Exit 0 means the implemented checks passed. Exit 1 requests human review. Exit 2
 
 | Case | What runs today | What is still missing |
 |---|---|---|
-| UI01 | Real game HTML, EN/HU × four viewport sizes, menu bounds and centre hit tests, Escape, warning position, unchecked attachment and mocked payload. Checks the known unconditional disclosure wording from #6. | Broader translation semantics, checked attachment path, keyboard and safe-area tests |
+| UI01 | Real game HTML, EN/HU × four viewport sizes, menu bounds and centre hit tests, Escape, warning position, unchecked attachment and mocked payload. The notice must match what is sent (#6), a picture that was left out stays out on reopening (#26), and the keyboard stays in the form and returns to its button (#27). | Broader translation semantics, sending with the picture, safe-area tests |
 | UI02 | WebGL disabled in EN/HU × two sizes. Checks fallback language, launch visibility, help return, picture and coordinates. The expected renderer initialization error is recorded separately. | Actual device restarts and preservation of an existing profile |
 | TN01 | Production planTunnels and buildTunnels on generated hill geometry. Three.js diagnostic views, 14 approach samples in both directions, six wall probes and one deliberately hidden mesh control. | Production material and terrain interaction throughout motion, camera collision, physics and exit playback |
 | RD01 | Production planSpans and a diagnostic strip sampled at 2 m intervals on a straight crossing. Checks centre clearance, largest height step and underside coverage. | Curved crossing, driving through tile boundaries and wheel contact |

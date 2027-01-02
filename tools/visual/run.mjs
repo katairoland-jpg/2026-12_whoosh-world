@@ -96,7 +96,16 @@ async function ui({p,row,capture,fail,payload},lang,noGL){
  },{noGL,lang})
  blocked.forEach(fail)
  await capture('entry')
- await p.click(noGL?'#syR':'#mRep')
+ const opener=noGL?'#syR':'#mRep',inForm=()=>p.evaluate(()=>document.querySelector('#repP').contains(document.activeElement))
+ await p.focus(opener)
+ await p.keyboard.press('Enter')
+ await p.waitForSelector('#rpN')
+ let kept=await inForm()
+ for(let i=0;i<8;i++){await p.keyboard.press('Tab');kept=await inForm()&&kept}
+ if(!kept)fail('A11Y-01 #27 keyboard focus leaves the open form')
+ await p.click('#rpX')
+ if(!await p.evaluate(q=>document.activeElement===document.querySelector(q),opener))fail('A11Y-01 #27 focus does not return to the opener')
+ await p.click(opener)
  await p.waitForSelector('#rpN')
  await capture('form')
  const ok=await p.evaluate(()=>{
@@ -108,7 +117,15 @@ async function ui({p,row,capture,fail,payload},lang,noGL){
   await p.keyboard.press('Escape')
   await p.waitForSelector('#repP',{state:'hidden'})
   await p.click('#mRep')
-  if(await p.isVisible('#rpP'))await p.uncheck('#rpP')
+  const before=await p.locator('#rpF .hintline').last().innerText()
+  if(!/the picture|a képet/i.test(before))fail('SAFE-03 #6 picture not disclosed while it is selected')
+  await p.fill('#rpW','Synthetic draft')
+  await p.uncheck('#rpP')
+  for(let i=0;i<2;i++){
+   await p.click('#rpX')
+   await p.click('#mRep')
+   if(await p.isChecked('#rpP')||await p.isVisible('#rpI')||await p.inputValue('#rpW')!=='Synthetic draft')fail('SAFE-04 #26 picture choice or words lost on reopening')
+  }
  }
  const note=await p.locator('#rpF .hintline').last().innerText()
  await p.fill('#rpW','Synthetic audit')
@@ -120,6 +137,7 @@ async function ui({p,row,capture,fail,payload},lang,noGL){
  if(data.shot||noGL&&row.position)fail('Unexpected attachment')
  if(noGL&&!await p.isVisible('#sorry'))fail('Help did not return')
  if(/We get your words, the picture|A szöveget, a képet/i.test(note)&&!data.shot)fail('SAFE-03 #6 unconditional picture disclosure')
+ if(/the place in the game|a játékbeli helyet/i.test(note)!==row.position)fail('SAFE-03 #6 place disclosure does not match what is sent')
 }
 async function main(){
  for(const id of selected)if(!['UI01','UI02','TN01','RD01','WORLD'].includes(id))throw Error('No runner for '+id)

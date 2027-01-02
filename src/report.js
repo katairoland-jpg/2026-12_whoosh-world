@@ -11,22 +11,29 @@ function snap({canvas,draw,map}){if(!canvas)return null;try{draw();const k=Math.
     if(map?.width){const w=Math.round(c.width*.24),h=Math.round(w*map.height/map.width);x.fillStyle='#fffaf0';x.fillRect(c.width-w-14,10,w+4,h+4);x.drawImage(map,c.width-w-12,12,w,h)}
     for(const q of[.72,.55,.4,.25]){const u=c.toDataURL('image/jpeg',q);if(u.length<MAX&&u.startsWith('data:image/jpeg'))return u}}catch(e){note('picture: '+e.message)}return null}
 export function makeReport({$,open,close,toast,context,shot}){
-  let kind='bug',pic=null,info={},busy=false
+  let kind='bug',pic=null,info={},busy=false,from=null
   const kinds=()=>{for(const b of $('#rpK').children)b.setAttribute('aria-pressed',b.dataset.k===kind);$('#rpW').placeholder=kind==='bug'?L('What went wrong?','Mi nem jó?'):L('What would make the game better?','Mitől lenne jobb a játék?')}
   const say=t=>{$('#rpS').textContent=t;$('#rpS').hidden=!t}
   for(const b of $('#rpK').children)b.onclick=()=>{kind=b.dataset.k;kinds()}
-  $('#rpX').onclick=()=>close()
-  // the picture is taken before the panel opens, words that were not sent stay
-  const show=()=>{if($('#repP').hidden){info=context();pic=snap(shot());$('#rpI').hidden=$('#rpC').hidden=!pic;if(pic)$('#rpI').src=pic;$('#rpP').checked=true;say('');kinds()}open('#repP');$('#repP').scrollTop=0}
-  $('#rpP').onchange=e=>{$('#rpI').hidden=!e.target.checked||!pic}
+  // says what really goes out: the picture only when it is ticked, the place only when there is one
+  const told=()=>{const p=pic&&$('#rpP').checked;$('#rpI').hidden=!p;$('#rpD').textContent=(p?L('We get your words, the picture, the place in the game and the type of your device.','A szöveget, a képet, a játékbeli helyet és az eszközöd típusát kapjuk meg.'):'la'in info?L('We get your words, the place in the game and the type of your device.','A szöveget, a játékbeli helyet és az eszközöd típusát kapjuk meg.'):L('We get your words and the type of your device.','A szöveget és az eszközöd típusát kapjuk meg.'))+' '+L('Deleted after 90 days.','90 nap után töröljük.')}
+  // from: the button that opened the form, it gets the keyboard back
+  const shut=()=>{close();from?.focus({preventScroll:true})}
+  $('#rpX').onclick=shut
+  // the keyboard belongs to the form while it is open: Tab goes round in it, and no key reaches the game behind
+  $('#repP').onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'&&!e.isComposing){e.preventDefault();shut()}
+    if(e.key==='Tab'){const l=[...$('#repP').querySelectorAll('button,textarea,input')].filter(q=>q.offsetParent&&!q.disabled),i=l.indexOf(document.activeElement),to=e.shiftKey?i<1&&l.at(-1):i===l.length-1&&l[0];if(to){e.preventDefault();to.focus()}}}
+  // the picture is taken before the panel opens, words that were not sent stay, and so does a picture that was left out
+  const show=by=>{const fresh=$('#repP').hidden;if(fresh){from=by;info=context();pic=snap(shot());$('#rpC').hidden=!pic;if(pic)$('#rpI').src=pic;told();say('');kinds()}open('#repP');$('#repP').scrollTop=0;if(fresh)$('#rpK [aria-pressed=true]').focus({preventScroll:true})}
+  $('#rpP').onchange=told
   $('#rpF').onsubmit=async e=>{e.preventDefault();if(busy)return;const words=$('#rpW').value.trim();if(words.length<3){say(L('Write a few words first.','Előbb írj pár szót.'));$('#rpW').focus();return}
     busy=true;$('#rpG').disabled=true;say(L('Sending…','Küldés…'));const stop=new AbortController(),t=setTimeout(()=>stop.abort(),20000)
     try{const r=await fetch(REPORT.url,{method:'POST',signal:stop.signal,headers:{apikey:REPORT.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({kind,words:words.slice(0,800),shot:$('#rpP').checked?pic:null,info:{...info,err:errs.slice()}})});if(!r.ok)throw r.status
-      $('#rpW').value='';kind='bug';close();toast(L('Thank you! We read every report.','Köszönjük! Minden jelzést elolvasunk.'),3400)}
+      $('#rpW').value='';$('#rpP').checked=true;kind='bug';shut();toast(L('Thank you! We read every report.','Köszönjük! Minden jelzést elolvasunk.'),3400)}
     catch(e){say(e===429?L('Too many reports right now. Please try again in an hour.','Most túl sok jelzés érkezik. Próbáld újra egy óra múlva.'):L('It could not be sent. Your words are still here, please try again.','Nem sikerült elküldeni. A szöveged megmaradt, próbáld újra.'))}
     finally{clearTimeout(t);busy=false;$('#rpG').disabled=false}}
   return{show}}
 // what kind of device, without anything that names a person
 export const device=()=>({lang:LOC,ua:navigator.userAgent.slice(0,200),w:innerWidth,h:innerHeight,dpr:Math.round((devicePixelRatio||1)*100)/100,ver:document.lastModified,test:/\/test\.html$/.test(location.pathname)||undefined})
 // The game can't start without 3D graphics, but its player can still tell us: the card in index.html gets a button for the form, without a picture and a place
-export function noPicture($){const b=$('#syR'),back=()=>{$('#repP').hidden=true;$('#sorry').hidden=false},R=makeReport({$,close:back,toast(t){back();b.disabled=true;b.textContent=t},open(q){$('#sorry').hidden=true;$(q).hidden=false},shot:()=>({}),context:()=>({mode:'no 3D',...device()})});b.hidden=false;b.onclick=()=>R.show()}
+export function noPicture($){const b=$('#syR'),back=()=>{$('#repP').hidden=true;$('#sorry').hidden=false},R=makeReport({$,close:back,toast(t){back();b.disabled=true;b.textContent=t;$('#syA').focus()},open(q){$('#sorry').hidden=true;$(q).hidden=false},shot:()=>({}),context:()=>({mode:'no 3D',...device()})});b.hidden=false;b.onclick=()=>R.show(b)}

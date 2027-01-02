@@ -11,7 +11,7 @@ import {PMTiles,FetchSource} from 'pmtiles'
 import {gate} from './gates.js'
 import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
 import {bare,reach} from './bare.js'
-import {readBuildings,readSmall,cut,unpack,withBox,SC,WIDE,ONE,TWO} from './over.js'
+import {readBuildings,readSmall,missed,cut,unpack,withBox,SC,WIDE,ONE,TWO} from './over.js'
 import {planWires,isPower} from './wires.js'
 import {region,isMuslimStyle,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
 import {skel,plan,flatColour,neighbours} from './roofs.js'
@@ -457,7 +457,7 @@ const GRAND=/^(church|chapel|cathedral|monastery|mosque|temple|castle|palace|mus
 async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
   const z=14,n=2**z,[T0,HF,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),roaded(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
-  const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
+  const c0=performance.now(),cla=latOf((y+.5)/n),T=OV?.length&&!T0.vil?{...T0,building:OV.concat(missed(OV,T0.building||[],C*Math.cos(cla)/n/4096))}:T0,clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   {const P=cfg.paint?.[x+'/'+y];if(P&&T.building)for(const q of P)paintAt(T.building,...q,1/mk)}
   const SHO=T0.none?null:shoreIn(T0,y),H=(a,b)=>HF(a,b)-(SHO?SHO.dip((a*n-x)*4096,(b*n-y)*4096)/EX:0),h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX

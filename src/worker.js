@@ -91,7 +91,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
 
 // Overture Maps: the same buildings with their real roof forms, colours, materials and parts. If it does not answer, the simple ones stay
 const ovs=new LRU(4);let ovP=null
-const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{const w=await collected(x,y);if(w?.b){const t=cfg.tall?.set.has(x+'/'+y)?await inTime(fetch(cfg.tall.url+x+'_'+y+'.gz?v='+cfg.tall.v).then(gunzip).catch(()=>null),4000):null;return w.b.map(([p,g],i)=>withBox({ov:1,...p,mh:t?.length===w.b.length&&t[i]?t[i]/2:0},3,unpack(g)))}let b;if(cfg.ov.includes('{z}')){const r=await get(url(cfg.ov,z,x,y));b=r&&await r.arrayBuffer()}else{ovP??=new PMTiles(cfg.ov);b=(await ovP.getZxy(z,x,y))?.data}
+const overture=(z,x,y)=>ovs.get(x+'/'+y,()=>(async()=>{const w=await collected(x,y);if(w?.b){const t=cfg.tall?.set.has(x+'/'+y)?await inTime(fetch(cfg.tall.url+x+'_'+y+'.gz?v='+cfg.tall.v).then(gunzip).catch(()=>null),4000):null;return w.b.map(([p,g],i)=>{const m=t?.length===w.b.length&&t[i]?t[i]/2:0,k=p.render_height;return withBox({ov:1,...p,...(m&&k&&Math.abs(k-5)>.01?{render_height:m}:{mh:m})},3,unpack(g))})}let b;if(cfg.ov.includes('{z}')){const r=await get(url(cfg.ov,z,x,y));b=r&&await r.arrayBuffer()}else{ovP??=new PMTiles(cfg.ov);b=(await ovP.getZxy(z,x,y))?.data}
     return b&&b.byteLength?readBuildings(b):[]})().catch(e=>{ovs.m.delete(x+'/'+y);return null}))
 const inTime=(p,ms)=>Promise.race([p,new Promise(s=>setTimeout(()=>s(null),ms))])
 // the files of the collector (docs/world): one for each map square of the places in data/collect.json, small enough for a phone in the middle of a big city
@@ -517,7 +517,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     if(!known&&UH&&!p.own&&!/roof|garage|shed|house|detached|hut|farm|barn|church|chapel|mosque|temple|greenhouse/.test(p.cls||'')){const l=UH[((y*4+Math.min(3,Math.max(0,cy>>10)))&255)*256+((x*4+Math.min(3,Math.max(0,cx>>10)))&255)]/2;if(l>7.5){const t=ss(7.5,14,l);guess=guess*(1-t)+Math.max(guess,Math.min(l,34)*(.34+.62*ss(60,420,A))*(A>3500?.7:1)*(.8+.4*rn))*t}}
     // better than the usual height: what was measured for this very house (p.mh, in Europe much surer than from the satellite), and what the neighbours of about the same size have
     if(!known&&!p.part&&!p.own&&!p.syn&&p.cls!=='roof'&&(A>45||p.mh)){const a=p.mh||0,b=A<45||/garage|shed|hut|greenhouse|church|chapel|mosque|temple/.test(p.cls||'')?null:NB.height(cx,cy,A);if(b)guess+=(b[0]*(.94+.12*rn)-guess)*b[1];if(a){
-      // for large houses the European numbers are often estimated far too high (every large one in Eger about 30 m), so a big step above the usual height counts only in part
+      // estimates of large houses may still be far too high, so a big step above the usual height counts only in part
       const q=guess*1.25,m=a>q?a+(q-a)*.65*ss(600,1500,A):a;guess=b?m+(guess-m)*b[1]*(cla>.62?.3:.5):m}}
     const hall=p.ov&&!p.part&&known&&p.render_height>22&&A>120&&/^(church|chapel|cathedral)$/.test(p.cls||'')?p.render_height:0,h1=hall?Math.max(7,Math.min(26,hall*.4,Math.sqrt(A)*.75)):Math.max(2.6,known?p.render_height:guess)+rn2*.35,ht=lift(h1),mn=lift(p.render_min_height&&(p.syn||p.cls==='roof'||carried(p,o,cx,cy))?p.render_min_height:p.cls==='roof'?Math.max(2.4,h1-.7):0);if(h1>30)tallN++;const base=mn>0?p.syn||p.cls==='roof'?gc+mn:gl+mn-.4:gl-1.5,total=ht
     let wc=ht>38?TALL[rn*8|0]:WALL[rn*14|0]

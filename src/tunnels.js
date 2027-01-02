@@ -21,7 +21,7 @@ const flood=(E,from,max,stop)=>{const D=new Map(),by=new Map(),H=new Heap();for(
 // load(dx, dy): the roads of the square dx, dy steps away. height(dx, dy): its heights, asked with the coordinates of this square.
 // bridges(dx, dy): the plan of the bridges of that square (spans.js). mk: metres in one unit, wide(f): width of a road, drive(f): can a car use it
 export async function planTunnels({load,height,bridges,mk,wide,drive}){
-  const tiles=new Map(),L=[],K=(a,b)=>a+','+b,X=[],Y=[],LA=new Map(),TA=new Map(),hasBr=new Set(),seam=new Map(),ids=new Map(),R=(REACH+60)/mk
+  const tiles=new Map(),L=[],K=(a,b)=>a+','+b,X=[],Y=[],LA=new Map(),TA=new Map(),hasBr=new Set(),nearBridge=new Map(),seam=new Map(),ids=new Map(),R=(REACH+60)/mk
   const take=async(dx,dy)=>{const k=K(dx,dy);if(tiles.has(k))return;tiles.set(k,null);let fs=null;try{fs=await load(dx,dy)}catch(e){}tiles.set(k,{ok:!!fs,fs:fs||[],dx,dy})}
   const ring=[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];await Promise.all(ring.map(a=>take(...a)))
   const isT=f=>f.t===2&&f.p.brunnel==='tunnel'&&drive(f)&&!passage(f,mk)
@@ -29,7 +29,7 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
   const link=(E,a,b,w)=>{if(a===b)return;for(const[i,j]of[[a,b],[b,a]]){let e=E.get(i);if(!e)E.set(i,e=[]);e.push([j,w])}},node=(x,y)=>{X.push(x);Y.push(y);return X.length-1}
   const onEdge=q=>Math.abs(q.x/U-Math.round(q.x/U))*U<.02||Math.abs(q.y/U-Math.round(q.y/U))*U<.02
   // roads on the ground get a point every 9 m, the same ones roads() in worker.js takes, so the floor of a cutting never looks through the roadway
-  const enter=t=>{if(t.in)return;t.in=1;const ls=[],ends=new Map();for(const f of t.fs){if(f.t!==2||!drive(f))continue;const k=isT(f)?1:f.p.brunnel==='bridge'&&f.L>0?2:0;for(const g0 of f.g)for(const p of clip(g0)){const g=[];p.forEach((q,i)=>{const a={x:q.x+t.dx*U,y:q.y+t.dy*U},b=g[g.length-1];if(b){const w=Math.hypot(a.x-b.x,a.y-b.y)*mk;if(w<.01&&i<p.length-1)return;const n=Math.ceil(w/(k?STEP:9));for(let j=1;j<n;j++)g.push({x:b.x+(a.x-b.x)*j/n,y:b.y+(a.y-b.y)*j/n,mid:1})}g.push(a)});if(g.length>1)ls.push({k,f,c:f.p.class,g,t,w:wide(f)*.55,layer:+f.p.layer||0})}}
+  const enter=t=>{if(t.in)return;t.in=1;const ls=[],ends=new Map();for(const f of t.fs){if(f.t!==2||!drive(f))continue;const k=isT(f)?1:f.p.brunnel==='bridge'&&f.L>0?2:0;for(const g0 of f.g)for(const p of clip(g0)){const g=[];p.forEach((q,i)=>{const a={x:q.x+t.dx*U,y:q.y+t.dy*U},b=g[g.length-1];if(b){const w=Math.hypot(a.x-b.x,a.y-b.y)*mk;if(w<.01&&i<p.length-1)return;const n=Math.ceil(w/(k?STEP:9));for(let j=1;j<n;j++)g.push({x:b.x+(a.x-b.x)*j/n,y:b.y+(a.y-b.y)*j/n,mid:1})}g.push(a)});if(g.length>1)ls.push({k,f,g0,c:f.p.class,g,t,w:wide(f)*.55,layer:+f.p.layer||0})}}
     // points on the border of two squares are rounded on both sides, so the closest ones are paired
     for(const l of ls)for(const q of[l.g[0],l.g[l.g.length-1]])if(onEdge(q)){const k=l.c+q.x.toFixed(2)+','+q.y.toFixed(2);if(!ends.has(k))ends.set(k,{x:q.x,y:q.y,c:l.c,i:-1})}
     const P=[],cell=q=>[Math.floor(q.x/16),Math.floor(q.y/16)];for(const e of ends.values()){const[u,v]=cell(e);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of seam.get(K(u+a,v+b))||[])if(o.c===e.c&&!o.m){const d=Math.hypot(o.x-e.x,o.y-e.y);if(d<8)P.push([d,e,o])}}
@@ -39,7 +39,7 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
       if(l.k===2){hasBr.add(l.n[0]);hasBr.add(l.n[l.n.length-1])}L.push(l)}
     // an end that meets nothing may only miss it by a little: the map joins lines without always keeping the point on the other one
     for(const l of ls)if(l.k===1)for(const i of[l.n[0],l.n[l.n.length-1]]){if(TA.get(i).length>1||LA.has(i)||hasBr.has(i)||onEdge({x:X[i],y:Y[i]}))continue;let b=null,m=10/mk;for(const o of ls){if(o===l)continue;const lim=o.k===1?1.5/mk:m;if(X[i]<o.x0-m||X[i]>o.x1+m||Y[i]<o.y0-m||Y[i]>o.y1+m)continue;for(let j=0;j<o.n.length;j++){const d=Math.hypot(o.g[j].x-X[i],o.g[j].y-Y[i]);let e=d;if(j){const A=o.g[j-1],ex=o.g[j].x-A.x,ey=o.g[j].y-A.y,t=Math.max(0,Math.min(1,((X[i]-A.x)*ex+(Y[i]-A.y)*ey)/(ex*ex+ey*ey||1)));e=Math.hypot(A.x+ex*t-X[i],A.y+ey*t-Y[i])}if(e<Math.min(m,lim)){m=e;b=[o,j,d]}}}
-        if(b){const[o,j,d]=b,n=o.n[j];if(n===i)continue;if(o.k===2)hasBr.add(i);else link(o.k?TA:LA,i,n,d*mk)}}}
+        if(b){const[o,j,d]=b,n=o.n[j];if(n===i)continue;if(o.k===2){hasBr.add(i);nearBridge.set(i,o)}else link(o.k?TA:LA,i,n,d*mk)}}}
   for(const a of ring)enter(tiles.get(K(...a)))
   // 1. follow the tunnels to their ends. Around an end all roads have to be known as far as a cutting may reach
   const inBox=l=>l.x1>-R&&l.x0<U+R&&l.y1>-R&&l.y0<U+R,isP=n=>TA.has(n)&&(LA.has(n)||hasBr.has(n));let comps=[]
@@ -54,13 +54,17 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
   // the height a bridge or its ramp has at an end of a tunnel
   const BP=new Map(),plan=(u,v)=>{const k=K(u,v);if(!BP.has(k))BP.set(k,bridges(u,v).catch(()=>null));return BP.get(k)}
   const byEnd=new Map();for(const l of L)if(l.k!==1)for(const n of l.k?[l.n[0],l.n[l.n.length-1]]:l.n){const a=byEnd.get(n);a?a.push(l):byEnd.set(n,[l])}
-  const raised=async(n,l)=>{const P=await plan(l.t.dx,l.t.dy);if(!P)return 0;const x=X[n]-l.t.dx*U,y=Y[n]-l.t.dy*U;if(l.k===2){for(const q of l.f.g){const t=P.top(l.f,q);if(t&&q.some((a,i)=>i&&Math.hypot(a.x-x,a.y-y)<9||!i&&Math.hypot(a.x-x,a.y-y)<9))return t(x,y)-g(n)}return 0}return P.lift(l.f,x,y)}
+  const raised=async(n,l)=>{const P=await plan(l.t.dx,l.t.dy);if(!P)return 0;const x=X[n]-l.t.dx*U,y=Y[n]-l.t.dy*U;if(l.k===2){
+    // Retain the actual source line even for a clipped or slightly offset portal.
+    const top=P.top(l.f,l.g0)
+    return top?top(x,y)-g(n):0
+  }return P.lift(l.f,x,y)}
   // 2. the height line of each tunnel
   const Z=new Map(),DT=new Map(),PT=new Map() // Z: height of the roadway, DT: metres to the next end, PT: what an end does to the roads outside
   for(const C of comps){C.p=C.n.filter(isP).sort((a,b)=>X[a]-X[b]||Y[a]-Y[b])
     await Promise.all(C.p.map(async n=>{const br=hasBr.has(n),out=flood(LA,[[n,0]],REACH,m=>m!==n&&(hasBr.has(m)||isP(m))),bar=[...out.D].filter(([m])=>m!==n&&(hasBr.has(m)||isP(m))).map(([m])=>[m,0]),room=br?0:bar.reduce((m,[q])=>Math.min(m,out.D.get(q)),1e9)
       // how much the road is already raised here
-      const ls=byEnd.get(n)||[],bl=ls.find(l=>l.k===2),up=bl?await raised(n,bl):room<1e9&&ls.length?await raised(n,ls[0]):0
+      const ls=byEnd.get(n)||[],bl=ls.find(l=>l.k===2)||nearBridge.get(n),up=bl?await raised(n,bl):room<1e9&&ls.length?await raised(n,ls[0]):0
       // the height data rounds off the slope around the entrance, so the road would climb a bump right before it. It goes in level with the road outside
       let bump=0;if(!br&&up<.05)for(const[m,e]of out.D)if(e<=60)bump=Math.max(bump,g(n)-g(m)-.06*e);const cap=Math.min(40,.12*room);bump=Math.min(bump,10,cap);PT.set(n,{n,D:out.D,bar,up,cap,bump,z:g(n)+up-bump})}))
     const near=flood(TA,C.p.map(n=>[n,0]),1e9);for(const[n,e]of near.D)DT.set(n,e)

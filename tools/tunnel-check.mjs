@@ -33,4 +33,16 @@ await look('long one',[['motorway','',0,[[-9000,700],[-8000,700]]],['motorway',T
 {const box=(x0,y0,x1,y1)=>[[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1},{x:x0,y:y0}]],f={p:{render_height:20},t:3,g:box(0,0,40,40),x0:0,y0:0,x1:40,y1:40},tube=(z,tun)=>[0,1,2,3].map(i=>({q:[{x:i*10,y:26},{x:i*10,y:14},{x:i*10+10,y:14},{x:i*10+10,y:26}],b:z-.5,t:z,car:true,tun})),on=(r,z)=>r.some(q=>q.x0<20&&q.x1>20&&q.y0<20&&q.y1>20&&100+(q.p.render_min_height||0)-(q.p.render_min_height?0:1.5)<z+6&&100+q.p.render_height>z)
   for(const[z,tun,t]of[[100,6.5,'on the ground'],[97,8.5,'in a shallow tube'],[92.5,8.5,'just under the cellar']]){const r=gate(f,tube(z,tun),{mk:1,gh:()=>100});ok(r&&!on(r,z)&&r.some(q=>q.p.render_height>=19),'a house over the road '+t+' is open and still stands')}
   ok(!gate(f,tube(80,8.5),{mk:1,gh:()=>100}),'a house high above a tunnel stays as it is')}
+// A rounded map can leave a small gap at a bridge. Keep the matched line, not
+// the first geometry of a multipart feature or the ground above the entrance.
+for(const gap of [0,1,6,12]){
+  const line=(x,X,y)=>[{x,y},{x:X,y}]
+  const left=line(100,500,500),other=line(100,500,505),right=line(900,1100,500)
+  const bridge={t:2,p:{class:'motorway',brunnel:'bridge'},L:1000,g:[other,left,right]}
+  const tunnel={t:2,p:{class:'motorway',brunnel:T,layer:-1},g:[line(500+gap,900,500)]}
+  const plan=await planTunnels({mk:.5,wide,drive:()=>true,load:async(x,y)=>x||y?[]:[bridge,tunnel],
+    height:async()=>()=>55,bridges:async()=>({top:(f,g)=>()=>g===other?49:42})})
+  const [tube]=plan.tubes
+  ok(tube.port.every(Boolean)&&tube.z[0]===42&&tube.z.at(-1)===42,'bridge height across a '+gap*.5+' m map gap')
+}
 if(bad.length){console.log('\n'+bad.length+' faults');process.exit(1)}

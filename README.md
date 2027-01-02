@@ -99,6 +99,8 @@ Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected 
 ## Bridges and the roadside
 Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one height line for everything on them. `src/spans.js` takes it from the real roads there, `bend()` in `src/main.js` bends the model to it, and road, tram and path lie on the same line. The two ends must lie on the middle of the real road. `CLEAR` holds the real clearance above the water.
 
+`src/wires.js` plans the power lines the same way: a wire always runs from the tip of one pylon or pole to the tip of the next. Where the map has a bend or an end of a line but no pylon, it adds one, at substations a low gantry. A wire that can't be held at both ends is not drawn. `node tools/wires-check.mjs` plans all collected squares and looks for wires that end in the air.
+
 `src/spans.js` plans every bridge, and every map square finds the same heights by itself, so the pieces always meet:
 1. It follows a bridge from square to square until its real ends, up to 22 squares (Koroshegy, Millau, Oresund, Pontchartrain).
 2. The deck runs from end to end in one line. Where only bridges meet, high above the ground, their heights are balanced.
@@ -135,7 +137,7 @@ A phone closes a page that uses too much memory: white screen, the page loads ag
 - the limits hold: when too many pieces of ground or satellite pictures are in use, all of them get a little coarser (`room`, `bias`)
 - the ground behind you is coarser
 - weak phones (`weak()` in `src/main.js`: old ones, those that had a crash, and those locked to 30) get road surfaces and parked cars only within 350 m and below 250 m. Driving and "Start driving" look as far as on every device
-- houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again
+- houses and pictures that are on the graphics chip are not kept in the page a second time. So after a lost graphics context the page starts again. Since 2027-01-01 this is so for satellite pictures on computers too
 
 ## The cartoon look
 `src/look.js`, chosen by Roland on 2026-12-30: clearly drawn. Roofs in one clean colour, windows as a light rhythm, two steps of light, calm water without a mirrored shore, few benches and lamps, no fences. Landmarks and churches keep every detail, so they stand out. A small mistake of the map then reads as style, and there is about half as much to draw. The realistic look, which players earn, is not touched by it. `?look=old` shows the cartoon look from before.
@@ -146,10 +148,13 @@ Settings, "Picture": Auto (the start value), Smooth, Balanced, Beautiful. It bel
 ## Stop and look around
 Stop anywhere, in the air, on foot or in the car, and marks appear on what you see: peaks, rivers, lakes, towns, sights, animals, plants. A mark opens a card with a guess, a number you can feel, a short story and links to Wikipedia, Street View and Google Maps. Finds are kept in this browser only. Code: `src/discover.js`. Sources: map tiles, Wikipedia (CC BY-SA), Wikidata, iNaturalist (only photos with a CC licence, credited on the card). Each may fail without breaking the rest.
 
+**On a computer** one click switches between flying and looking. While the mouse steers, no mark is shown. A click frees the mouse, the flight stops, and up to 18 small clues appear, each with a line to its place. A click on a clue opens its card, a click on the view flies on. `I` or Esc also free the mouse. A free mouse always means clues, also in the realistic look. On a phone they wait behind "?" there. Code: `lookFree` and `cue` in `src/main.js`.
+
 ## Controls
 | Key | What it does |
 |---|---|
 | W, mouse | Fly where you look |
+| Click | Free mouse and clues. Click the view to fly on |
 | A D | Turn |
 | Space, C | Up, down. C at the ground lands |
 | Shift | Boost, or run |
@@ -179,6 +184,8 @@ Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` 
 - `?unlocked` opens the whole world for testing: realistic look and driving everywhere, as long as the page is open. No badge is given and nothing of it is saved. Works together with the others, for example `?unlocked&perf`
 - `?perf` shows a small panel: frames per second and the lowest second of the last 10, the target of the game (none = no limit), time of our own code per frame, draw calls and triangles per frame, resolution, ladder step, memory step, shapes and textures in memory, map pieces still due, minutes running. The - button makes it small.
 - `?perf=tour` adds a test flight of about 5 minutes, always the same: low over Budapest, Balaton in the evening, New York at night in rain, low along a road, then Budapest again. Nothing has to be unlocked, and nothing is saved: time, weather, trip and progress are as before when it ends. The result can be copied as text. The first and the last part are the same flight, so a lower rate at the end points to heat. If the phone closes the game on the way, the next start says where. It is a flight, not a drive: it shows the road, its trees and shadows, but not the car and the speed blur.
+- `?perf=drive` is the same for the car: about 3 minutes on a street in Budapest, a country road and again in Budapest at night in rain. The car steers itself along the road at up to 70 km/h. The result also says what the search for the road costs.
+- "Graphics, ms" is the time of the graphics chip, in the result split into picture, shadows and mirror. Chrome and Edge can give it, where the browser does not the panel shows "-". The final full-screen copies of the night are not in it.
 - `&short` flies each part for a tenth of the time, to try it out.
 - Slow frames are those over 25 ms, or over 42 ms while the game holds a steady 30. On an iPhone switch Low Power Mode off, it limits every page to 30.
 
@@ -187,6 +194,7 @@ Code: `src/report.js`. Reports go into one Supabase table, `tools/feedback.sql` 
 - `src/landmarks.js` hand-built landmarks. `src/places.js` places of the photo game.
 - `src/worker.js` turns map tiles into ground, houses, bridges and trees. Colours are at the top of each section.
 - `src/main.js` streaming, flight, camera, game. Speeds and detail levels are at the top.
+- `build.mjs` stores the lines of `data/world.json` as steps from point to point, which makes the packed page 0.28 MB smaller. The build stops if they do not come back exactly.
 - `data/make.mjs` rebuilds the far-away globe outline from Natural Earth. It needs the 50m GeoJSON files from the natural-earth-vector repo saved in `data/`.
 
 ## Hockey rinks (switched off)
@@ -209,7 +217,8 @@ English and Hungarian. The switch is in the main menu and in the settings. The f
 - Rock: steep ground and rocky areas get layers, cracks and moss, computed in the ground shader.
 - Rivers: the worker makes a small direction picture per tile from the map's river lines (drawn from spring to mouth), the shader moves ripples and foam along it.
 - Waterfalls: `src/falls.js`, 13 famous ones. The map has none, so they are listed there with place, height and width. Each one looks for the real edge in the height data.
-- Mirror: `src/mirror.js` draws the shore a second time, small, from below the water. Only by day, low over water, every second picture on phones, and off when the game steps its quality down.
+- Banks: `src/shore.js` works out the bank of every river, stream, canal and lake from the map's own lines and outlines, so the whole world has them. Near you the water lies 0.6 to 1.3 m lower than the field (`dip`), and squares with a bank get finer corners. Next to a road the ground stays level, so a small bridge or a culvert never sinks. The painter draws the bank in small colour steps from field to water, the ground shader reads them again (`bankT`) and makes grass, earth, wet mud and pebbles of them. Reed and sedge grow there (`src/flowers.js`). In the middle of a town the edge is stone. The sea has its tide and no bank.
+- Mirror: `src/mirror.js` draws the shore with its trees a second time, small, from below the water. Low over water, also over a stream, which shows only its own shore (400 m, on phones 180 m). Every second picture on phones and not at night there, and off when the game steps its quality down. Each pixel of water looks along its mirrored ray, so a river that falls shows the right place too.
 
 ## Licence
 The code is under the [MIT licence](LICENSE). This does not cover the data, the pictures and the font: map data, height data, satellite and air photos, articles and photos keep the licences of their owners. EOxCloudless pictures and the free Open-Meteo service are for non-commercial use only. The font Nunito is under the SIL Open Font License (`docs/fonts/LICENSE`). The village plan data in `data/szentkiralyszabadja*.json` is not under the MIT licence.

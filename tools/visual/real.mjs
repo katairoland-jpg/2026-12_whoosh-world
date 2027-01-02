@@ -52,11 +52,13 @@ async function open({p,row,fail},trouble=()=>false){
  })
 }
 // waits until the map around the player has arrived
+const trace=(...a)=>process.env.TRACE&&console.log(new Date().toISOString().slice(11,19),...a)
 async function settle(p,row,seconds=90){
  const until=Date.now()+seconds*1000
  let quiet=0
  while(Date.now()<until){
   const left=await p.evaluate(()=>{window.tick(3);return window.pending()})
+  trace('waiting for',left)
   quiet=left?0:quiet+1
   if(quiet>7)return true
   await p.waitForTimeout(60)
@@ -64,7 +66,7 @@ async function settle(p,row,seconds=90){
  row.unsettled=(row.unsettled||0)+1
  return false
 }
-const picture=async(p,capture,name)=>{await p.evaluate(()=>window.tick(1,false));return capture(name)}
+const picture=async(p,capture,name)=>{trace('picture',name);await p.evaluate(()=>window.tick(1,false));return capture(name)}
 const sky=(p,time='noon',weather='clear')=>p.evaluate(([time,weather])=>Object.assign(W.SKY,{time,weather,now:weather,season:'summer'}),[time,weather])
 // a picture of one colour is no picture of a place
 function flat(img){let n=0,s=0,q=0;for(let i=0;i<img.data.length;i+=64){const v=img.data[i]+img.data[i+1]+img.data[i+2];n++;s+=v;q+=v*v}return Math.sqrt(q/n-(s/n)**2)<12}
@@ -120,6 +122,7 @@ async function drive(x,o){
  for(let i=0;i<700;i++){
   const before=l?.m||0
   l=await p.evaluate(()=>window.driveOn(6))
+  if(i%10===0)trace(Math.round(l.m)+' m')
   await p.waitForTimeout(15)
   // pictures where the road changes, and every so often between
   if((l.deck!==deck||l.m>=next)&&shots<14){

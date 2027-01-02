@@ -11,7 +11,10 @@ export async function learn({p,row,capture,fail},lang,origin){
   return e.contains(top)||top?.contains(e)&&top.closest('.card')===e.closest('.card')?[]:[name+' is covered by '+(top?.id||top?.className||'nothing')]
  })),{list}).then(l=>l.forEach(t=>fail(what+': '+t)))
  const state=()=>p.evaluate(a=>{const q=W.UN.byId.get(a),b=W.UN.bits(q);return{badges:(b&1)+(b>>1&1)+(b>>2&1)+(b>>3&1)}},AREA)
- const look=a=>p.evaluate(a=>{const q=W.UN.byId.get(a);W.toWorld();W.setPlace(q.la,q.lo,900,0);for(let i=0;i<30;i++)W.frame(performance.now()+i*33,1/30);return W.UN.open&&!W.UN.locked},a)
+ const look=a=>p.evaluate(a=>{const q=W.UN.byId.get(a);W.toWorld();W.setPlace(q.la,q.lo,900,0);
+  // one clock for all visits: it must never run backwards, or the game skips its slower checks
+  window.clock=Math.max(window.clock||0,performance.now());for(let i=0;i<30;i++)W.frame(window.clock+=33,1/30)
+  return W.UN.open&&!W.UN.locked},a)
  // badge: which of the four. right: answer well or badly
  const test=async(badge,right,name)=>{
   await p.evaluate(a=>{

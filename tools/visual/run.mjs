@@ -27,14 +27,13 @@ function save(){
 async function run(browser,id,width,height,fn){
  const row={id,width,height,status:'incomplete',errors:0,failures:[],frames:[]}
  report.results.push(row)
- const deadline=setTimeout(()=>{
-   row.error='Case watchdog expired'
-   save()
-   process.exit(2)
- },id==='WORLD'?360000:PLACES.includes(id)?600000:180000)
+ // a case that takes too long is given up, the others still run
+ let expire
+ const late=new Promise((_,no)=>{expire=no})
+ const deadline=setTimeout(()=>expire(Error('Case watchdog expired')),id==='WORLD'?360000:PLACES.includes(id)?600000:180000)
  const touch=width<1000
  const cx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'UTC'})
- const fail=x=>row.failures.push(x)
+ const fail=x=>row.failures.push(x),began=Date.now()
  let payload
  try{
   await cx.route('**/*',async r=>{
@@ -72,12 +71,14 @@ async function run(browser,id,width,height,fn){
     }
     return img
   }
-  await fn({p,row,capture,fail,payload:()=>payload})
+  const work=fn({p,row,capture,fail,payload:()=>payload})
+  work.catch(()=>{})
+  await Promise.race([work,late])
   if(row.errors)fail('Uncaught page errors')
   if(!row.frames.length)throw Error('No evidence')
   row.status=row.failures.length?'review':'pass'
  }catch(e){row.error=e.name+' '+e.message.split('\n')[0].slice(0,160)}
- finally{await cx.close();clearTimeout(deadline);save();console.log(id,row.status,row.failures,row.error||'')}
+ finally{await cx.close();clearTimeout(deadline);row.seconds=Math.round((Date.now()-began)/1000);save();console.log(id,row.status,row.seconds+' s',row.failures,row.error||'')}
 }
 async function ui({p,row,capture,fail,payload},lang,noGL){
  await p.goto(origin+'/ergye/?manual&q=low&lang='+lang)

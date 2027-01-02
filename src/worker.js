@@ -216,7 +216,8 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   const lat=latOf((y+.5)/2**z),mpp=C*Math.cos(lat)/2**z/S
   const pad=(40/mpp+6)/sc,bx0=ox/sc-pad,by0=oy/sc-pad,bx1=(ox+S)/sc+pad,by1=(oy+S)/sc+pad
   const vis=f=>f.x1>bx0&&f.x0<bx1&&f.y1>by0&&f.y0<by1
-  const add=(p,f,dx=0,dy=0)=>{for(const r of f.g)for(let i=0;i<r.length;i++){const a=r[i].x*sc-ox+dx,b=r[i].y*sc-oy+dy;if(!i)p.moveTo(a,b);else if(f.t===3&&i===r.length-1)p.closePath();else p.lineTo(a,b)}}
+  // every closed outline is drawn into a path of its own first: Chrome gets slower and slower when thousands of them are closed in one path
+  const add=(p,f,dx=0,dy=0)=>{const own=f.t===3;for(const r of f.g){const q=own?new Path2D():p;for(let i=0;i<r.length;i++){const a=r[i].x*sc-ox+dx,b=r[i].y*sc-oy+dy;if(!i)q.moveTo(a,b);else if(own&&i===r.length-1)q.closePath();else q.lineTo(a,b)}if(own)p.addPath(q)}}
   const group=(l,key,ok)=>{const m=new Map();for(const f of T[l]||[]){if(!vis(f)||(ok&&!ok(f)))continue;const q=key(f);if(q==null)continue;let p=m.get(q);if(!p)m.set(q,p=new Path2D());add(p,f)}return m}
 
   // land cover, big things first
@@ -333,7 +334,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
   // buildings: cast shadow, plus a flat footprint for views where the 3D ones are not loaded
   if(z>=13&&T.building){const sh=new Path2D(),fp=new Path2D();let any=0
     for(const f of T.building){if(!vis(f)||f.p.hide_3d)continue;any=1
-      if(z>=15){const h=Math.min(45,f.p.render_height||6)*.55/mpp;for(let s=1;s<=3;s++){const q=new Path2D();add(q,f,SUN[0]*h*s/3,-SUN[1]*h*s/3);sh.addPath(q)}}
+      if(z>=15){const h=Math.min(45,f.p.render_height||6)*.55/mpp;for(let s=1;s<=3;s++)add(sh,f,SUN[0]*h*s/3,-SUN[1]*h*s/3)}
       if(!(f.p.render_min_height>1.5)&&!/bridge/.test(f.p.cls||''))add(fp,f)}
     if(any){if(z>=15){g.save();dryClip();g.fillStyle='#35306a3d';g.fill(sh);g.restore()}g.fillStyle=z>=15?'#c9b7a8':'#ef8a63';g.globalAlpha=z===13?.55:1;g.fill(fp);g.globalAlpha=1}}
 

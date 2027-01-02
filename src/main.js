@@ -13,7 +13,7 @@ import{makeUnlock}from'./unlock.js'
 import{makeReport,device,noPicture}from'./report.js'
 import{makeSky,TIMES,WNAMES,SEASONS,seasonOf}from'./sky.js'
 import{makeLife}from'./life.js'
-import{photoOf,COURSES,makeRace}from'./guide.js'
+import{photoOf,COURSES,makeRace,countrySpots}from'./guide.js'
 import{shapes,countries}from'./countries.js'
 import * as THREE from 'three'
 import {makeClouds,noiseTex} from './clouds.js'
@@ -52,7 +52,8 @@ const G=LOW?[{K:1.35,S:384,zmax:20,detail:1500,small:240,trees:13000,far:1700,no
   {K:1.25,S:320,zmax:20,detail:1000,small:200,trees:8000,far:1300,nodes:150,dpr:1.5,clouds:110,behind:.55,map:36,nw:2},
   {K:1.1,S:256,zmax:19,detail:700,small:160,trees:5000,far:1000,nodes:110,dpr:1.25,clouds:80,behind:.5,map:24,nw:1}][MEM.lv]:{K:1.8,S:512,zmax:21,detail:3300,small:460,trees:52000,far:5200,nodes:480,dpr:2,clouds:420,behind:1,map:90,nw:10}
 // mesh cells per ground tile: the height data has about 26 m between points, finer cells would only cost time
-const Nz=z=>z>=19?4:z>=17?8:z>=16?16:LOW?24:32
+// Close to you the land needs cells of 1.6 m (3.3 m at zoom 18), or a road cut into a hillside gets lost between two corners (src/level.js)
+const Nz=z=>z>20?8:z===20?16:z===19?32:z===18?LOW?16:32:z>15?LOW||z<17?16:32:LOW?24:32
 // top speed of the four steps of the lever in m/s: walking pace, 300 km/h, 9,000 km/h and once around the planet in 3 minutes. Higher up the first three get faster, or nothing would move. S.gear is 0 to 3
 const LAP=180,GLOBE_V=C/LAP,STEPV=[10/3.6,300/3.6,2500,GLOBE_V],stepV=(h=S.alt-S.gnd)=>S.gear===3?GLOBE_V:Math.min(GLOBE_V/2,STEPV[S.gear]*Math.pow(1+Math.max(0,h-1000)/2600,.85))
 const $=s=>document.querySelector(s)
@@ -326,8 +327,10 @@ const OVB='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';as
 // squares that the collector has prepared (docs/world)
 async function findArrows(){try{const u=new URL(Q.get('arrows')||'arrows/',location.href).href,j=await(await fetch(u+'index.json',{cache:'no-cache'})).json();CFG.arrows={url:u,v:j.v,set:new Set(j.tiles)}}catch(e){CFG.arrows=null}}
 async function findLayers(){const u=new URL(Q.get('layers')||'layers/',location.href).href;try{const j=await(await fetch(u+'index.json',{cache:'no-cache'})).json();CFG.layers=u;CFG.layersV=j.v;if(j.h&&!Q.has('noheights'))CFG.high=new Set(j.h);if(j.terrain&&!Q.has('nofine')){const r=await fetch(u+'terrain.gz?v='+j.v),b=new Uint8Array(await r.arrayBuffer());CFG.fine=b[0]===31?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):b;CFG.fineUrl=Q.get('fine')||'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'}}catch(e){CFG.fine=null}}
+// measured heights for houses the map has none for (docs/tall, made by tools/tall.mjs)
+async function findTall(){try{const u=new URL('tall/',location.href).href,j=await(await fetch(u+'index.json',{cache:'no-cache'})).json();CFG.tall=Q.has('notall')?null:{url:u,v:j.v,set:new Set(j.tiles)}}catch(e){CFG.tall=null}}
 async function findWorld(){const u=new URL(Q.get('world')||'world/',location.href).href;try{const r=await fetch(u+'index.json',{cache:'no-cache'});if(r.ok){const j=await r.json();CFG.world={url:u,v:j.v,set:new Set(j.tiles)}}}catch(e){}}
-async function connect(){const fo=Promise.all([inSec(findOverture(),3000),inSec(findWorld(),4000),inSec(findLayers(),5000),inSec(findArrows(),4000)]);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,world:CFG.world,arrows:CFG.arrows,layers:CFG.layers,layersV:CFG.layersV,high:CFG.high,fine:CFG.fine,fineUrl:CFG.fineUrl,low:LOW,mem:LOW?MEM.lv+1:0,paint:PAINT,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
+async function connect(){const fo=Promise.all([inSec(findOverture(),3000),inSec(findWorld(),4000),inSec(findLayers(),5000),inSec(findArrows(),4000),inSec(findTall(),4000)]);const init=t=>workers.forEach(w=>w.postMessage({init:1,cfg:{tiles:t,elev:CFG.elev,ov:CFG.ov,ba:CFG.ba,world:CFG.world,arrows:CFG.arrows,tall:CFG.tall,layers:CFG.layers,layersV:CFG.layersV,high:CFG.high,fine:CFG.fine,fineUrl:CFG.fineUrl,low:LOW,mem:LOW?MEM.lv+1:0,paint:PAINT,big:LOW?1.7e6:7e6,sat:Q.get('sat'),nosat:Q.has('nosat'),hu:HU},world,shapes,marks:markList}))
   if(!ready){init('');ready=true}
   for(let k=0;;k++)try{const r=await fetch(CFG.tilejson);if(!r.ok)throw r.status;const t=(await r.json()).tiles[0];await fo;init(t);if(CFG.ov==null)findOverture().then(()=>init(t));CFG.tiles=t;return}catch(e){if(k>0)$('#net').hidden=false;await new Promise(s=>setTimeout(s,3000))}}
 
@@ -355,14 +358,14 @@ function carve(n,D){const N=n.N,h=n.h,M=N+1,k=2**(n.z-14),K=k/4096*N,X0=n.x/k,Y0
         const i=Math.min(N-1,u|0),j=Math.min(N-1,v|0),a=u-i,b=v-j,p=j*M+i,T=a+b<1?[p,1-a-b,p+1,a,p+M,b]:[p+M+1,a+b-1,p+M,1-a,p+1,1-b],g=h[T[0]]*T[1]+h[T[2]]*T[3]+h[T[4]]*T[5]-H
         if(g>0){const f=g/(T[1]*T[1]+T[3]*T[3]+T[5]*T[5]);for(let r=0;r<6;r+=2)if(T[r+1]>0){if(!low.has(T[r]))low.set(T[r],h[T[r]]);h[T[r]]-=f*T[r+1]}}}}}
   if(!low.size)return false;const P=n.pos;for(const[p,h0]of low){const i=p%M,j=p/M|0,d=h[p]-h0,x=P[p*3]+n.cen[0],y=P[p*3+1]+n.cen[1],z=P[p*3+2]+n.cen[2],l=d/Math.hypot(x,y,z),mv=o=>{P[o*3]+=x*l;P[o*3+1]+=y*l;P[o*3+2]+=z*l};mv(p);if(!j)mv(M*M+i);if(j===N)mv(M*M+M+i);if(!i)mv(M*M+2*M+j);if(i===N)mv(M*M+3*M+j)}return true}
-const carveNew=d=>{if(d.decks?.length)for(const n of nodes.values())if(n.st===2&&n.z>=14&&n.x>>(n.z-14)===d.x&&n.y>>(n.z-14)===d.y&&carve(n,d.decks))n.mesh.geometry.attributes.position.needsUpdate=true}
+const carveNew=d=>{if(d.decks?.length)for(const n of nodes.values())if(n.st===2&&n.z>=14&&n.x>>(n.z-14)===d.x&&n.y>>(n.z-14)===d.y&&carve(n,d.decks)){n.mesh.geometry.attributes.position.needsUpdate=true;dropCuts(n)}}
 function makeNode(n,r){n.N=r.N;n.cen=r.cen;n.h=r.h;n.pos=r.pos;if(n.z>=14){const d=det.get((n.y>>(n.z-14))*16384+(n.x>>(n.z-14)));if(d?.decks?.length)carve(n,d.decks)}const ig=idxG(n.N);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(r.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(r.nor,4,true));g.setAttribute('hh',new THREE.BufferAttribute(r.hh,1));g.setAttribute('uv',ig.uv);g.setIndex(ig.i);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),r.rad)
   const t=new THREE.Texture(r.bm);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=aniso;t.needsUpdate=true;t.onUpdate=()=>{r.bm.close();t.onUpdate=null}
   n.wl=r.wl;n.sea=r.sea;if(r.fl){const s=Math.sqrt(r.fl.length/4),f=n.fl=new THREE.DataTexture(r.fl,s,s);f.minFilter=f.magFilter=THREE.LinearFilter;f.needsUpdate=true}n.mesh=new THREE.Mesh(g,terrainMat(t,n));n.mesh.visible=false;n.mesh.matrixAutoUpdate=true;n.cen=r.cen;n.h=r.h;n.labels=r.labels;n.st=2;if(n.z>=20)n.gp=r.pos;world3.add(n.mesh)}
 const free=(g,own)=>{for(const k of Object.keys(g.attributes))if(!own.includes(k))g.deleteAttribute(k);g.index=null;g.dispose()}
 // races show the world as a coloured country map: switching throws the painted ground away and paints it again
 const CM={on:false};function colourMap(on){on=on||false;if(CM.on===on)return;CM.on=on;inbox.length=0;for(const n of[...nodes.values()])dropNode(n);pieces=[];shown=[];for(const t of MP.tiles.values())t.bm?.close();MP.tiles.clear();MP.busy=0}
-const dropNode=n=>{if(n.cuts)for(const o of n.cuts.values()){world3.remove(o.mesh);free(o.mesh.geometry,['position','normal','hh'])}if(n.mesh){world3.remove(n.mesh);free(n.mesh.geometry,['position','normal','hh']);n.mesh.material.uniforms.map.value.dispose();n.fl?.dispose();n.mesh.material.dispose();n.grass?.material.dispose()}nodes.delete(n.key)}
+const dropNode=n=>{dropCuts(n);if(n.mesh){world3.remove(n.mesh);free(n.mesh.geometry,['position','normal','hh']);n.mesh.material.uniforms.map.value.dispose();n.fl?.dispose();n.mesh.material.dispose();n.grass?.material.dispose()}nodes.delete(n.key)}
 let sel={}
 const need=(key,n,z,x,y,pr)=>{if(!n)nodes.set(key,n={key,z,x,y,st:0,retry:0});n.used=tick;if(n.st===0&&n.retry<sel.now&&(z<5||CFG.tiles)){n.pr=pr;want.push(n)}}
 // anc = nearest loaded tile above this one. Where a tile is still missing, exactly that piece of anc is drawn instead.
@@ -377,8 +380,14 @@ function visit(z,x,y,anc){const n2=2**z,cx=sel.mx,cy=sel.my,x0=x/n2,x1=(x+1)/n2,
   if(anc)piece(anc,z,x,y)}
 const cutCache=new Map(),kmax=N=>Math.log2(N)%1?3:Math.min(4,Math.log2(N))
 function cut(N,k,i,j){const id=N*65536+k*4096+j*64+i;let b=cutCache.get(id);if(b)return b;const M=N+1,s=N>>k,a=[];for(let v=j*s;v<(j+1)*s;v++)for(let u=i*s;u<(i+1)*s;u++){const o=v*M+u;a.push(o,o+M,o+1,o+1,o+M,o+M+1)}cutCache.set(id,b=new THREE.BufferAttribute(new Uint16Array(a),1));return b}
+// A piece cut out of a coarser tile hangs beside finer ones where a road is cut into the land, and its edge may lie metres higher. So it gets an edge that reaches down, like a tile has
+function slab(n,k,i,j,z){const g=new THREE.BufferGeometry(),M=n.N+1,s=n.N>>k,W=s+1,A=n.mesh.geometry.attributes,src=[],c=n.cen,l=Math.hypot(...c),drop=C*Math.cos(camLL[0])/2**z*.02+3
+  for(let v=0;v<W;v++)for(let u=0;u<W;u++)src.push((j*s+v)*M+i*s+u);for(let e=0;e<4;e++)for(let q=0;q<W;q++)src.push(src[e===0?q:e===1?(W-1)*W+q:e===2?q*W:q*W+W-1])
+  for(const a in A){const f=A[a],m=f.itemSize,o=new f.array.constructor(src.length*m);src.forEach((v,q)=>{for(let e=0;e<m;e++)o[q*m+e]=f.array[v*m+e]});if(a==='position')for(let q=W*W;q<src.length;q++)for(let e=0;e<3;e++)o[q*3+e]-=c[e]/l*drop;g.setAttribute(a,new THREE.BufferAttribute(o,m,f.normalized))}
+  g.setIndex(idxG(s).i);return g}
+const dropCuts=n=>{for(const o of n.cuts?.values()||[]){world3.remove(o.mesh);free(o.mesh.geometry,o.own?['position','normal','hh','uv']:['position','normal','hh'])}n.cuts=null}
 function piece(n,z,x,y){const KMAX=kmax(n.N);let k=z-n.z;if(k>KMAX){const e=k-KMAX;k=KMAX;x>>=e;y>>=e}const m=2**k,i=x-n.x*m,j=y-n.y*m,id=k*4096+j*64+i;n.used=tick;n.cuts??=new Map();let o=n.cuts.get(id)
-  if(!o){const g=new THREE.BufferGeometry(),s=n.mesh.geometry;for(const a in s.attributes)g.setAttribute(a,s.attributes[a]);g.setIndex(cut(n.N,k,i,j));g.boundingSphere=s.boundingSphere;n.cuts.set(id,o={n,mesh:new THREE.Mesh(g,n.mesh.material),cen:n.cen,z:n.z});world3.add(o.mesh)}
+  if(!o){const own=n.z>=14,s=n.mesh.geometry,g=own?slab(n,k,i,j,n.z+k):new THREE.BufferGeometry();if(!own){for(const a in s.attributes)g.setAttribute(a,s.attributes[a]);g.setIndex(cut(n.N,k,i,j))}g.boundingSphere=s.boundingSphere;n.cuts.set(id,o={n,own,mesh:new THREE.Mesh(g,n.mesh.material),cen:n.cen,z:n.z});world3.add(o.mesh)}
   if(o.t!==tick){o.t=tick;o.mesh.visible=true;pieces.push(o)}}
 let pieces=[]
 // Pieces of ground in use can not be thrown away, so the limit alone does not hold. When too many are in use, all of them get a little coarser until they fit
@@ -429,11 +438,13 @@ function details(now){const h=camAlt-S.gnd,on=h<5200&&S.speed<1700&&CFG.tiles&&M
   detWant=w.length;for(const o of det.values())if(o.st===1)detWant++
   let fly=detWant-w.length;w.sort((a,b)=>a.d-b.d);for(const o of w)if(want.length>25&&fly>=Math.max(1,NW>>1))break;else if(run('detail',14,o.x,o.y,{maxTrees:G.trees,tall:isBird(),ov:1,low:LOW,calm:calmNow(),land:landOf(o)},r=>dinbox.push([o,r]),()=>{if(o.st===2)o.re=0;else o.st=0;o.retry=performance.now()+4000})){if(o.st===2)o.re=1;else o.st=1;o.tl=isBird();o.cl=calmNow();fly++}
   for(const[key,o]of det)if(o.st!==1&&!o.re&&(now-o.used>(on?1500:400)))dropDetail(key,o)}
+// height of a worked-out roof (src/roofs.js) above its eaves: it rises with the distance to the nearest sloped edge
+const slopeAt=(s,i,f,x,y)=>{let d=1e9,k=0;for(let r=s.so[i];r<s.so[i+1];r++){const a=s.rs[r],b=s.rs[r+1];for(let q=a,j=b-2;q<b;q+=2){const n=q+2<b?q+2:a;if(k>23||!(Math.floor(s.rf[f+6]/2**k)&1)){const ax=s.pt[q],ay=s.pt[q+1],dx=s.pt[n]-ax,dy=s.pt[n+1]-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);d=Math.min(d,Math.hypot(ax+dx*t-x,ay+dy*t-y))}k++}}const t=s.rf[f+4];return Math.min(s.rf[f+2],d<t?d*s.rf[f+3]:t*s.rf[f+3]+(d-t)*s.rf[f+5])}
 const pip=(pt,a,b,x,y)=>{let c=false;for(let i=a,j=b-2;i<b;j=i,i+=2){const yi=pt[i+1],yj=pt[j+1];if(yi>y!==yj>y&&x<(pt[j]-pt[i])*(y-yi)/(yj-yi)+pt[i])c=!c}return c}
 // everything solid under or around a point; cb(top,base,push out vector)
 function solidsAt(la,lo,cb){const n=16384,mx=mxOf(lo)*n,my=myOf(la)*n,d=det.get(Math.floor(my)*n+Math.floor(mx))
   if(d&&d.st===2){const s=d.sol,sc=s.span,x=(mx-Math.floor(mx)-.5)*sc,y=(.5-(my-Math.floor(my)))*sc,g=s.GR,c=clamp(Math.floor((y/sc+.5)*g),0,g-1)*g+clamp(Math.floor((x/sc+.5)*g),0,g-1)
-    for(let q=s.cs[c];q<s.cs[c+1];q++){const i=s.cl[q];let ins=false;for(let r=s.so[i];r<s.so[i+1];r++)if(pip(s.pt,s.rs[r],s.rs[r+1],x,y))ins=!ins;if(ins){const out=()=>edge(s.pt,s.rs[s.so[i]],s.rs[s.so[i+1]],x,y,s.rs,s.so[i],s.so[i+1]),f=i*8,k=s.rf[f];let t=s.t[i];if(k===1)t=s.rf[f+1]+s.rf[f+2]*Math.max(0,1-Math.abs((x-s.rf[f+4])*s.rf[f+6]+(y-s.rf[f+5])*s.rf[f+7])/s.rf[f+3]);else if(k===2){const o=out();t=s.rf[f+1]+s.rf[f+2]*Math.min(1,o?Math.hypot(...o)/s.rf[f+3]:1)}cb(t,s.b[i],out)}}}
+    for(let q=s.cs[c];q<s.cs[c+1];q++){const i=s.cl[q];let ins=false;for(let r=s.so[i];r<s.so[i+1];r++)if(pip(s.pt,s.rs[r],s.rs[r+1],x,y))ins=!ins;if(ins){const out=()=>edge(s.pt,s.rs[s.so[i]],s.rs[s.so[i+1]],x,y,s.rs,s.so[i],s.so[i+1]),f=i*8,k=s.rf[f];let t=s.t[i];if(k===1)t=s.rf[f+1]+s.rf[f+2]*Math.max(0,1-Math.abs((x-s.rf[f+4])*s.rf[f+6]+(y-s.rf[f+5])*s.rf[f+7])/s.rf[f+3]);else if(k===2){const o=out();t=s.rf[f+1]+s.rf[f+2]*Math.min(1,o?Math.hypot(...o)/s.rf[f+3]:1)}else if(k===3)t=s.rf[f+1]+slopeAt(s,i,f,x,y);cb(t,s.b[i],out)}}}
   for(const m of marks)if(m.solid&&m.near<900){const cl=Math.cos(m.lat*DEG),E=(lo-m.lon*DEG)*cl*R,N=(la-m.lat*DEG)*R;if(E*E+N*N>m.reach*m.reach)continue;const x=E*m.cx+N*m.sx,z=E*m.sz+N*m.cz
       for(const s of m.solid){if(!pip(s.f,0,s.f.length,x,z))continue;cb(m.base+s.t*m.vs,m.base+s.b*m.vs,()=>{const e=edge(s.f,0,s.f.length,x,z);return e&&[e[0]*m.cx+e[1]*m.sz,e[0]*m.sx+e[1]*m.cz]})}}}
 function edge(pt,a,b,x,y,rs,r0,r1){let best=1e9,o=null;const ring=(a,b)=>{for(let i=a,j=b-2;i<b;j=i,i+=2){const dx=pt[i]-pt[j],dy=pt[i+1]-pt[j+1],t=clamp(((x-pt[j])*dx+(y-pt[j+1])*dy)/(dx*dx+dy*dy||1),0,1),ex=pt[j]+dx*t-x,ey=pt[j+1]+dy*t-y,d=ex*ex+ey*ey;if(d<best){best=d;o=[ex,ey]}}}
@@ -505,7 +516,7 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)&&mode!=='menu')e.preventDefault();if(e.repeat)return;K[e.code]=1
   if(mode==='menu'){if(e.code==='Escape'){if(PANELS.some(q=>!$(q).hidden))closePanels();else if(document.body.dataset.page==='hub')home()}return}if(mode==='quiz'){if(/^Digit[1-4]$/.test(e.code))$('#qO').children[+e.code[5]-1]?.click();if(e.code==='Enter'&&!$('#qA').hidden)PL.qNext();return}
   if((e.code==='KeyE'||e.code==='Enter')&&mode==='fly'){if(DR.on){DR.leave();return}if(DR.near||e.code==='KeyE'){e.preventDefault();startCar();return}}
-  if(e.code==='KeyI'&&DS.show){DS.aim?DS.openCard(DS.aim.q):0;return}if(e.code==='Escape'&&DS.open){DS.close();return}
+  if(e.code==='KeyI'&&!TOUCH&&lookBase()){document.pointerLockElement?document.exitPointerLock():steer();return}if(e.code==='Escape'&&DS.open){DS.close();return}
   if(DR.on&&(e.code==='KeyC'||e.code==='KeyB')){DR.sit();return}if(DR.on&&e.code==='KeyR'){DR.repair();return}
   if(DR.on&&!/^(KeyM|KeyT|KeyY|KeyH|Tab|Escape)$/.test(e.code))return
   if(e.code==='Space')In.jump=true
@@ -515,12 +526,13 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(e.code==='Enter'){if(mode==='seek')PL.guess();else if(mode==='show')PL.goSeek();else if(mode==='score')PL.next()}
   if(e.code==='Escape'&&!document.pointerLockElement){bigMap(false);closePanels()}})
 addEventListener('keyup',e=>{K[e.code]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0;In.up=0})
-const cv=$('#c');const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show'||mode==='quiz')return;LK.x+=dx*k;LK.y+=dy*k} // the view glides after the hand
+const cv=$('#c'),steer=()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){}};const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show'||mode==='quiz')return;LK.x+=dx*k;LK.y+=dy*k} // the view glides after the hand
 function glide(dt){if(!LK.x&&!LK.y)return;const q=1-Math.exp(-dt*24),x=LK.x*q,y=LK.y*q;LK.x-=x;LK.y-=y;if(Math.abs(LK.x)+Math.abs(LK.y)<1e-5)LK.x=LK.y=0;if(DR.on){DR.drag(-x,y);return}S.f=norm(rot(S.f,S.p,-x));S.pitch=clamp(S.pitch-y,-1.5,1.45);S.turn=(S.turn||0)+x}
 cv.addEventListener('pointerdown',e=>{if(mode==='menu')return;
   if(TOUCH&&DR.on&&e.clientY>VH*.42){if(sticks['#stR'].down(e,true)){const q=$('#stR'),b=q.getBoundingClientRect();q.style.translate=`${e.clientX-b.left-b.width/2}px ${e.clientY-b.top-b.height/2}px`;e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
   else if(TOUCH&&(mode==='fly'||mode==='seek')&&e.clientY>VH*(VW<VH?.6:.35)){const m=VW<VH?.46:.34,q=e.clientX<VW*m?'#stL':e.clientX>VW*(1-m)?'#stR':null;if(q&&sticks[q].down(e,true)){e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
-  $('#search').blur();closePanels();if(e.pointerType==='mouse'){if(e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek'))try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){};}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),m:0};cv.setPointerCapture(e.pointerId)}})
+  if(document.pointerLockElement===cv){if(e.button===0&&mode==='fly'&&realm==='world'&&!RC.on)document.exitPointerLock();return} // one click frees the mouse and brings the clues, the next one flies on
+  $('#search').blur();closePanels();if(e.pointerType==='mouse'&&e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek')){DS.close();steer()}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),m:0};try{cv.setPointerCapture(e.pointerId)}catch(_){}}}) // a caught mouse has no pointer to hold
 cv.addEventListener('pointermove',e=>{for(const q in sticks)if(sticks[q].is(e)){sticks[q].mv(e);return}
   if(!TOUCH&&document.pointerLockElement!==cv&&!drag&&Math.hypot(e.movementX,e.movementY)>2)wake(1800);if(document.pointerLockElement===cv){look(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0021);return}if(drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,TOUCH?.0052:.0036);drag.m+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}})
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{for(const q in sticks)sticks[q].up(e);if(drag?.id===e.pointerId){if(TOUCH&&drag.m<12&&performance.now()-drag.t<400)wake(3000);drag=null}}) // a tap wakes the buttons, looking around does not
@@ -534,7 +546,8 @@ joystick('#stL',(x,y)=>{In.yaw=x;In.up=y;if(Math.hypot(x,y)>.3)stickUsed('L');if
 // in flight only the menu buttons fade away, the controls and the map stay
 let zenAt=0,awake=0;const wake=ms=>{awake=Math.max(awake,performance.now()+ms)}
 function zen(now){const fly=(mode==='fly'||mode==='seek')&&(!S.ground||DR.on)&&S.speed>7&&PANELS.every(q=>$(q).hidden);if(!fly)zenAt=now;document.body.classList.toggle('zen',fly&&now-zenAt>1300&&now>awake)}
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)wake(3500)})
+// the mouse is free: let go of every key, come to a stop and show what is here
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){drag=null;S.brake=false;cue.t=performance.now();cue.n++;return}wake(3500);if(!TOUCH&&lookBase()){for(const k in K)K[k]=0;S.brake=true;DS.soon()}})
 /* the speed lever: four steps, it stays where you leave it and sets the top speed. The small text above it says how fast that is */
 const THR=$('#thr'),setGear=g=>{S.gear=clamp(Math.round(g)||0,0,3);lever()}
 function lever(){const v=stepV(),k=v*3.6,p=10**Math.max(0,Math.floor(Math.log10(k))-1),t=fmtSpeed(S.gear===3?v:Math.round(k/p)*p/3.6);if(lever.g!==S.gear){lever.g=S.gear;THR.style.setProperty('--u',S.gear/3);THR.setAttribute('aria-valuenow',S.gear+1)}if(lever.t!==t){lever.t=t;THR.lastElementChild.textContent=t;THR.setAttribute('aria-valuetext',t)}}
@@ -602,8 +615,8 @@ function step1(dt){
     let tv=(TOUCH||fast)&&mode!=='menu'?add(mul(S.f,(fy<0&&!TOUCH?fy*.4:fy)*gear),right,sx*gear*.8):mul(add(mul(S.f,cp),up,sp),(fy<0?fy*.4:fy)*gear);tv=add(tv,up,upi*(fast?clamp(h*.9,40,6e4):Math.max(S.gear?bd?5:9:3,gear*(TOUCH?.6:.45))));
     // carve: the direction follows quickly, the speed builds up, so turns feel like riding the air
     if(boost&&!S.wasBoost){S.kick=1;gust(1)}S.wasBoost=boost
-    const cur=len(S.v),tar=len(tv),halt=3.2*smooth(3e3,3e4,cur);if(tar>.5&&cur>4&&dot(S.v,tv)/cur/tar>-.2){const m=tar>cur&&tar>3e3?Math.max(cur,30)*(tar/Math.max(cur,30))**(1-Math.exp(-dt*1.8)):cur+(tar-cur)*(1-Math.exp(-dt*(tar>cur?boost?2.6:1.9:1.35+halt))),d=norm(add(mul(S.v,1/cur),add(mul(tv,1/tar),mul(S.v,1/cur),-1),1-Math.exp(-dt*5.2)));S.v=mul(d,m)}
-    else S.v=add(S.v,add(tv,S.v,-1),Math.min(1-Math.exp(-dt*((tar>.5?2.4:1.5)+halt)),cur<60&&tar>3e3?400*dt/tar:1))}
+    const cur=len(S.v),tar=len(tv);if(tar>.5)S.brake=false;const halt=3.2*smooth(3e3,3e4,cur);if(tar>.5&&cur>4&&dot(S.v,tv)/cur/tar>-.2){const m=tar>cur&&tar>3e3?Math.max(cur,30)*(tar/Math.max(cur,30))**(1-Math.exp(-dt*1.8)):cur+(tar-cur)*(1-Math.exp(-dt*(tar>cur?boost?2.6:1.9:1.35+halt))),d=norm(add(mul(S.v,1/cur),add(mul(tv,1/tar),mul(S.v,1/cur),-1),1-Math.exp(-dt*5.2)));S.v=mul(d,m)}
+    else S.v=add(S.v,add(tv,S.v,-1),Math.min(1-Math.exp(-dt*((tar>.5?2.4:S.brake?4:1.5)+halt)),cur<60&&tar>3e3?400*dt/tar:1))}
   In.jump=false
   // move in small bites so walls work
   vh=S.fall||S.ground?S.vu:dot(S.v,up);let hv=add(S.v,up,-dot(S.v,up)),hs=len(hv);const bH=isBird()?.42:1.7,stp=isBird()?.35:1.3,gap=inView()?.5:.35,solid=hs<420&&S.alt-S.gnd<900,n=solid?clamp(Math.ceil(hs*dt/1.2),1,14):1
@@ -669,7 +682,7 @@ function camera(dt){let look,upv,pos
 const life=makeLife({U,FOG,TOON,LOW});scene.add(life.drops,life.bolt,life.birds)
 const SKY=makeSky({noFlash:CALM,onLive:ok=>toast(ok?_L(`${WNAMES[SKY.live]} there now, ${Math.round(SKY.temp)} °C`,`Most ott: ${_t(WNAMES[SKY.live]).toLowerCase()}, ${Math.round(SKY.temp)} °C`):_L('No live weather right now, so the sun shines','Most nincs élő időjárás, ezért süt a nap')),onBolt:d=>{const a=Math.random()*6.28,B=basisOf(...camLL),f=norm(add(camLook,B.u,-dot(camLook,B.u))),q=rot(f,B.u,(Math.random()-.5)*1.5);life.strike(q,B.u,cross(q,B.u),d,S.gnd-camAlt);thunder(d)}})
 const LEFT=new Set('United Kingdom,Ireland,Malta,Cyprus,Australia,New Zealand,Japan,India,Pakistan,Bangladesh,Sri Lanka,Nepal,Bhutan,Thailand,Malaysia,Singapore,Indonesia,Brunei,Hong Kong,Macao,South Africa,Namibia,Botswana,Zimbabwe,Zambia,Malawi,Mozambique,Tanzania,Kenya,Uganda,Lesotho,Eswatini,eSwatini,Mauritius,Seychelles,Jamaica,Bahamas,The Bahamas,Barbados,Trinidad and Tobago,Guyana,Suriname,Papua New Guinea,Fiji,Solomon Islands,Samoa,Tonga,East Timor,Timor-Leste'.split(','))
-const DR=makeDrive({wild:()=>WILD.root.visible?WILD.meshes:[],left:(la,lo)=>LEFT.has(countryAt(la/DEG,lo/DEG)),real:()=>isReal(),S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,groundAt,solidsAt,geo,moveBy,det,marks,TOUCH,CALM,inSolid,SKY,cam,eye:()=>camPos,skip:()=>frame.skip,toast:(t,m)=>toast(t,m),ready:()=>!!CFG.tiles,light:()=>weak(),mode:()=>mode,busy:()=>detWant>0,dragging:()=>!!drag,tall:()=>VW<VH,audio:()=>au,noise:()=>wind.src,sound:()=>sound,onEnter(){setAim(null);closePanels();carBtn()},onLeave(){In.fx=In.fy=0;carBtn()}})
+const DR=makeDrive({map:$('#map'),wild:()=>WILD.root.visible?WILD.meshes:[],left:(la,lo)=>LEFT.has(countryAt(la/DEG,lo/DEG)),real:()=>isReal(),S,U,ren,scene,LOW,FOG,CSH,TREES,buildMat,run,groundAt,solidsAt,geo,moveBy,det,marks,TOUCH,CALM,inSolid,SKY,cam,eye:()=>camPos,skip:()=>frame.skip,toast:(t,m)=>toast(t,m),ready:()=>!!CFG.tiles,light:()=>weak(),mode:()=>mode,busy:()=>detWant>0,dragging:()=>!!drag,tall:()=>VW<VH,audio:()=>au,noise:()=>wind.src,sound:()=>sound,onEnter(){setAim(null);closePanels();carBtn()},onLeave(){In.fx=In.fy=0;carBtn()}})
 const WILD=makeWild({U,FOG,CSH,LOW,S,ren,groundAt,ground:(e,n)=>FLW.ground(e,n),open:()=>FLW.open(),roadAt:(la,lo)=>DR.roadAt(la,lo),heading:()=>DS_head(),near:()=>camAlt-S.gnd<300});scene.add(WILD.root)
 const lit=i=>Math.min(1,U.uAmb.value.getComponent(i)+U.uKey.value.getComponent(i)*.3);let lastDt=.016
 function skyTick(dt,c,B,up){lastDt=dt;const inn=hall&&hall.mesh&&insideHall(hall),W3=(o,a)=>o.value.set(a[0],a[1],a[2]),w3=a=>add(add(mul(B.e,a[0]),B.n,a[1]),B.u,a[2]),sp=smooth(18000,90000,camAlt)
@@ -695,12 +708,12 @@ function place(now,dt){const c=camPos,up=norm(c),B=basisOf(...camLL),rel=(o,q)=>
   U.uUp.value.copy(V3(up));skyTick(dt,c,B,up);U.uT.value=now/1000;U.uSnow.value=CM.on?1e7:Math.max(150,5000*(1-Math.pow(Math.abs(camLL[0])/DEG/72,1.6)))
   const sp=smooth(18000,170000,camAlt);U.uSpace.value=sp;U.uDip.value=Math.acos(R/(R+Math.max(0,camAlt)));U.uFogV.value=((LOW?20000:27000)+camAlt*11)*SKY.vis*(1-.5*RU.uReal.value*(1-smooth(300,5000,camAlt-S.gnd)))
   core.material.color.setRGB(.11*lit(0),.706*lit(1),.96*lit(2));caps[0].material.color.setRGB(.94*lit(0),.975*lit(1),lit(2));caps[1].material.color.copy(caps[0].material.color)
-  budget=1;const gOn=life.GU.uG.value>.02&&camAlt-S.gnd<60&&RU.uReal.value<=.5;for(const n of shown){rel(n.mesh,n.cen);n.mesh.sk=n.mesh.position.length();if(n.z>=20&&n.N===4){const g=gOn&&n.mesh.sk-n.mesh.geometry.boundingSphere.radius<life.GU.uR.value;if(g&&!n.grass)n.grass=life.grass(n,n.gp);if(n.grass)n.grass.visible=g}}for(const o of pieces){rel(o.mesh,o.cen);o.mesh.sk=o.mesh.position.length()}
+  budget=1;const gOn=life.GU.uG.value>.02&&camAlt-S.gnd<60&&RU.uReal.value<=.5;for(const n of shown){rel(n.mesh,n.cen);n.mesh.sk=n.mesh.position.length();if(n.z>=20){const g=gOn&&n.mesh.sk-n.mesh.geometry.boundingSphere.radius<life.GU.uR.value;if(g&&!n.grass)n.grass=life.grass(n,n.gp);if(n.grass)n.grass.visible=g}}for(const o of pieces){rel(o.mesh,o.cen);o.mesh.sk=o.mesh.position.length()}
   const RT=RU.uReal.value>.5&&DR.far;for(const d of det.values())if(d.st===2){const t=Math.max(0,now-d.t0)/900;d.grow.value=t>=1?1:1-Math.pow(1-t,3)*Math.cos(t*7);const di=len(add(d.cen,c,-1));for(const o of d.obj){rel(o,d.cen);if(o.life){o.visible=di<o.life&&d.grow.value===1&&(!o.isLamp||SKY.nite>.03);continue}if(o.isTree)o.sk=di;else if(o.mid){o.sk=len(add(add(d.cen,o.mid),c,-1))-o.rad;if(o.small)o.visible=o.sk<G.small*QL.det*(RU.uReal.value>.5?1:LKS.small)}if(o.isTree){o.visible=di<(LOW?2400:4400);const bs=o.geometry.boundingSphere,f=RT?2:o.position.distanceTo(VSC.copy(bs.center).negate())-bs.radius>(LOW?250:400);if(o.far1!==f)if(f===2)leafy(o,d,o.nearIx);else{if(o.tm)o.material=o.tm;o.far1=f;const b=(f?TREES_FAR:TREES)[o.nearIx],g=o.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const near=di<(LOW?1050:1750)&&o.total>250;if(near&&!o.bl&&budget>0){budget--;blocks(d,o)}if(o.bl&&di>2300)dropBlocks(o)
       if(o.bl){o.visible=false;for(const m of o.bl){rel(m,d.cen);const q=m.sk=len(add(add(d.cen,m.mid),c,-1)),fl=RT?2:q>(LOW?170:250);if(m.far1!==fl)if(fl===2)leafy(m,d,o.nearIx);else{if(m.tm)m.material=m.tm;m.far1=fl;const b=(fl?TREES_FAR:TREES)[o.nearIx],g=m.geometry;g.index=b.index;for(const s of['position','normal','part'])g.setAttribute(s,b.attributes[s])}const k=RT?Math.max(.7,treeQ):treeQ*(1-.5*smooth(330,700,q)-.3*smooth(700,1300,q));m.geometry.instanceCount=Math.ceil(m.total*k);m.material.uniforms.fat.value=1+.75*(1-Math.min(1,k))}}
       else if(RT)o.geometry.instanceCount=o.total;else{const n=Math.min(o.total,G.far)*treeQ*(1-.3*smooth(1500,3000,di));o.geometry.instanceCount=Math.ceil(n);o.material.uniforms.fat.value=1+.95*(1-Math.min(1,n/o.total))}}}}
   for(const m of marks)if(m.mesh&&m.cen){const t=(now-m.t0)/900;m.grow.value=t>=1?1:1-Math.pow(1-t,3);const vs=isBird()&&!m.ends&&!m.arena?1+.42*smooth(24,110,m.hgt):1;m.vs+=(vs-m.vs)*(1-Math.exp(-dt*3));if(Math.abs(vs-m.vs)<.002)m.vs=vs;m.mesh.matrix.copy(m.rot).scale(VSC.set(1,m.vs,1)).setPosition(m.cen[0]-c[0],m.cen[1]-c[1],m.cen[2]-c[2]);m.mesh.matrixWorldNeedsUpdate=true}
-  if(FLW){const q=U.uSea.value;FLW.step(now,c,shown.map(n=>n.mesh).concat(pieces.map(o=>o.mesh)),RU.uReal.value>.5&&mode==='fly'&&camAlt-S.gnd<90&&S.speed<75&&QL.det>.45,DR.on,Math.max(0,1-.75*q.x-q.z),Math.max(.45,treeQ),q.z,RICH>1)
+  if(FLW){const q=U.uSea.value;FLW.step(now,c,shown.map(n=>n.mesh).concat(pieces.map(o=>o.mesh)),RU.uReal.value>.5&&mode==='fly'&&camAlt-S.gnd<90&&S.speed<75&&QL.det>.45,DR.on&&DR.F,Math.max(0,1-.75*q.x-q.z),Math.max(.45,treeQ),q.z,RICH>1)
     {const h=camAlt-S.gnd;WILD.step(now,dt||.016,c,basisOf(S.lat,S.lon),FLW.mesh.visible&&h<90,DR.on?1.25:h<12?S.speed>12?1.5:1:h<40&&S.speed>6?1.3:0)}}
   FL.place(c);DR.place(now,dt,c,basisOf(S.lat,S.lon));
   const ca=1-smooth(14000,30000,camAlt);clouds.visible=ca>0;let puffy=0
@@ -954,12 +967,15 @@ $('#bNear').onclick=()=>{closePanels();if(DR.on)DR.rescue();else startCar()}
 /* ===== stop and look around ===== */
 const tone2=(l,v=.09)=>{if(!au||!sound)return;l.forEach(([f,at])=>{const t=au.currentTime+at,o=au.createOscillator(),g=au.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.8,t+.03);g.gain.setTargetAtTime(0,t+.03,.11);o.connect(g).connect(au.out);o.start(t);o.stop(t+.8)})}
 const PH=makePhotos({S,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),stand:(la,lo,az)=>{if(DR.on)DR.leave(1);DS.close();const B=basisOf(S.lat,S.lon),h=az??Math.atan2(dot(S.f,B.e),dot(S.f,B.n))/DEG;S.auto=null;const put=()=>{setPlace(la,lo,(groundAt(la*DEG,lo*DEG)||S.gnd)+1.7,h);S.pitch=.04;S.ground=true};put();setTimeout(()=>{if(Math.abs(S.lat-la*DEG)<1e-6&&Math.abs(S.lon-lo*DEG)<1e-6&&S.speed<1)put()},1800)}})
-const DS=makeDiscover({animals:()=>WILD.near(DS_head()),flowers:()=>FLW.near(DS_head()),falls:FL.list,goFall:n=>{const f=FL.list.find(q=>q.name===n);f&&goFall(f);return!!f},S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,locked:()=>!!document.pointerLockElement,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
+const DS=makeDiscover({animals:()=>WILD.near(DS_head()),flowers:()=>FLW.near(DS_head()),falls:FL.list,goFall:n=>{const f=FL.list.find(q=>q.name===n);f&&goFall(f);return!!f},S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,marks:markInfo,spots:()=>countrySpots(countries,countryAt),unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
   project:(la,lo,h)=>{const d=add(mul(dirOf(la,lo),R+h),camPos,-1);if(dot(d,camLook)<=0||camAlt>8000&&len(d)>Math.sqrt(2*R*camAlt)*.97)return null;const v=V3(d).project(cam);return{x:(v.x+1)/2*VW,y:(1-v.y)/2*VH}}})
 const DS_head=()=>{const B=basisOf(S.lat,S.lon),f=DR.on?DR.F||S.f:S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))}
-const lookFree=()=>mode==='fly'&&!RC.on&&!S.auto&&!MP.big&&ready&&PANELS.every(q=>$(q).hidden)&&realm==='world'
+const lookBase=()=>mode==='fly'&&!RC.on&&!S.auto&&!MP.big&&ready&&PANELS.every(q=>$(q).hidden)&&realm==='world'
+const lookFree=()=>lookBase()&&(TOUCH||!document.pointerLockElement) // on a computer a free mouse means clues, a caught one means flying
+// the small line that says what a click does now
+function cue(now){const e=$('#cue'),held=!!document.pointerLockElement;if(!held||S.speed>3)cue.s=now;const t=TOUCH||!lookBase()||DS.open||PH.on?0:held?now-cue.s>1200||cue.n<4&&now-cue.t<6000?1:0:DS.show?2:0;if(cue.v===t)return;cue.v=t;e.hidden=!t;if(t)e.textContent=t===1?_L('Click: what is here?','Kattints: mi van itt?'):DR.on?_L('Click a clue, or click the view to drive on','Kattints egy jelre, vagy a tájra, és vezetsz tovább'):_L('Click a clue, or click the view to fly on','Kattints egy jelre, vagy a tájra, és repülsz tovább')}
+cue.n=cue.t=cue.s=cue.v=0
 $('#bFinds').onclick=()=>{openPanel('#finds');DS.album()};$('#fClose').onclick=()=>closePanels();$('#bAsk').onclick=e=>{const on=document.body.classList.toggle('ask');e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.blur();if(!on)PH.close()};$('#bReal').onclick=()=>DS.unlock?.()
-cv.addEventListener('pointerdown',()=>{if(document.pointerLockElement&&DS.aim)DS.openCard(DS.aim.q)})
 
 /* ===== the games ===== */
 const UN=makeUnlock({speed:()=>S.speed,$,toast,MP,countries,countryAt,PL:()=>PL,lv:()=>PL.lv,realm:()=>realm,mode:()=>mode,begin,wipe,closeAll:()=>{bigMap(false);closePanels()},closePanels,bigMap,goTo,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),pos:()=>[S.lat/DEG,S.lon/DEG],high:()=>S.alt-S.gnd,auto:()=>!!S.auto,driving:()=>DR.on,carAt:()=>({p:S.p,f:DR.F||S.f,alt:S.alt}),carBack:g=>{S.p=g.p;S.f=DR.F=mul(g.f,-1);[S.lat,S.lon]=geo(S.p);S.alt=g.alt;Object.assign(DR,{v:0,vy:0,beta:0,cam:null,blend:1})},finds:()=>Object.keys(DS.finds()).length,home:()=>home()})
@@ -987,7 +1003,7 @@ ren.autoClear=false
 // the night extras: 2 glow and mirror, 1 glow only, 0 none. Slow devices step down by themselves
 let NQ=2;const night=makeNight(ren,U,LOW)
 let comicK=0;const COMIC=makeComic(ren,LOW)
-function draw(){const u0=U.uUp.value;MIR.draw(camPos,[u0.x,u0.y,u0.z],camAlt,Math.max(0,camAlt-S.gnd),mode!=='show'&&(LKS.mirror||isReal())&&SKY.nite<(LOW?.5:2)&&AD.l<3&&U.uCov.value<.5&&!CM.on&&!(DR.on&&U.uWet.value>.15),Math.min(.05,lastDt));ren.clear();ren.render(scene,cam);DR.post();comicK+=((realm==='world'&&mode==='fly'&&!CM.on&&UN.locked?1-smooth(14000,28000,camAlt):0)-comicK)*(1-.88**(lastDt*60));COMIC(comicK);if(mode==='show'){night.off();return}
+function draw(){const u0=U.uUp.value;MIR.draw(camPos,[u0.x,u0.y,u0.z],camAlt,Math.max(0,camAlt-S.gnd),mode!=='show'&&(LKS.mirror||isReal())&&SKY.nite<(LOW?.5:2)&&AD.l<3&&U.uCov.value<.5&&!CM.on&&!(DR.on&&U.uWet.value>.15),Math.min(.05,lastDt));DR.pre();ren.clear();ren.render(scene,cam);DR.post();comicK+=((realm==='world'&&mode==='fly'&&!CM.on&&UN.locked?1-smooth(14000,28000,camAlt):0)-comicK)*(1-.88**(lastDt*60));COMIC(comicK);if(mode==='show'){night.off();return}
   const nk=SKY.nite*(1-smooth(20000,45000,camAlt)),wm2=DR.on?smooth(.15,.6,U.uWet.value):0,ng=NQ>0&&(nk>.06||wm2>.05);if(ng)night.grab(cam,NQ>1?Math.max(nk,wm2):0);else if(night.ready())night.off();drawFront();if(ng)night.lay(nk*.72)}
 function drawFront(){
   if(cam.near>.9||inView()){const n=cam.near,f=cam.far;cam.near=inView()?.12:.6;cam.far=400;cam.updateProjectionMatrix();ren.clearDepth();ren.render(front,cam);cam.near=n;cam.far=f;cam.updateProjectionMatrix()}else ren.render(front,cam)}
@@ -1006,7 +1022,7 @@ export function frame(now,fixed){const real=(now-last)/1000,raw=clamp(real,.001,
   heal();step(dt);S.gnd=groundAt(S.lat,S.lon);if(mode==='show'){[S.lat,S.lon]=geo(S.p)}camera(dt)
   turns(now);MIR.pick(shown,camPos,camLook,U.uUp.value,Math.max(0,camAlt-S.gnd),now);if(now-RK.at>420){RK.at=now;rinkScan(now)}
   place(now,dt);aimDraw(now);rinkDraw();hallTick(now);if(!frame.skip)draw()
-  DS.tick(now,dt,lookFree());if(on(2,1))labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(mapN++%2)mapInfo()}aimCard()}
+  DS.tick(now,dt,lookFree());if(on(2,1))labels();if(now-tHud>120){tHud=now;hud();cue(now);DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(mapN++%2)mapInfo()}aimCard()}
   if(!fixed){if(away||real>2||real<0){away=false;acc=fr=work=0;PACE.rest()}else{acc+=real;fr++;work+=performance.now()-t;if(acc>1.2){const f=fr/acc,w=work/fr;acc=fr=work=0;PACE.tick(f,w);S.fps=f}}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);if(!PACE.skip(n))frame(n)} // ask for the next frame first: one error must never stop the game
 // ?unlocked: for testing, the whole world is open as long as this page is. Badges and saved progress stay as they are

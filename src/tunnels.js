@@ -86,6 +86,14 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
     const by=flood(TA,C.p.map(n=>[n,0]),40);const add=[];for(const[n,e]of by.D){const p=PT.get(by.by.get(n)),T=Math.min(30,.5*(C.len?.get(n)??60));add.push([n,(p.z1-Z.get(p.n))*(1-ss(0,T,e))])}for(const[n,v]of add)Z.set(n,Z.get(n)+v)}
   // 3. how far the roads outside go down
   const SK=new Map();for(const p of PT.values()){if(!p.on)continue;const B=p.bar.length?flood(LA,p.bar,1e9).D:null;for(const[n,e]of p.D){const d=g(n)-(p.zP+SLOPE*e);let v=e?soft(d)*(1-ss(REACH*.6,REACH,e)):g(n)+p.up-p.z1;if(B)v=Math.min(v,.12*(B.get(n)??1e9));if(v>(SK.get(n)||.03))SK.set(n,v)}}
+  for(const p of PT.values())if((byEnd.get(p.n)||[]).some(l=>l.c==='motorway')&&X[p.n]>=0&&X[p.n]<=4096&&Y[p.n]>=0&&Y[p.n]<=4096){
+    const path=[]
+    for(const [m,d] of p.D){
+      const roads=byEnd.get(m)||[],l=roads.find(l=>l.k===2)||roads[0]
+      path.push([m,X[m],Y[m],d,g(m),l?await raised(m,l):0,hasBr.has(m),LA.get(m)?.length,SK.get(m)||0])
+    }
+    console.log("PORTAL path "+JSON.stringify(path.map(a=>a.map(v=>typeof v==='number'?+v.toFixed(3):v))))
+  }
   // two roadways side by side share one height, except right at their ends
   const T0=L.filter(l=>l.k===1&&Z.has(l.n[0])&&l.x1>-400&&l.x0<U+400&&l.y1>-400&&l.y0<U+400),at=(l,i,t)=>{const a=Z.get(l.n[i-1]),b=Z.get(l.n[i]);return a+(b-a)*t}
   for(const l of T0){l.z=l.n.map(n=>Z.get(n));l.mate=T0.filter(o=>o!==l&&o.x1>l.x0-60&&o.x0<l.x1+60&&o.y1>l.y0-60&&o.y0<l.y1+60)}

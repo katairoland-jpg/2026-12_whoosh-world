@@ -78,6 +78,11 @@ async function drive(x,o){
  const say=t=>fail(o.name+': '+t)
  await sky(p,o.time,o.weather)
  await p.evaluate(([at,up])=>{W.setPlace(at[0],at[1],60,at[2]);window.tick(2);W.setPlace(at[0],at[1],W.S.gnd+up,at[2])},[o.at,o.up||12])
+ if(o.name==='yerba-buena'){
+   await p.waitForTimeout(12000)
+   for(let i=0;i<6;i++){await p.evaluate(()=>window.tick(2));await p.waitForTimeout(500)}
+   throw Error('Geometry capture only, no driving verdict')
+ }
  await settle(p,row)
  await p.evaluate(([at,up])=>{W.setPlace(at[0],at[1],W.S.gnd+up,at[2]);window.tick(4);W.DR.start()},[o.at,o.up||12])
  for(let i=0;i<300&&!await p.evaluate(()=>{window.tick(3);return W.DR.on});i++)await p.waitForTimeout(60)

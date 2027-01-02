@@ -404,9 +404,14 @@ function stream(now){
   SAT.step(shown,pieces,isReal());document.body.classList.toggle('real',isReal());if(PH.on){mode==='fly'?PH.tick():PH.close()}want.sort((a,b)=>a.pr-b.pr)
   for(const n of want){if(run('node',n.z,n.x,n.y,{N:Nz(n.z),S:G.S,pol:CM.on},r=>{if(nodes.get(n.key)===n)inbox.push([n,r])},()=>{n.st=0;n.retry=performance.now()+4000}))n.st=1}
   if(nodes.size>G.nodes){const a=[...nodes.values()].filter(n=>n.st!==1&&n.used<tick-12&&n.z>2).sort((a,b)=>a.used-b.used);for(let i=0;i<Math.min(a.length,nodes.size-G.nodes,40);i++)dropNode(a[i])}}
-function groundAt(la,lo){const mx=((mxOf(lo)%1)+1)%1,my=myOf(la);for(let z=G.zmax;z>=0;z--){const n2=2**z,x=Math.floor(mx*n2),y=Math.floor(my*n2),n=nodes.get(keyOf(z,x,y));if(!n||n.st!==2)continue
-    const N=n.N,u=clamp((mx*n2-x)*N,0,N-.001),v=clamp((my*n2-y)*N,0,N-.001),i=u|0,j=v|0,a=u-i,b=v-j,h=n.h,o=j*(N+1)+i;n.used=tick;groundAt.z=z
-    return a+b<1?h[o]+(h[o+1]-h[o])*a+(h[o+N+1]-h[o])*b:h[o+N+2]+(h[o+N+1]-h[o+N+2])*(1-a)+(h[o+1]-h[o+N+2])*(1-b)}groundAt.z=-1;return 0}
+// Height of the ground at a place: of the land you see there, or the car sinks into the bank of a road (src/level.js cuts it metres deep, and a coarser or finer tile has it elsewhere).
+// A finer tile may be loaded and not drawn. It only counts where no land is drawn. Over each other lie only a few pieces of coarse tiles: there the highest one is seen
+function groundAt(la,lo){const mx=((mxOf(lo)%1)+1)%1,my=myOf(la);let seen=false,best=0,bn=null;for(let z=21;z>=0;z--){const n2=2**z,x=Math.floor(mx*n2),y=Math.floor(my*n2),n=nodes.get(keyOf(z,x,y));if(!n||n.st!==2)continue
+    const N=n.N,u=clamp((mx*n2-x)*N,0,N-.001),v=clamp((my*n2-y)*N,0,N-.001),i=u|0,j=v|0,on=n.mesh.visible||!!n.cuts&&cutOn(n,i,j);if(bn&&!on)continue
+    const a=u-i,b=v-j,h=n.h,o=j*(N+1)+i,g=a+b<1?h[o]+(h[o+1]-h[o])*a+(h[o+N+1]-h[o])*b:h[o+N+2]+(h[o+N+1]-h[o+N+2])*(1-a)+(h[o+1]-h[o+N+2])*(1-b)
+    if(!bn||on&&(!seen||g>best)){bn=n;best=g}if(on){seen=true;if(!pieces.length)break}}
+  groundAt.z=bn?bn.z:-1;if(bn)bn.used=tick;return best}
+const cutOn=(n,i,j)=>{for(const[id,o]of n.cuts)if(o.mesh.visible){const s=n.N>>(id>>12);if((i/s|0)===(id&63)&&(j/s|0)===(id>>6&63))return true}return false}
 
 /* ===== 3D detail tiles ===== */
 const det=new Map()

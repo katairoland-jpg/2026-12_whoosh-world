@@ -1,5 +1,6 @@
 import {climate,mix,ss,vn} from './climate.js'
 import {planSpans} from './spans.js'
+import {levelRoads} from './level.js'
 import {shoreOf,waterLine,BANK} from './shore.js'
 import {VectorTile} from '@mapbox/vector-tile'
 import {PbfReader} from 'pbf'
@@ -22,7 +23,7 @@ class LRU{constructor(n){this.n=n;this.m=new Map()}
     if(this.m.size>this.n)this.m.delete(this.m.keys().next().value);return v}}
 const vts=new LRU(14),elevs=new LRU(14)
 // how much each phone may keep, by its memory step (src/memory.js)
-const keepLess=m=>{const a=[[9,9,5,2,3,2,1,40,3],[6,7,4,2,2,1,1,24,2],[4,6,3,1,2,1,1,18,2]][m-1];[vts,elevs,fines,ovs,cols,bases,eyes,nets,plans].forEach((c,i)=>{c.n=a[i]})}
+const keepLess=m=>{const a=[[9,9,5,2,3,2,1,40,3],[6,7,4,2,2,1,1,24,2],[4,6,3,1,2,1,1,18,2]][m-1];[vts,elevs,fines,ovs,cols,bases,eyes,nets,plans].forEach((c,i)=>{c.n=a[i]});levels.n=m>1?2:3}
 const url=(t,z,x,y)=>t.replace('{z}',z).replace('{x}',x).replace('{y}',y)
 async function get(u){for(let i=0;;i++){try{const r=await fetch(u)
   if(r.status===404||r.status===204)return null
@@ -347,7 +348,7 @@ async function paint(z,x,y,S,map,pol){const rc=c=>map?ROAD[c][2]:ASPH[c]||ROAD[c
 
 /* ---------- ground mesh ---------- */
 async function node({z,x,y,N,S,pol}){
-  const[H0,tex]=await Promise.all([heights(z,x,y),paint(z,x,y,S,0,pol)]),n=2**z
+  const[H0,tex]=await Promise.all([roaded(z,x,y),paint(z,x,y,S,0,pol)]),n=2**z
   // close to you the water lies lower than the field, and squares with a bank get finer corners
   const wy=y>>(z-14),wx=x>>(z-14),T=z>=(cfg.low?19:18)?await vectorTile(14,wx,wy):null,sh=T&&!T.none?shoreIn(T,wy):null,k14=4096/2**(z-14),sx=(x-wx*2**(z-14))*k14,sy=(y-wy*2**(z-14))*k14,bank=!!sh&&sh.any(sx,sy,sx+k14,sy+k14)
   if(bank)N=Math.max(N,cfg.low||z<19?16:24);const M=N+1,H=bank?(a,b)=>H0(a,b)-sh.dip((a*16384-wx)*4096,(b*16384-wy)*4096)/EX:H0
@@ -404,16 +405,21 @@ const nets=new LRU(60),netOf=(x,y)=>nets.get(x+'/'+y,()=>(async()=>{const r=awai
     const own=streets(w),up=a.filter(f=>f.L&&f.p.layer>1);for(const f of own)if(f.L&&up.length){const g=f.g[0],q=g[g.length>>1],p=g[(g.length>>1)-1],mx=(q.x+p.x)/2,my=(q.y+p.y)/2;let m=9;for(const u of up)if(u.p.class===f.p.class)for(const r of u.g)for(let i=1;i<r.length;i++){const A=r[i-1],dx=r[i].x-A.x,dy=r[i].y-A.y,t=Math.max(0,Math.min(1,((mx-A.x)*dx+(my-A.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(A.x+dx*t-mx,A.y+dy*t-my);if(d<m){m=d;f.p.layer=u.p.layer}}}
     return onto(own.concat(a.filter(f=>!RD.test(f.p.class))),x,y)})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
 const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o}
+// The land with its roads cut in, level from side to side (src/level.js). From zoom 17 on: coarser land has no room for a road. Houses, trees, road surfaces
+// and bridges ask for zoom 14, and the finer pieces of land take the middle lines of the roads from there, so all of them agree
+const RANK={track:0,service:1,minor:2,raceway:2,busway:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7}
+const levels=new LRU(6),levelOf=(x,y)=>levels.get(x+'/'+y,()=>(async()=>{const n=16384,[H,fs]=await Promise.all([heights(14,x,y),netOf(x,y)]);return levelRoads(fs,(u,v)=>H((x+u/4096)/n,(y+v/4096)/n),C*Math.cos(latOf((y+.5)/n))/n/4096,{half:f=>rwd(f)*.55,rank:f=>RANK[f.p.class],tall:EX})})().catch(e=>{levels.m.delete(x+'/'+y);throw e}))
+async function roaded(z,x,y){if(z!==14&&z<17)return heights(z,x,y);const k=2**(z-14),n=16384,X=Math.floor(x/k),Y=Math.floor(y/k),[H,lv]=await Promise.all([heights(z,x,y),levelOf(X,Y)]),f=lv((u,v)=>H((X+u/4096)/n,(Y+v/4096)/n));return(mx,my)=>f((mx*n-X)*4096,(my*n-Y)*4096)}
 // the plan of all bridges and ramps in one square. detail() and roads() use the same one
 const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
-  return planSpans({mk,wide:rwd,known:c=>ROAD[c],marks:marks.flatMap((m,i)=>{if(!m[6])return[];const u=(m[0]*n-x)*4096,v=(m[1]*n-y)*4096,r=(m[4]+300)/mk;return u<-r||v<-r||u>4096+r||v>4096+r?[]:[{i,x:u,y:v,ux:Math.sin(m[5]),uy:-Math.cos(m[5]),h:m[4]-12,w:m[3],clear:m[7]}]}),load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(heights(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
+  return planSpans({mk,wide:rwd,known:c=>ROAD[c],marks:marks.flatMap((m,i)=>{if(!m[6])return[];const u=(m[0]*n-x)*4096,v=(m[1]*n-y)*4096,r=(m[4]+300)/mk;return u<-r||v<-r||u>4096+r||v>4096+r?[]:[{i,x:u,y:v,ux:Math.sin(m[5]),uy:-Math.cos(m[5]),h:m[4]-12,w:m[3],clear:m[7]}]}),load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(roaded(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
 // only the pylons, poles and lines of a square, for wires that come from next door
 const powers=new LRU(60),powerOf=(x,y)=>powers.get(x+'/'+y,()=>street(x,y).then(l=>{if(!l)throw Error('no lines');return l.filter(isPower)}).catch(e=>{powers.m.delete(x+'/'+y);return null}))
 // poles next door step aside for the same roads as they do there
 const verges=new LRU(6),verge=(x,y,mk)=>verges.get(x+'/'+y,()=>netOf(x,y).then(a=>offRoad(a.filter(CARS),mk,()=>.55)).catch(e=>{verges.m.delete(x+'/'+y);return null}))
 const CARS=f=>f.t===2&&/^(motorway|trunk|primary|secondary|tertiary|minor|service|busway|raceway)$/.test(f.p.class)&&f.p.brunnel!=='bridge'
 // the ground as detail() has it, lower beside water, so that a wire meets its pole on a river bank
-const dipped=async(x,y)=>{const n=16384,[H,T]=await Promise.all([heights(14,x,y),vectorTile(14,x,y)]),S=T.none?null:shoreIn(T,y);return S?(a,b)=>H(a,b)-S.dip((a*n-x)*4096,(b*n-y)*4096)/EX:H}
+const dipped=async(x,y)=>{const n=16384,[H,T]=await Promise.all([roaded(14,x,y),vectorTile(14,x,y)]),S=T.none?null:shoreIn(T,y);return S?(a,b)=>H(a,b)-S.dip((a*n-x)*4096,(b*n-y)*4096)/EX:H}
 // the plan of the wires (wires.js) and the height of the ground wherever they go
 async function wires(x,y,mk){const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n,hs=new Map(),W=await planWires({x,y,mk,load:(a,b)=>ok(b)?inTime(powerOf(X(a),y+b),6000):null,spot:(a,b)=>ok(b)?inTime(verge(X(a),y+b,mk),6000):null,hide:(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)});if(!W)return null
   await Promise.all([...new Set(W.spans.flatMap(s=>[0,.25,.5,.75,1].map(t=>Math.floor((s.a.at.x+(s.b.at.x-s.a.at.x)*t)/4096)+','+Math.floor((s.a.at.y+(s.b.at.y-s.a.at.y)*t)/4096))))].map(async k=>{const[a,b]=k.split(',').map(Number);if(ok(b))hs.set(k,await inTime(dipped(X(a),y+b).catch(()=>null),6000))}))
@@ -424,7 +430,7 @@ const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,(
 const GRAND=/^(church|chapel|cathedral|monastery|mosque|temple|castle|palace|museum|library|government|courthouse|townhall|theatre|parliament|train_station|synagogue|shrine|presbytery)$/
 async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   let tallN=0,signN=0;const SIGN=[[255,196,92],[255,150,70],[255,238,205],[96,226,255],[255,92,120],[120,255,190],[255,214,120],[190,150,255]];const lift=h=>h>30&&tall?h+(h-30)*.6:h // the bird sees high buildings even higher
-  const z=14,n=2**z,[T0,HF,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
+  const z=14,n=2**z,[T0,HF,OV,EY,ST,UH]=await Promise.all([vectorTile(z,x,y),roaded(z,x,y),ov&&(cfg.ov||cfg.world)?inTime(overture(z,x,y),9000):null,ov&&!cfg.nosat?inTime(eye(z,x,y,land,low),6000):null,ov&&(cfg.ba||cfg.world)?inTime(street(x,y),7000):null,ov?inTime(usual(x>>6,y>>6),5000):null])
   const T=OV?.length&&!T0.vil?{...T0,building:OV}:T0,c0=performance.now(),cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),REG=region(land,cla*57.29578,clo*57.29578),MUS=isMuslimStyle(REG,land),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096
   {const P=cfg.paint?.[x+'/'+y];if(P&&T.building)for(const q of P)paintAt(T.building,...q,1/mk)}
   const SHO=T0.none?null:shoreIn(T0,y),H=(a,b)=>HF(a,b)-(SHO?SHO.dip((a*n-x)*4096,(b*n-y)*4096)/EX:0),h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
@@ -802,9 +808,8 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   return[res,[res.decks.buffer,res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 /* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
-const RANK={track:0,service:1,minor:2,raceway:2,busway:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7}
 async function roads({x,y}){
-  const z=14,n=2**z,[T,H,ST,AR]=await Promise.all([vectorTile(z,x,y),heights(z,x,y),cfg.ba||cfg.world?inTime(street(x,y),5000):null,cfg.arrows?.set.has(x+'/'+y)?inTime(fetch(cfg.arrows.url+x+'_'+y+'.gz?v='+cfg.arrows.v).then(gunzip).then(b=>JSON.parse(new TextDecoder().decode(b))).catch(()=>null),4000):null]),c0=performance.now()
+  const z=14,n=2**z,[T,H,ST,AR]=await Promise.all([vectorTile(z,x,y),roaded(z,x,y),cfg.ba||cfg.world?inTime(street(x,y),5000):null,cfg.arrows?.set.has(x+'/'+y)?inTime(fetch(cfg.arrows.url+x+'_'+y+'.gz?v='+cfg.arrows.v).then(gunzip).then(b=>JSON.parse(new TextDecoder().decode(b))).catch(()=>null),4000):null]),c0=performance.now()
   const cla=latOf((y+.5)/n),clo=lonOf((x+.5)/n),B=basisOf(cla,clo),mk=C*Math.cos(cla)/n/4096;onStreet(T,ST,mk);const h0=H((x+.5)/n,(y+.5)/n)*EX,cen=B.u.map(v=>v*(R+h0))
   const gh=(px,py)=>H((x+px/4096)/n,(y+py/4096)/n)*EX,ex=p=>(p-2048)*mk,ny=p=>(2048-p)*mk
   const P=[],A=[],J=[],shoulder=[],asphalt=Array.from({length:8},()=>[]),qP=[],qN=[],qC=[],qA=[],qI=[]

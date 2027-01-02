@@ -18,4 +18,5 @@ jobs:
       - run: npm run build
       - run: npm install -g playwright && npx playwright install --with-deps chromium
       - run: node tools/check.mjs
+      - run: node tools/level-check.mjs
       - run: node tools/quiz-check.mjs

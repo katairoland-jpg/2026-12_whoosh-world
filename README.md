@@ -115,6 +115,11 @@ Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one hei
 
 Pillars are spread evenly and step aside for what runs below. Deck, ramp, road surface and pillars all ask this plan.
 
+## Level roads on sloping ground
+A road never tilts sideways with the hillside. `src/level.js` cuts it into the land: level from edge to edge as far as the shoulder, the bank above cut away, the side below filled up, both at the slope of a bank of earth until they meet the real ground. Along its length a road still climbs with the land. Where roads meet, the larger one keeps its level, of two equal ones the one that goes straight on, and the other one joins it.
+
+It is done in the heights themselves (`roaded` in `src/worker.js`), so land, road surface, houses, trees, guard rails, bridges and the car all agree, and every map square finds the same answer by itself. It starts at zoom 17. Close to you the land has cells of 1.6 m (`Nz` in `src/main.js`), otherwise the cut would be lost between two corners. Check after a change: `node tools/level-check.mjs`.
+
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 
 ## Handling

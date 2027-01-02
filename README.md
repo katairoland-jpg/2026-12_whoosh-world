@@ -106,8 +106,13 @@ Parked cars stand beside real roads all over the world (red marks on the map, "C
 
 Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected places only: `tools/arrows.mjs` writes `docs/arrows` ("Collect lane arrows" on GitHub, or change `data/arrows.json`). In snow the car leaves tracks, they stay when you get out.
 
+## Curved roads
+The map knows a road only as straight lines from point to point. `src/curve.js` turns each corner into a small arc as soon as a square is read (`curved` in `src/worker.js`), so the ground picture, the road to drive on, bridges, trees and cars all get the same curve. Straight parts stay exactly where they are, and the middle of a bend moves by 2.5 m at most, 1.2 m where other roads join. Crossings keep one common point, and nothing changes on the edge of a square, so neighbours still meet. More pieces in an arc: make `STEP` smaller. Check after a change: `node tools/curve-check.mjs`.
+
 ## Bridges and the roadside
 Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one height line for everything on them. `src/spans.js` takes it from the real roads there, `bend()` in `src/main.js` bends the model to it, and road, tram and path lie on the same line. The two ends must lie on the middle of the real road. `CLEAR` holds the real clearance above the water.
+
+`src/bare.js` takes the hills of towers out of the ground of cities without a laser scan. Check it with `node tools/bare-check.mjs`.
 
 `src/wires.js` plans the power lines the same way: a wire always runs from the tip of one pylon or pole to the tip of the next. Where the map has a bend or an end of a line but no pylon, it adds one, at substations a low gantry. A wire that can't be held at both ends is not drawn. `node tools/wires-check.mjs` plans all collected squares and looks for wires that end in the air.
 

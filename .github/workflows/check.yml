@@ -16,7 +16,9 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run build
+      - run: node tools/bare-check.mjs
       - run: npm install -g playwright && npx playwright install --with-deps chromium
+      - run: node tools/curve-check.mjs
       - run: node tools/check.mjs
       - run: node tools/gates-check.mjs
       - run: node tools/level-check.mjs

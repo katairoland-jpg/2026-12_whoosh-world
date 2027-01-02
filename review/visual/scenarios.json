@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "f0371a8c0310a65047d5de4c31bad5c224df22f3",
+  "purpose": "Planning inventory. No tests have run from this file. Resolve fixture IDs and approved reference frames before enabling a scenario.",
+  "scenarios": [
+    {
+      "id": "UI01",
+      "tier": "pr",
+      "scene": "Welcome and feedback",
+      "language": "en+hu",
+      "viewport": "320×568, 568×320, 375×667, 1280×800",
+      "action": "menu → open feedback → toggle picture → Escape",
+      "accept": "All controls reachable, credit clear, warning above input, disclosure matches mocked payload",
+      "refs": "#2 #3 #6",
+      "status": "planned"
+    },
+    {
+      "id": "UI02",
+      "tier": "pr",
+      "scene": "No WebGL",
+      "language": "en+hu",
+      "viewport": "320×568, 1280×800",
+      "action": "Disable 3D before navigation → open help → report → retry",
+      "accept": "Correct language, no inert menu, no image or game coordinates, synthetic save retained",
+      "refs": "#1 #6",
+      "status": "planned"
+    },
+    {
+      "id": "UI03",
+      "tier": "nightly",
+      "scene": "Learning and unlock",
+      "language": "en+hu",
+      "viewport": "375×667, 667×375, 1280×800",
+      "action": "fresh profile → quiz → correct/incorrect → earn badge → cross boundary → reload",
+      "accept": "Answers fit, map credit unobstructed, earned state and illustrated/real transition correct. Run without unlocked mode",
+      "refs": "#20",
+      "status": "planned"
+    },
+    {
+      "id": "TN01",
+      "tier": "pr",
+      "scene": "Synthetic portal",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "straight hill → cutting → tube → exit, both directions, 25 km/h",
+      "accept": "No visible sky through solid walls, camera clipping, deck loss or impact on validated centreline",
+      "refs": "#19",
+      "status": "planned"
+    },
+    {
+      "id": "TN02",
+      "tier": "nightly",
+      "scene": "Mont Blanc",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "approach from each side, 25 km/h baseline, 66 km/h diagnostic, chase and cabin",
+      "accept": "Separate camera, collision mesh and driver error. No damage on independently verified slow centreline",
+      "refs": "#19",
+      "status": "planned"
+    },
+    {
+      "id": "TN03",
+      "tier": "nightly",
+      "scene": "Yerba Buena Island",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "Bay Bridge deck → tunnel → bridge in each permitted direction",
+      "accept": "No deck switch, camera jump, light leak or floating road",
+      "refs": "#14 #19",
+      "status": "planned"
+    },
+    {
+      "id": "TN04",
+      "tier": "nightly",
+      "scene": "Buda Castle and IJ tunnel",
+      "language": "hu",
+      "viewport": "667×375, 1280×800",
+      "action": "urban portal and underwater section, enter and exit",
+      "accept": "No missing ground above, water in cabin or daylight flash under cover",
+      "refs": "#19",
+      "status": "planned"
+    },
+    {
+      "id": "RD01",
+      "tier": "pr",
+      "scene": "Stacked roads",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "synthetic curved overpass → tile boundary → pass underneath",
+      "accept": "Stay on intended deck, matched lane edges and no collision with clear opening",
+      "refs": "#9 #14 #17",
+      "status": "planned"
+    },
+    {
+      "id": "RD02",
+      "tier": "nightly",
+      "scene": "Budapest drive",
+      "language": "hu",
+      "viewport": "667×375, 1280×800",
+      "action": "day then rainy night, cabin and chase, braking and turn",
+      "accept": "Readable markings, stable mirrors, wheels grounded, rain reflections track road",
+      "refs": "#11 #18",
+      "routeLatLon": [
+        [
+          47.5056,
+          19.0639
+        ],
+        [
+          47.5138,
+          19.076
+        ]
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "RD03",
+      "tier": "nightly",
+      "scene": "Country road",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "hillside, banking, bend, braking, power line crossing",
+      "accept": "No hovering wheels, skewed surface, wire gaps or detached shadows",
+      "refs": "#9 #10 #17",
+      "routeLatLon": [
+        [
+          47.0201,
+          17.92
+        ],
+        [
+          47.06,
+          17.95
+        ]
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "FL01",
+      "tier": "nightly",
+      "scene": "Budapest flyover",
+      "language": "hu",
+      "viewport": "1280×800",
+      "action": "fly east to west, return after other routes",
+      "accept": "Inspect roof alignment, towers, false hills, late geometry and drift on repeat",
+      "refs": "#16 #18 #21",
+      "routeLatLon": [
+        [
+          47.4992,
+          19.083
+        ],
+        [
+          47.4986,
+          19.0468
+        ]
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "FL02",
+      "tier": "nightly",
+      "scene": "Balaton evening",
+      "language": "hu",
+      "viewport": "667×375, 1280×800",
+      "action": "low coastal pass and turn back",
+      "accept": "Tree reflections align, banks meet water, no horizon seam or exposed tile edges",
+      "refs": "#12",
+      "routeLatLon": [
+        [
+          46.95,
+          17.915
+        ],
+        [
+          46.923,
+          17.905
+        ]
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "FL03",
+      "tier": "nightly",
+      "scene": "Forest transition",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "approach and retreat through measured tree detail boundary at low and high quality",
+      "accept": "Stable silhouette, shadows and density, no abrupt mass swap or repeated flicker",
+      "refs": "#13",
+      "status": "planned"
+    },
+    {
+      "id": "FL04",
+      "tier": "nightly",
+      "scene": "Szentkirályszabadja",
+      "language": "hu",
+      "viewport": "667×375, 1280×800",
+      "action": "start elsewhere → first approach → leave → revisit",
+      "accept": "Plots, houses, fences and gates align. No first-use freeze or duplicated details",
+      "refs": "#8",
+      "status": "planned"
+    },
+    {
+      "id": "RC01",
+      "tier": "nightly",
+      "scene": "Streaming recovery",
+      "language": "en",
+      "viewport": "667×375, 1280×800",
+      "action": "delay one tile, drop another, U-turn then recover",
+      "accept": "Readable fallback, no stuck holes or stale replacement after recovery",
+      "refs": "#8",
+      "status": "planned"
+    },
+    {
+      "id": "RC02",
+      "tier": "device",
+      "scene": "Resume and rotate",
+      "language": "en+hu",
+      "viewport": "native",
+      "action": "rotate with keyboard open, background then resume, re-enter flight",
+      "accept": "No lost profile, dead controls, broken safe areas or repeated reloads",
+      "refs": "#1",
+      "status": "planned"
+    },
+    {
+      "id": "DV01",
+      "tier": "device",
+      "scene": "Sustained play",
+      "language": "en",
+      "viewport": "native",
+      "action": "cold and warm start, perf tour, perf drive, repeat city",
+      "accept": "Report frame pacing, quality changes, thermal symptoms, memory and context loss separately",
+      "refs": "#4 #8",
+      "status": "planned"
+    }
+  ]
+}

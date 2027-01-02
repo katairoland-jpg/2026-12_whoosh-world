@@ -46,10 +46,11 @@ async function review(browser, lang, width, height) {
     const shot = name => p.screenshot({path:dir+'/'+scope+'-'+name+'.png'})
     await shot('menu')
     const bounds = await p.evaluate(()=> {
-      const items = ['#mRep','#mWho','#mSky','#lang','#mFly','#mLearn','#menu h1'].map(id=>[id,document.querySelector(id).getBoundingClientRect()])
+      const items = ['#mRep','#mWho','#mSky','#lang','#mFly','#mLearn','#menu h1','#crB'].map(id=>[id,document.querySelector(id).getBoundingClientRect()])
       return items.filter(([id,r],i)=> !r.width || !r.height || r.left < -1 || r.right>innerWidth+1 || r.top < -1 || r.bottom>innerHeight+1 ||
         items.slice(i+1).some(([,s])=>Math.min(s.right,r.right)-Math.max(s.left,r.left)>1 && Math.min(s.bottom,r.bottom)-Math.max(s.top,r.top)>1)).map(([id])=>id)
     })
+    if(!await p.locator('#crB').evaluate(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}))bounds.push('credit covered')
     if(bounds.length) flag('UI-01',scope,bounds)
     await p.click('#mRep')
     await p.waitForTimeout(300)
@@ -58,7 +59,7 @@ async function review(browser, lang, width, height) {
     if(!box || box.y+box.height>height+1 || box.y<0) flag('UI-02',scope,box)
     row.noticeVisible = await p.evaluate(()=>{
       const panel=document.querySelector('#repP')
-      const note=panel.querySelector('.hintline')
+      const note=panel.querySelector('#rpN')
       if (!note || !note.innerText.trim()) return false
       const a=panel.getBoundingClientRect(), b=note.getBoundingClientRect()
       return b.height>0 && b.top>=Math.max(0,a.top)-1 && b.bottom<=Math.min(innerHeight,a.bottom)+1
@@ -66,7 +67,27 @@ async function review(browser, lang, width, height) {
     if(!row.noticeVisible) flag('SAFE-02',scope,'notice missing or clipped on open')
     row.pictureDefault = await p.isChecked('#rpP')
     if(row.pictureDefault && await p.isVisible('#rpC')) flag('IDEA-01',scope,'picture selected')
-    if(await p.isVisible('#rpP')) await p.uncheck('#rpP')
+    const disclosure = async picture => {
+      const note=await p.innerText('#rpD')
+      const details=lang==='hu'?/játékbeli.*hibaüzenetek.*90 nap/:/game position.*errors.*90 days/
+      const mentionsPicture=lang==='hu'?/a kép/:/the picture/
+      if(!details.test(note)||mentionsPicture.test(note)!==picture)
+        flag('SAFE-05',scope,{picture,note})
+    }
+    if(await p.isVisible('#rpP')) {
+      if(width===320){
+        await p.check('#rpP')
+        await disclosure(true)
+        await p.fill('#rpW','Synthetic picture review')
+        await p.click('#rpG')
+        await p.waitForSelector('#repP',{state:'hidden'})
+        if(!payload?.shot?.startsWith('data:image/jpeg')) flag('SAFE-03',scope,'selected picture missing')
+        payload=undefined
+        await p.click('#mRep')
+      }
+      await p.uncheck('#rpP')
+    } else if(width===320)flag('RUN-01',scope,'picture path unavailable')
+    await disclosure(false)
     await p.fill('#rpW','Synthetic review')
     await p.click('#rpG')
     await p.waitForSelector('#repP',{state:'hidden'})
@@ -85,9 +106,11 @@ async function main(){
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
   try {
     report.browser=browser.version()
-    for(const lang of ['en','hu']) for(const [w,h] of [[1280,800],[320,568],[568,320]])
+    for(const lang of ['en','hu']) for(const [w,h] of [[1280,800],[320,568],[375,667],[568,320]])
       await review(browser,lang,w,h)
   } finally { await browser.close() }
+  await require('./feedback-pending.cjs')()
+  report.fallbackPassed=true
 }
 main().catch(e=>{flag('RUN-01','browser',e.name);console.error(e.message.split('\n')[0])}).finally(()=>{
   const json=JSON.stringify(report,null,2)

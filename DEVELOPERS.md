@@ -39,6 +39,8 @@ Nobody modelled this world by hand, apart from the landmarks. It is built on you
 
 **Bridges that meet.** Map data says that a road is a bridge. It does not say how high. And the map comes in squares that know nothing of each other. So every square follows each bridge through up to 22 squares to its real ends, and calculates the same heights as its neighbours. Roads, railways and lower decks get room below, ramps get earth banks, and the land is cut back where it would poke through. Code: `src/spans.js`.
 
+**Tunnels everywhere.** For a tunnel the map knows even less, so the same idea is used again: every square follows the tunnel to its real ends, draws one line between them, goes deeper under streets and the sea, and digs an open cutting where the entrance lies lower than the land.
+
 **Cities without false hills.** Where no laser scan exists, heights come from satellites, and these saw roofs, not streets. A group of towers becomes a hill. So the game compares two surveys, takes the lower one, and cuts away what is narrower than a house block. Real hillsides, parks and mountains stay. Code: `src/bare.js`.
 
 **A forest on a phone.** Near trees have branches and leaves. Beyond about 140 m every tree is one flat card, baked from 36 directions, with the three nearest pictures mixed (octahedral impostors). You can fly over them and they still look right. Seven tree models are enough, because the shader bends, turns and drops branches by the tree's place on the map. The same tree looks the same on every visit, and nothing is stored. Code: `src/real.js`.
@@ -118,6 +120,7 @@ Before you send a change:
 ```
 npm install -g playwright && npx playwright install chromium
 node tools/check.mjs
+node tools/tunnel-check.mjs
 node tools/quiz-check.mjs
 ```
 

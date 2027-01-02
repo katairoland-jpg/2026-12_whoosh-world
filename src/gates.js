@@ -10,6 +10,7 @@ const inside=(g,x,y)=>g.reduce((c,r)=>c!==inRing(r,x,y),false)
 const half=(r,nx,ny,d)=>{const o=[];for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i],p=a.x*nx+a.y*ny-d,q=b.x*nx+b.y*ny-d;if(p>=0)o.push({x:a.x,y:a.y});if(p<0!==q<0){const t=p/(p-q);o.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})}}if(o.length)o.push({...o[0]});return o}
 const area=r=>{let s=0;for(let i=1;i<r.length;i++)s+=r[i-1].x*r[i].y-r[i].x*r[i-1].y;return Math.abs(s)/2}
 // f: the building. P: pieces of deck {q: four corners in order (left, right, right, left), b, t: bottom and top in metres, car: cars may drive there}
+// tun: metres to keep free above a piece of a tunnel, a cutting or a way through a house (src/tunnels.js). Houses reach 1.5 m into the ground, so one on top of a shallow tube is opened too
 // mk: metres in one unit, gh(x, y): height of the ground, un(h): the height to ask for, so that it is h metres in the end, wet(x, y): water
 // Gives null where nothing has to change
 export function gate(f,P,{mk,gh,un=h=>h,wet=()=>false,note}){
@@ -22,7 +23,7 @@ export function gate(f,P,{mk,gh,un=h=>h,wet=()=>false,note}){
   // the direction of the road, from all pieces together
   let ux=0,uy=0;for(const q of on){const s=ux*q.dx+uy*q.dy<0?-1:1;ux+=q.dx*q.l*s;uy+=q.dy*q.l*s}{const l=Math.hypot(ux,uy)||1;ux/=l;uy/=l}
   let lo=1e9,hi=-1e9,low=1e9,top=-1e9;for(const{e}of on){for(const q of e.q){const v=-q.x*uy+q.y*ux;lo=Math.min(lo,v);hi=Math.max(hi,v)}low=Math.min(low,e.b);top=Math.max(top,e.t)}
-  const g0=gh(cx,cy),base=p.render_min_height||0;if(on.every(({e})=>g0+h<(bridge?e.b:e.t+1.2)||g0+base>e.t+4))return null
+  const g0=gh(cx,cy),base=p.render_min_height||0,tun=on.reduce((m,{e})=>Math.max(m,e.tun||0),0),least=tun?o.reduce((m,q)=>Math.min(m,gh(q.x,q.y)),g0):g0;if(on.every(({e})=>g0+h<(bridge?e.b:e.t+1.2)||(e.tun?least+base-1.5>e.t+e.tun:g0+base>e.t+4)))return null
   let a0=1e9,a1=-1e9;for(const q of o){const u=q.x*ux+q.y*uy;a0=Math.min(a0,u);a1=Math.max(a1,u)}
   const box=(r,q)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const c of r[0]){x0=Math.min(x0,c.x);x1=Math.max(x1,c.x);y0=Math.min(y0,c.y);y1=Math.max(y1,c.y)}return{...f,g:r,x0,y0,x1,y1,p:q}},out=[]
   const at=(u,v)=>({x:u*ux-v*uy,y:u*uy+v*ux})
@@ -48,5 +49,6 @@ export function gate(f,P,{mk,gh,un=h=>h,wet=()=>false,note}){
   const wide=r=>{let a=1e9,b=-1e9;for(const q of r[0]){const v=-q.x*uy+q.y*ux;a=Math.min(a,v);b=Math.max(b,v)}return(b-a)*mk}
   for(const r of[cut(null,lo-.3/mk),cut(hi+.3/mk,null)])if(r&&wide(r)>1)put(r,base,h)
   const mid=cut(lo-.3/mk,hi+.3/mk);put(mid,base,un(Math.min(h,low-g0-.5)))
-  put(mid,un(Math.max(base,top-g0+ROOM)),h,{syn:1,ov:1})
+  let g1=g0;if(tun&&mid){const c=mid[0];let x=0,y=0;for(let i=1;i<c.length;i++){x+=c[i].x/(c.length-1);y+=c[i].y/(c.length-1)}g1=gh(x,y)}
+  put(mid,un(Math.max(base,top-g1+(tun||ROOM),tun?.05:0)),h,{syn:1,ov:1})
   return out}

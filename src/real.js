@@ -27,7 +27,7 @@ export const SKYL=`vec3 skyl(vec3 r){float e=dot(r,uUp);vec3 k=mix(uFog,mix(uMid
 
 /* ---------- shadows of the sun ---------- */
 export function makeShadow({ren,LOW}){
-  const S=LOW?1024:2048,rt=new THREE.WebGLRenderTarget(S*2,S,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});const dt=rt.depthTexture=new THREE.DepthTexture(S*2,S,THREE.UnsignedIntType);dt.compareFunction=THREE.LessEqualCompare;dt.minFilter=dt.magFilter=THREE.LinearFilter
+  const S=LOW?1024:2048,rt=new THREE.WebGLRenderTarget(S*2,S,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});rt.texture.name='shadow';const dt=rt.depthTexture=new THREE.DepthTexture(S*2,S,THREE.UnsignedIntType);dt.compareFunction=THREE.LessEqualCompare;dt.minFilter=dt.magFilter=THREE.LinearFilter
   const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),sc=new THREE.Scene();sc.matrixWorldAutoUpdate=true;RU.uTexel.value=1/(S*2)
   let drawn=0;const twins=new WeakMap(),deps=new WeakMap(),M4=new THREE.Matrix4(),HALF=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
   // every caster gets a twin that shares its shape and only writes depth

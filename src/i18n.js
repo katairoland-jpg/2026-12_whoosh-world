@@ -241,7 +241,7 @@ Space, C=Szóköz, C
 1 to 4, wheel=1-4, görgő
 C at the ground=C a földnél
 Fly where you look=Arra repülsz, amerre nézel
-Look around (click once, Esc frees it)=Körülnézés (kattints egyet, az Esc elengedi)
+Look around. Click: the mouse is free and clues show what is here. Click the view: fly on=Körülnézés. Kattints: szabad az egér, és jelek mutatják, mi van itt. Kattints a tájra: repülsz tovább
 Turn=Fordulás
 Up, down=Fel, le
 Boost, or run on the ground=Turbó, a földön futás
@@ -342,6 +342,11 @@ pairs(`Moscow=Moszkva|Mexico City=Mexikóváros|Rome=Róma|Istanbul=Isztambul|Ri
 put(`
 Hungarian Parliament=Országház
 Chain Bridge=Lánchíd
+Elisabeth Bridge=Erzsébet híd
+Liberty Bridge=Szabadság híd
+Margaret Bridge=Margit híd
+Brooklyn Bridge=Brooklyn híd
+30 Rockefeller Plaza=Rockefeller Center
 Buda Castle=Budavári Palota
 Fisherman's Bastion=Halászbástya
 Matthias Church=Mátyás-templom

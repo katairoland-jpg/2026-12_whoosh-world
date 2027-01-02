@@ -1,0 +1,37 @@
+name: Ergye review
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build candidate on pull requests, otherwise review checked-in Pages build
+        if: github.event_name == 'pull_request'
+        run: npm ci && npm run build
+      - name: Install isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run offline review
+        run: NODE_PATH="$RUNNER_TEMP/qa/node_modules" node tools/review.cjs "$RUNNER_TEMP/observations"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ergye-review
+          path: ${{ runner.temp }}/observations
+          if-no-files-found: error
+          retention-days: 14

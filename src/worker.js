@@ -1,5 +1,6 @@
 import {climate,mix,ss,vn} from './climate.js'
 import {planSpans} from './spans.js'
+import {planTunnels,buildTunnels,passage,SIDE} from './tunnels.js'
 import {curveRoads} from './curve.js'
 import {levelRoads} from './level.js'
 import {shoreOf,waterLine,BANK} from './shore.js'
@@ -27,7 +28,7 @@ class LRU{constructor(n){this.n=n;this.m=new Map()}
     if(this.m.size>this.n)this.m.delete(this.m.keys().next().value);return v}}
 const vts=new LRU(14),elevs=new LRU(14)
 // how much each phone may keep, by its memory step (src/memory.js)
-const keepLess=m=>{const a=[[9,9,5,2,3,2,1,40,3],[6,7,4,2,2,1,1,24,2],[4,6,3,1,2,1,1,18,2]][m-1];[vts,elevs,fines,ovs,cols,bases,eyes,nets,plans].forEach((c,i)=>{c.n=a[i]});levels.n=m>1?2:3}
+const keepLess=m=>{const a=[[9,9,5,2,3,2,1,40,3],[6,7,4,2,2,1,1,24,2],[4,6,3,1,2,1,1,18,2]][m-1];[vts,elevs,fines,ovs,cols,bases,eyes,nets,plans].forEach((c,i)=>{c.n=a[i]});levels.n=digs.n=m>1?2:3}
 const url=(t,z,x,y)=>t.replace('{z}',z).replace('{x}',x).replace('{y}',y)
 async function get(u){for(let i=0;;i++){try{const r=await fetch(u)
   if(r.status===404||r.status===204)return null
@@ -83,7 +84,7 @@ const vectorTile=(z,x,y)=>vts.get(z+'/'+x+'/'+y,()=>get(url(cfg.tiles,z,x,y)).th
       const o={p:f.properties,t:f.type,g,x0,y0,x1,y1}
       if(n==='transportation'&&o.t===2&&o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}
       a.push(o)}}
-  if(z===14){const w=await collected(x,y);if(w?.s){out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)).concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}else live(out)}
+  if(z===14){const w=await collected(x,y);if(w?.s){live(out);out.transportation=(out.transportation||[]).filter(f=>f.t!==2||!RD.test(f.p.class)||f.p.brunnel==='tunnel').concat(streets(w));out.cross=w.x;out.own=1;if(!out.building&&w.b)out.building=w.b.map(([p,g])=>withBox(p,3,unpack(g)))}else live(out)}
   if(z===14)curved(onto(out.transportation,x,y),y)
   if(z===14&&x>=VB[0]&&x<=VB[2]&&y>=VB[1]&&y<=VB[3])official(out,x,y)
   return out}).catch(e=>{vts.m.delete(z+'/'+x+'/'+y);throw e}))
@@ -421,9 +422,9 @@ const onto=(a,x,y)=>{const n=16384;for(const f of a||[]){if(f.t!==2||f.p.brunnel
     let lo=1e9,hi=-1e9;if(f.g.every(g=>g.every(q=>{const e=((x+q.x/4096)/n-m[0])*k,u=(m[1]-(y+q.y/4096)/n)*k,l=e*s+u*c;lo=Math.min(lo,l);hi=Math.max(hi,l);return Math.abs(e*c-u*s)<10&&Math.abs(l)<h}))&&hi-lo>.7*f.g.reduce((s,g)=>{for(let i=1;i<g.length;i++)s+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y);return s},0)*k/n/4096){f.p.brunnel='bridge';roadLen(f);break}}}return a}
 // only the roads of a square, for bridges that come from far away. A collected square has no layers, so its bridges take them from the live map
 const nets=new LRU(60),netOf=(x,y)=>nets.get(x+'/'+y,()=>(async()=>{const r=await get(url(cfg.tiles,14,x,y)),b=r&&await r.arrayBuffer(),l=b?.byteLength&&new VectorTile(new PbfReader(new Uint8Array(b))).layers.transportation,a=[];if(l){const s=4096/l.extent;for(let i=0;i<l.length;i++){const f=l.feature(i);if(f.type!==2)continue;const p=f.properties;a.push(roadLen(withBox({class:p.class,brunnel:p.brunnel,layer:p.layer,oneway:p.oneway,ramp:p.ramp,service:p.service,subclass:p.subclass},2,f.loadGeometry().map(r=>r.map(q=>({x:q.x*s,y:q.y*s}))))))}}
-    const w=await collected(x,y);if(!w?.s){live({transportation:a});return curved(onto(a,x,y),y)}
+    const w=await collected(x,y);live({transportation:a});if(!w?.s)return curved(onto(a,x,y),y)
     const own=streets(w),up=a.filter(f=>f.L&&f.p.layer>1);for(const f of own)if(f.L&&up.length){const g=f.g[0],q=g[g.length>>1],p=g[(g.length>>1)-1],mx=(q.x+p.x)/2,my=(q.y+p.y)/2;let m=9;for(const u of up)if(u.p.class===f.p.class)for(const r of u.g)for(let i=1;i<r.length;i++){const A=r[i-1],dx=r[i].x-A.x,dy=r[i].y-A.y,t=Math.max(0,Math.min(1,((mx-A.x)*dx+(my-A.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(A.x+dx*t-mx,A.y+dy*t-my);if(d<m){m=d;f.p.layer=u.p.layer}}}
-    return curved(onto(own.concat(a.filter(f=>!RD.test(f.p.class))),x,y),y)})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
+    return curved(onto(own.concat(a.filter(f=>!RD.test(f.p.class)||f.p.brunnel==='tunnel')),x,y),y)})().catch(e=>{nets.m.delete(x+'/'+y);throw e}))
 // corners become curves (src/curve.js), before anything is built on them: ground picture, bridges, trees, cars. Every reader of the roads gets the same lines
 const curved=(a,y)=>{const o=curveRoads(a,C*Math.cos(latOf((y+.5)/16384))/16384/4096);for(const f of o)if(f.L)roadLen(f);return o}
 const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class)){let L=0;for(const r of o.g)for(let q=1;q<r.length;q++)L+=Math.hypot(r[q].x-r[q-1].x,r[q].y-r[q-1].y);o.L=L}return o}
@@ -435,6 +436,9 @@ async function roaded(z,x,y){if(z!==14&&z<17)return heights(z,x,y);const k=2**(z
 // the plan of all bridges and ramps in one square. detail() and roads() use the same one
 const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
   return planSpans({mk,wide:rwd,known:c=>ROAD[c],marks:marks.flatMap((m,i)=>{if(!m[6])return[];const u=(m[0]*n-x)*4096,v=(m[1]*n-y)*4096,r=(m[4]+300)/mk;return u<-r||v<-r||u>4096+r||v>4096+r?[]:[{i,x:u,y:v,ux:Math.sin(m[5]),uy:-Math.cos(m[5]),h:m[4]-12,w:m[3],clear:m[7]}]}),load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(roaded(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
+// the plan of all tunnels and the cuttings that lead to them
+const digs=new LRU(4),tunnels=(x,y,mk)=>digs.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
+  return planTunnels({mk,wide:rwd,drive:f=>RANK[f.p.class]!==undefined,load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(roaded(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)},bridges:async(a,b)=>ok(b)?bridges(X(a),y+b,C*Math.cos(latOf((y+b+.5)/n))/n/4096):null}).catch(e=>{digs.m.delete(x+'/'+y);throw e})})
 // only the pylons, poles and lines of a square, for wires that come from next door
 const powers=new LRU(60),powerOf=(x,y)=>powers.get(x+'/'+y,()=>street(x,y).then(l=>{if(!l)throw Error('no lines');return l.filter(isPower)}).catch(e=>{powers.m.delete(x+'/'+y);return null}))
 // poles next door step aside for the same roads as they do there
@@ -477,7 +481,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     if(ok>=P.length*.5)return true;if(m>9)return false;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
     for(const f of rdL)for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];if(Math.max(a.x,b.x)<x0||Math.min(a.x,b.x)>x1||Math.max(a.y,b.y)<y0||Math.min(a.y,b.y)>y1)continue;for(let t=.1;t<1;t+=.2)if(inRing(o,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return true}
     return false}
-  const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await bridges(x,y,mk),PW=ST?.some(isPower)?await inTime(wires(x,y,mk).catch(()=>null),9000):null
+  const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await bridges(x,y,mk),TUN=await tunnels(x,y,mk),PW=ST?.some(isPower)?await inTime(wires(x,y,mk).catch(()=>null),9000):null
   const ghost=x===9010
   let kind0=0 // what small boxes are made of: 0 plain, .2 shines at night
   const decks=[] // middle line of every deck and ramp in pieces: x, y, height, x, y, height, half width. The land has to stay below, see carve() in main.js
@@ -621,12 +625,16 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     // a hut at a bus stop is an open shelter
     return{...f,x0:f.x0+ox,x1:f.x1+ox,y0:f.y0+oy,y1:f.y1+oy,p:hut?{...p,cls:'roof',floors:0,render_height:2.7,render_min_height:0,rs:'flat',rc:[96,104,112],wc:[96,104,112]}:p,g:f.g.map(r=>r.map(q=>({x:q.x+ox,y:q.y+oy})))}}
   // a building that a bridge may run through waits until the decks are known (gates.js)
-  const BRD=(T.transportation||[]).filter(f=>f.t===2&&f.L*mk>=5&&ROAD[f.p.class]),waits=[],plates=[]
+  const BRD=(T.transportation||[]).filter(f=>f.t===2&&f.L*mk>=5&&ROAD[f.p.class]),waits=[],plates=[],tubeBox=[]
+  // tunnels with little land above them, cuttings and ways through houses leave their room free as well
+  {const put=(g,w,z,tun=6.5)=>{for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y),X=-(b.y-a.y)/(l||1)*w/mk,Y=(b.x-a.x)/(l||1)*w/mk,za=z(a,i-1),zb=z(b,i);if(l*mk<.05||Math.min(gh(a.x,a.y)-za,gh(b.x,b.y)-zb)>14)continue;const q={q:[{x:a.x+X,y:a.y+Y},{x:a.x-X,y:a.y-Y},{x:b.x-X,y:b.y-Y},{x:b.x+X,y:b.y+Y}],b:Math.min(za,zb)-.5,t:Math.max(za,zb),car:true,tun};plates.push(q);tubeBox.push(withBox({},2,[q.q]))}}
+    for(const l of TUN.tubes)put(l.g,l.w+SIDE,(q,i)=>l.z[i],8.5);for(const l of TUN.cuts)for(let i=1;i<l.g.length;i++)if(l.d[i]>.5||l.d[i-1]>.5)put([l.g[i-1],l.g[i]],l.w+SIDE,(q,j)=>l.z[i-1+j])
+    for(const f of T.transportation||[])if(f.t===2&&RANK[f.p.class]!==undefined&&passage(f,mk))for(const g of f.g){const p=[g[0]];for(let i=1;i<g.length;i++){const a=g[i-1],n=Math.ceil(Math.hypot(g[i].x-a.x,g[i].y-a.y)*mk/4);for(let j=1;j<=n;j++)p.push({x:a.x+(g[i].x-a.x)*j/n,y:a.y+(g[i].y-a.y)*j/n})}put(p,rwd(f)*.55+.3,q=>gh(q.x,q.y))}}
   const draw=f=>{
     let cur=null,sg=0;const flush=()=>{if(cur)try{building(cur,f.p)}catch(e){}}
     for(const r of f.g){if(r.length<4)continue;let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y)
       if(!sg)sg=Math.sign(s)||1;if(s*sg>0||!cur){flush();cur=[r]}else cur.push(r)}flush()}
-  for(const f0 of T.building||[]){if(f0.t!==3||f0.p.hide_3d)continue;const f=placed(f0);if(!f)continue;if(!f.p.own&&BRD.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0))waits.push(f);else draw(f)}
+  for(const f0 of T.building||[]){if(f0.t!==3||f0.p.hide_3d)continue;const f=placed(f0);if(!f)continue;if(!f.p.own&&(BRD.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0)||tubeBox.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0)))waits.push(f);else draw(f)}
 
   // fences and hedges of the village
   // the plot lines and the map's roads do not always agree: never put a fence on a street
@@ -784,7 +792,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
       for(const g of f.g){if(g.length<2||SPN.has(f,g))continue;const S=[];let L=0
         for(let i=0;i<g.length;i++){const last=i===g.length-1,d1=i?dirTo(g[i-1],g[i]):null,d2=last?null:dirTo(g[i],g[i+1]);let d,m=1;if(d1&&d2){const x=d1[0]+d2[0],y=d1[1]+d2[1],l=Math.hypot(x,y);if(l>.3){d=[x/l,y/l];m=Math.min(1.5,2/l)}else d=d2}else d=d1?joint(g,g[i],d1,1):joint(g,g[i],d2,-1)
           S.push({x:g[i].x,y:g[i].y,d,m,s:L});if(last)break;const l=Math.hypot(g[i+1].x-g[i].x,g[i+1].y-g[i].y)*mk,n=Math.max(1,Math.ceil(l/6));for(let k=1;k<n;k++)S.push({x:g[i].x+(g[i+1].x-g[i].x)*k/n,y:g[i].y+(g[i+1].y-g[i].y)*k/n,d:d2,m:1,s:L+l*k/n});L+=l}
-        let some=0;for(const c of S){if(c.x<-300||c.y<-300||c.x>4396||c.y>4396)continue;const H1=SPN.lift(f,c.x,c.y);if(H1<.15)continue;some=1;const g0=gh(c.x,c.y),flat=ss(.15,.9,H1);c.h=g0+H1-.14
+        let some=0;for(const c of S){if(c.x<-300||c.y<-300||c.x>4396||c.y>4396)continue;const H1=SPN.lift(f,c.x,c.y)-TUN.sink(f,c.x,c.y);if(H1<.15)continue;some=1;const g0=gh(c.x,c.y),flat=ss(.15,.9,H1);c.h=g0+H1-.14
           c.at=o=>[c.x-c.d[1]*o*c.m/mk,c.y+c.d[0]*o*c.m/mk];c.top=o=>{const q=gh(...c.at(o))+H1-.14;return q+(c.h-q)*flat};c.lim=SPN.beside(f,c.x,c.y,c.d[0],c.d[1],c.h,w,TILT)}
         if(!some)continue
         for(const k of[0,1]){for(let i=1;i<S.length;i++)if(S[i].lim&&S[i-1].lim)S[i].lim[k]=Math.min(S[i].lim[k],S[i-1].lim[k]+(S[i].s-S[i-1].s)*.6);for(let i=S.length-2;i>=0;i--)if(S[i].lim&&S[i+1].lim)S[i].lim[k]=Math.min(S[i].lim[k],S[i+1].lim[k]+(S[i+1].s-S[i].s)*.6)}
@@ -800,6 +808,10 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
           // an open end, mostly under the first metre of a bridge, is closed
           for(const sg of[-1,1])if(!S[i+sg]?.side&&inTile(q.x,q.y)&&q.side.some(s=>s.t-s.z>.9)){const[a,b]=q.side,n=[q.d[0]*sg,-q.d[1]*sg,0];idx=big9[blk(q.x,q.y)];const br=bridgeEnd.has(ek(q));quad([[a.q,a.z,n],[a.e,a.t,n],[b.e,b.t,n],[b.q,b.z,n]],br?WALL2:GRASS,br?0:.04,br?0:tint(q.x,q.y))}}}}}
 
+  // tunnels and the cuttings that lead to them. Houses, trees and lamps keep off where a tube is not covered by land
+  const DUG=TUN.any?buildTunnels(TUN,{mk,ground:gh,road:c=>hex(ASPH[c]||ROAD[c][2]),V:(a,b,h,e,no,u,c,t)=>V(a,b,h,e,no,u,c,0,0,t),tri:(a,b)=>big9[blk(a,b)]}):{holes:[],solid:[]},shallow=[];for(const q of DUG.solid)solids.push({r:[q.r.flatMap(c=>[ex(c[0]),ny(c[1])])],b:q.b,t:q.t})
+  for(let i=0;i<DUG.holes.length;i+=8)shallow.push({t:2,p:{class:'service',w:DUG.holes[i+6]*2},g:[[{x:DUG.holes[i],y:DUG.holes[i+1]},{x:DUG.holes[i+3],y:DUG.holes[i+4]}]]})
+
   // trees: paint a planting map, then scatter
   const MS=512,cv=new OffscreenCanvas(MS,MS),g=cv.getContext('2d',{willReadFrequently:true}),k=MS/4096,m2=k/mk
   const path=fs=>{const p=new Path2D();for(const f of fs)for(const r of f.g)r.forEach((q,i)=>i?p.lineTo(q.x*k,q.y*k):p.moveTo(q.x*k,q.y*k));return p}
@@ -811,7 +823,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   const byW=(cs,v,ex)=>{const M=new Map();for(const f of T.transportation||[])if(f.t===2&&cs.includes(f.p.class)&&f.p.brunnel!=='tunnel'){const w=Math.round(rwd(f)*2)/2;M.has(w)?M.get(w).push(f):M.set(w,[f])}for(const[w,l]of M)line(path(l),v,w+ex)}
   byW(['secondary','tertiary','minor'],170,9)
   fill(pick('landuse',['pitch','stadium','track','railway','industrial']),0);fill(pick('landcover',['sand','ice','rock']),0)
-  byW(ORDER.slice(1),0,6.5);byW(['path'],0,1.5)
+  byW(ORDER.slice(1),0,6.5);for(const f of shallow)line(path([f]),0,f.p.w+3);byW(['path'],0,1.5)
   line(pick('aeroway',null,2),0,60);const bp=pick('building');line(bp,0,5);fill(bp,0)
   for(const c of['river','canal'])line(pick('waterway',[c],2),0,14);line(path((T.waterway||[]).filter(f=>f.t===2&&f.p.brunnel!=='tunnel'&&!/^(river|canal)$/.test(f.p.class))),0,5);const wp=pick('water');line(wp,0,4);fill(wp,0)
   g.fillStyle='rgb(0,0,0)';for(const f of T.poi||[])if(f.p.subclass==='ice_rink'||f.p.class==='ice_rink'){const q=f.g[0][0];g.beginPath();g.arc(q.x*k,q.y*k,38*m2,0,7);g.fill()} // no trees on the ice
@@ -830,7 +842,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   const keep=Math.min(1,maxTrees/Math.max(1,cand.length)),big=Math.min(1.35,1/Math.sqrt(keep)),out=Array.from({length:7},()=>[]),cols=Array.from({length:7},()=>[]);let n1=0
   for(let i=0;i<wood.length;i++){const[X,Y,t,h]=wood[i];cand.unshift([X,Y,h?Math.min(1,h/22):hash(Math.round(X),Math.round(Y)),hash(Math.round(Y),Math.round(X)),160,t+1])}
   // the rule: no tree on a road, a path or a rail. A tree the map puts there moves to the side, or goes
-  const clear=offRoad(T.transportation||[],mk)
+  const clear=offRoad((T.transportation||[]).concat(shallow),mk)
   for(let[px,py,a,b,v,fix]of cand){if(n1>=maxTrees)break;const at=clear(px,py,fix?1:0);if(!at)continue;[px,py]=at;n1++
     const gz=gh(px,py),hr=gz/EX;if(hr>2300&&la>30||hr>3800)continue
     // 0 leafy, 1 conifer, 2 palm, 3 poplar or cypress, 4 umbrella thorn, 5 bush, 6 cactus
@@ -856,8 +868,8 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
   const sol={span,GR,rf:sf,pt:Float32Array.from(pt),rs:Uint32Array.from(rs),so:Uint32Array.from(so),b:Float32Array.from(sb),t:Float32Array.from(st),cs:Uint32Array.from(cs),cl:Uint32Array.from(cl2)}
   // join the lists, remember where each block starts and how far it reaches
   const lists=[...big9,...fine],total=lists.reduce((s,l)=>s+l.length,0),ix=new Uint32Array(total),parts=[];let at0=0;lists.forEach((l,i)=>{if(!l.length)return;ix.set(l,at0);let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const v of l)for(let k=0;k<3;k++){const p=pos[v*3+k];if(p<a[k])a[k]=p;if(p>b[k])b[k]=p}const c=a.map((v,k)=>(v+b[k])/2);parts.push([at0,l.length,...c,Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]),i>=BB*BB?1:0]);at0+=l.length})
-  const res={tallN,bends:SPN.mk,decks:Float32Array.from(decks),lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
-  return[res,[res.decks.buffer,res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
+  const res={tallN,bends:SPN.mk,decks:Float32Array.from(decks),holes:Float32Array.from(DUG.holes),lamps:Float32Array.from(lampL),parts,cpu:performance.now()-c0,cen,h0,lat:cla,lon:clo,B,count:solids.length,pos:pos.slice(0,vn*3),nor:nor.slice(0,vn*4),col:col.slice(0,vn*4),aux:aux.slice(0,vn*3),idx:ix,trees:out.map(a=>Float32Array.from(a)),tcol:cols.map(a=>Uint8Array.from(a)),sol}
+  return[res,[res.decks.buffer,res.holes.buffer,res.lamps.buffer,res.pos.buffer,res.nor.buffer,res.col.buffer,res.aux.buffer,res.idx.buffer,...res.trees.map(a=>a.buffer),...res.tcol.map(a=>a.buffer),sol.rf.buffer,sol.pt.buffer,sol.rs.buffer,sol.so.buffer,sol.b.buffer,sol.t.buffer,sol.cs.buffer,sol.cl.buffer]]}
 
 /* ---------- roads for driving: ribbons along the real road lines, with everything the wheels and the road shader need ---------- */
 async function roads({x,y}){
@@ -873,7 +885,9 @@ async function roads({x,y}){
   // how built-up each corner of the tile is
   const TG=20,town=new Float32Array(TG*TG);for(const f of T.building||[]){const i=Math.floor((f.x0+f.x1)/8192*TG),j=Math.floor((f.y0+f.y1)/8192*TG);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(i+a>=0&&j+b>=0&&i+a<TG&&j+b<TG)town[(j+b)*TG+i+a]+=1}
   const townAt=(px,py)=>town[Math.max(0,Math.min(TG-1,Math.floor(py/4096*TG)))*TG+Math.max(0,Math.min(TG-1,Math.floor(px/4096*TG)))]
-  const SPN=await bridges(x,y,mk),use=[];for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c];if(f.t!==2||k===undefined||f.p.brunnel==='tunnel')continue;for(const g of f.g)if(g.length>1&&(f.L||f.p.brunnel!=='bridge'||!atMark((x+g[g.length>>1].x/4096)/16384,(y+g[g.length>>1].y/4096)/16384,1)))use.push({f,g,c,k,half:rwd(f)*.55,deck:SPN.has(f,g),lost:f.L*mk>=14})}
+  const SPN=await bridges(x,y,mk),TUN=await tunnels(x,y,mk),use=[];for(const l of TUN.tubes)if(l.own)use.push({f:l.f,g:l.g,c:l.c,k:RANK[l.c],half:l.w,deck:false,lost:false,z:l.z,zs:l.s})
+  // flag: 1 a bridge, 2 a cutting or a way through a house, 3 a tunnel. On all of them the car keeps to the road and not to the land
+  for(const f of T.transportation||[]){const c=f.p.class,k=RANK[c],way=passage(f,mk);if(f.t!==2||k===undefined||f.p.brunnel==='tunnel'&&!way)continue;for(const g of f.g)if(g.length>1&&(f.L||f.p.brunnel!=='bridge'||!atMark((x+g[g.length>>1].x/4096)/16384,(y+g[g.length>>1].y/4096)/16384,1)))use.push({f,g,c,k,half:rwd(f)*.55,deck:SPN.has(f,g),lost:f.L*mk>=14,way})}
   // junctions: points where more than two road ends meet. The markings stop there
   const deg=new Map();for(const o of use)if(o.k>1)o.g.forEach((q,i)=>{const id=Math.round(q.x)*9000+Math.round(q.y);let a=deg.get(id);if(!a)deg.set(id,a=[]);a.push([o.k,o.half,i&&i<o.g.length-1?2:1])})
   const RP=[],RO=[0],RM=[],spots=[]
@@ -881,31 +895,31 @@ async function roads({x,y}){
     if(k>1)g.forEach((q,i)=>{const a=deg.get(Math.round(q.x)*9000+Math.round(q.y));if(!a||a.reduce((s,v)=>s+v[2],0)<3)return;let w=0,big=0;for(const v of a){if(v[1]>w)w=v[1];if(v[0]>=k)big+=v[2]}cut.push([ds[i],w+2.5,big>2?w+3:0])})
     if(o.lost&&!deck)continue // a bridge that only touches this square from outside
     // the same height as the bridge deck in detail()
-    const span=deck&&SPN.top(o.f,g),top=(px,py,lf,s)=>deck?span(px,py,s)+.02:gh(px,py)+lf
+    const span=deck&&SPN.top(o.f,g),tube=s=>{let i=1;while(i<o.zs.length-1&&o.zs[i]<s)i++;const t=(s-o.zs[i-1])/(o.zs[i]-o.zs[i-1]||1);return o.z[i-1]+(o.z[i]-o.z[i-1])*Math.max(0,Math.min(1,t))},top=(px,py,lf,s)=>o.z?tube(s):deck?span(px,py,s)+.02:gh(px,py)+lf
     const at=[];for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],l=ds[i+1]-ds[i];if(l<.02)continue;const m=Math.max(1,Math.ceil(l/9));for(let q=0;q<m;q++)at.push([a.x+(b.x-a.x)*q/m,a.y+(b.y-a.y)*q/m,ds[i]+l*q/m])}at.push([g[g.length-1].x,g[g.length-1].y,L])
-    let prev=null,run=[],rail=[null,null];const flush=()=>{if(run.length>1){for(const q of run)RP.push(ex(q[0]),ny(q[1]),q[2]);RO.push(RP.length/3);RM.push(half,k,deck?1:0,o.f.p.oneway?1:0)}run=[]}
-    for(let i=0;i<at.length;i++){const[px,py,s]=at[i],lf=deck?0:SPN.lift(o.f,px,py);if(px<-24||py<-24||px>4120||py>4120){prev=null;rail=[null,null];flush();continue}
+    let prev=null,run=[],rail=[null,null],flag=0;const flush=()=>{if(run.length>1){for(const q of run)RP.push(ex(q[0]),ny(q[1]),q[2]);RO.push(RP.length/3);RM.push(half,k,flag,o.f.p.oneway?1:0)}run=[]}
+    for(let i=0;i<at.length;i++){const[px,py,s]=at[i],dug=deck||o.z?0:TUN.sink(o.f,px,py),lf=deck||o.z?0:SPN.lift(o.f,px,py)-dug,fl=o.z?3:deck?1:dug>.03||o.way?2:0;if(px<-24||py<-24||px>4120||py>4120){prev=null;rail=[null,null];flush();continue}
       const a=at[Math.max(0,i-1)],b=at[Math.min(at.length-1,i+1)],d1=[px-a[0],py-a[1]],d2=[b[0]-px,b[1]-py],l1=Math.hypot(...d1)||1,l2=Math.hypot(...d2)||1;let dx=(i?d1[0]/l1:0)+(i<at.length-1?d2[0]/l2:0),dy=(i?d1[1]/l1:0)+(i<at.length-1?d2[1]/l2:0);const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l
       const mt=i&&i<at.length-1?Math.min(1.35,1/Math.max(.5,Math.abs(d1[0]/l1*dx+d1[1]/l1*dy))):1 // wider in a bend, so the ribbon keeps its width
       let e=1,c=1;for(const q of cut){const d=Math.abs(s-q[0]);e=Math.min(e,ss(q[1],q[1]+1.2,d));if(q[2])c=Math.min(c,ss(q[2],q[2]+1.2,d))}
-      const W=half/mk*mt,X=(half+1.5)/mk*mt,pt=o=>[px-dy*o,py+dx*o],h=top(px,py,lf,s),hh=q=>deck||lf>.15?h:gh(q[0],q[1])+lf,r=pt(W),q=pt(-W),r2=pt(X),q2=pt(-X),ln=(o.f.p.lanes&&k>2?o.f.p.oneway?Math.min(8,o.f.p.lanes):o.f.p.lanes>2?20+Math.min(10,o.f.p.lanes):0:o.f.p.oneway?k>5?3:k>3?2:1:0)+100*(o.f.p.surf||0)
+      const W=half/mk*mt,X=(half+1.5)/mk*mt,pt=o=>[px-dy*o,py+dx*o],h=top(px,py,lf,s),hh=q=>deck||o.z||lf>.15||dug>.03?h:gh(q[0],q[1])+lf,r=pt(W),q=pt(-W),r2=pt(X),q2=pt(-X),ln=(o.f.p.lanes&&k>2?o.f.p.oneway?Math.min(8,o.f.p.lanes):o.f.p.lanes>2?20+Math.min(10,o.f.p.lanes):0:o.f.p.oneway?k>5?3:k>3?2:1:0)+100*(o.f.p.surf||0)+(o.z?5000:0)
       const v=[V(...q2,hh(q2),-half-1.5,s,half,0,e,c,k,ln),V(...q,hh(q),-half,s,half,0,e,c,k,ln),V(...r,hh(r),half,s,half,0,e,c,k,ln),V(...r2,hh(r2),half+1.5,s,half,0,e,c,k,ln),V(...q,hh(q),-half,s,half,1,e,c,k,ln),V(px,py,h,0,s,half,1,e,c,k,ln),V(...r,hh(r),half,s,half,1,e,c,k,ln)]
-      if(prev){const p=prev;if(!deck)shoulder.push(p[0],p[1],v[1],p[0],v[1],v[0],p[2],p[3],v[3],p[2],v[3],v[2]);asphalt[k].push(p[4],p[5],v[5],p[4],v[5],v[4],p[5],p[6],v[6],p[5],v[6],v[5])}prev=v;run.push([px,py,h])
+      if(prev){const p=prev;if(!deck&&!o.z)shoulder.push(p[0],p[1],v[1],p[0],v[1],v[0],p[2],p[3],v[3],p[2],v[3],v[2]);asphalt[k].push(p[4],p[5],v[5],p[4],v[5],v[4],p[5],p[6],v[6],p[5],v[6],v[5])}prev=v;if(fl!==flag&&run.length){const q=[px,py,h];if(fl>flag){const l=run[run.length-1];flush();flag=fl;run=[l]}else{run.push(q);flush();flag=fl}}flag=fl;run.push([px,py,h])
       if(px<0||py<0||px>4096||py>4096)continue
       const tw=townAt(px,py)
       // guard rails where the land drops away beside the road, guide posts on open country roads
-      if(k>1&&!deck&&lf<.3)for(const sd of[0,1]){const sg=sd?1:-1,o1=pt(sg*(half+.75)/mk),o2=pt(sg*(half+8)/mk),g1=gh(...o1),need=tw<6&&e>.9&&g1-gh(...o2)>2.1;if(need){box(...o1,g1-.2,.11,.92,[150,152,154],dx,dy,.4);const p=rail[sd];if(p&&s-p[3]<14){const nE=dy*sg,nN=dx*sg;for(const[a0,a1,t]of[[.46,.56,.5],[.56,.66,-.5],[.66,.78,.5]])quad([[p[0],p[1],p[2]+a0],[...o1,g1+a0],[...o1,g1+a1],[p[0],p[1],p[2]+a1]],nE*.8,nN*.8,t,[176,180,184],.4)}rail[sd]=[...o1,g1,s]}else rail[sd]=null
+      if(k>1&&!deck&&!fl&&lf<.3)for(const sd of[0,1]){const sg=sd?1:-1,o1=pt(sg*(half+.75)/mk),o2=pt(sg*(half+8)/mk),g1=gh(...o1),need=tw<6&&e>.9&&g1-gh(...o2)>2.1;if(need){box(...o1,g1-.2,.11,.92,[150,152,154],dx,dy,.4);const p=rail[sd];if(p&&s-p[3]<14){const nE=dy*sg,nN=dx*sg;for(const[a0,a1,t]of[[.46,.56,.5],[.56,.66,-.5],[.66,.78,.5]])quad([[p[0],p[1],p[2]+a0],[...o1,g1+a0],[...o1,g1+a1],[p[0],p[1],p[2]+a1]],nE*.8,nN*.8,t,[176,180,184],.4)}rail[sd]=[...o1,g1,s]}else rail[sd]=null
         if(!need&&k>2&&k<7&&tw<3&&e>.9&&Math.floor(s/45)!==Math.floor((at[Math.max(0,i-1)][2])/45)){const o3=pt(sg*(half+.95)/mk),g3=gh(...o3);box(...o3,g3-.2,.12,.98,[238,238,234],dx,dy);box(...o3,g3+.78,.135,.17,[26,26,28],dx,dy);box(...o3,g3+.985,.12,.07,[238,238,234],dx,dy)}}
-      if(!deck&&lf<.05&&k>1&&k<6&&e>.99&&s>14&&L-s>14)spots.push([px,py,dx,dy,half,k,tw,hash(Math.round(px),Math.round(py))])}
+      if(!deck&&!fl&&lf<.05&&k>1&&k<6&&e>.99&&s>14&&L-s>14)spots.push([px,py,dx,dy,half,k,tw,hash(Math.round(px),Math.round(py))])}
     flush()}
   // tracks: every tram line and railway track in its own place. kind 3 lies in the street, kind 4 on gravel
   const TK=[];for(const f of T.transportation||[]){const rail=f.p.class==='rail';if(f.t!==2||!rail&&f.p.class!=='transit'||f.p.brunnel==='tunnel'||rail&&f.L*mk>=14)continue;const W=rail?1.9:1.2
     for(const g of f.g){const dk=f.L*mk>=14?SPN.top(f,g):null;if(f.L*mk>=14&&!dk)continue;let s=0,pv=null;for(let i=0;i<g.length;i++){const a=g[Math.max(0,i-1)],c2=g[Math.min(g.length-1,i+1)],l=Math.hypot(c2.x-a.x,c2.y-a.y)||1,dx=(c2.x-a.x)/l,dy=(c2.y-a.y)/l,q=g[i],nx=g[i+1],seg=nx?Math.hypot(nx.x-q.x,nx.y-q.y)*mk:0,m=Math.max(1,Math.ceil(seg/8));for(let j=0;j<(nx?m:1);j++){const px=nx?q.x+(nx.x-q.x)*j/m:q.x,py=nx?q.y+(nx.y-q.y)*j/m:q.y;if(px<-24||py<-24||px>4120||py>4120){pv=null;continue}
-      const lf=SPN.lift(f,px,py),S=s+seg*j/m,p1=[px+dy*W/mk,py-dx*W/mk],p2=[px-dy*W/mk,py+dx*W/mk],h=rail?gh(px,py)+.12+lf:dk?dk(px,py,S)+.03:0,v=[V(...p1,h||gh(...p1)+lf,-W,S,W,rail?4:3,1,1,2,0),V(...p2,h||gh(...p2)+lf,W,S,W,rail?4:3,1,1,2,0)];if(pv)TK.push(pv[0],pv[1],v[1],pv[0],v[1],v[0]);pv=v}s+=seg}}}
+      const lf=SPN.lift(f,px,py)-(rail?0:TUN.sinkAt(px,py,6)),S=s+seg*j/m,p1=[px+dy*W/mk,py-dx*W/mk],p2=[px-dy*W/mk,py+dx*W/mk],h=rail?gh(px,py)+.12+lf:dk?dk(px,py,S)+.03:0,v=[V(...p1,h||gh(...p1)+lf,-W,S,W,rail?4:3,1,1,2,0),V(...p2,h||gh(...p2)+lf,W,S,W,rail?4:3,1,1,2,0)];if(pv)TK.push(pv[0],pv[1],v[1],pv[0],v[1],v[0]);pv=v}s+=seg}}}
   // zebra crossings at their real spots
-  for(const[px,py,an,w]of T.cross||[]){const dx=Math.cos(an),dy=Math.sin(an),H2=w/2,at=(u,s)=>[px-dy*u/mk+dx*s/mk,py+dx*u/mk+dy*s/mk],v=[[-H2,-1.7],[H2,-1.7],[H2,1.7],[-H2,1.7]].map(([u,s])=>{const q=at(u,s);return V(...q,gh(...q),u,s,H2,2,1,1,2,0)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
+  for(const[px,py,an,w]of T.cross||[]){const dx=Math.cos(an),dy=Math.sin(an),H2=w/2,at=(u,s)=>[px-dy*u/mk+dx*s/mk,py+dx*u/mk+dy*s/mk],v=[[-H2,-1.7],[H2,-1.7],[H2,1.7],[-H2,1.7]].map(([u,s])=>{const q=at(u,s);return V(...q,gh(...q)-TUN.sinkAt(px,py),u,s,H2,2,1,1,2,0)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
   // lane arrows, where the map knows them (docs/arrows, made by tools/arrows.mjs)
-  for(const[px,py,an,code]of AR||[]){const dx=Math.cos(an),dy=Math.sin(an),v=[[-.85,-2.3],[.85,-2.3],[.85,2.3],[-.85,2.3]].map(([u,s])=>{const X=px-dy*u/mk+dx*s/mk,Y=py+dx*u/mk+dy*s/mk;return V(X,Y,gh(X,Y),u,s,.85,5,1,1,2,code)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
+  for(const[px,py,an,code]of AR||[]){const dx=Math.cos(an),dy=Math.sin(an),v=[[-.85,-2.3],[.85,-2.3],[.85,2.3],[-.85,2.3]].map(([u,s])=>{const X=px-dy*u/mk+dx*s/mk,Y=py+dx*u/mk+dy*s/mk;return V(X,Y,gh(X,Y)-TUN.sinkAt(px,py,9),u,s,.85,5,1,1,2,code)});TK.push(v[0],v[1],v[2],v[0],v[2],v[3])}
   // parked cars: beside the road, far from each other, never in a house
   spots.sort((a,b)=>a[7]-b[7]);const cars=[],inB=(px,py)=>(T.building||[]).some(f=>f.t===3&&px>f.x0-3/mk&&px<f.x1+3/mk&&py>f.y0-3/mk&&py<f.y1+3/mk),inW=(px,py)=>(T.water||[]).some(f=>f.t===3&&px>f.x0&&px<f.x1&&py>f.y0&&py<f.y1&&f.g.reduce((c,r)=>c!==inRing(r,px,py),false))
   for(const[px,py,dx,dy,half,k,tw,h]of spots){if(cars.length>=14)break;const gap=tw>4?230:430;if(cars.some(c=>Math.hypot(c[0]-px,c[1]-py)*mk<gap))continue

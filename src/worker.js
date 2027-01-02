@@ -8,6 +8,7 @@ import earcut from 'earcut'
 import {PMTiles,FetchSource} from 'pmtiles'
 import {gate} from './gates.js'
 import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
+import {bare,reach} from './bare.js'
 import {readBuildings,readSmall,cut,unpack,withBox,SC,WIDE,ONE,TWO} from './over.js'
 import {planWires,isPower} from './wires.js'
 import {region,isMuslimStyle,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
@@ -135,8 +136,22 @@ const covered=(x,y)=>{if(y<0||y>4095)return 0;const i=y*4096+(x&4095);return cfg
 const share=(mx,my)=>{const u=mx*4096,v=my*4096,i=Math.floor(u),j=Math.floor(v),a=ss(0,1,u-i),b=ss(0,1,v-j);return(corner(i,j)*(1-a)+corner(i+1,j)*a)*(1-b)+(corner(i,j+1)*(1-a)+corner(i+1,j+1)*a)*b}
 // 0 no fine heights in this tile, 1 only fine heights, .5 both
 function fineIn(z,x,y){if(!cfg.fine||z<10)return 0;const k=4096/2**z,x0=Math.floor(x*k+1e-9),x1=Math.ceil((x+1)*k-1e-9),y0=Math.floor(y*k+1e-9),y1=Math.ceil((y+1)*k-1e-9);let on=0,off=0;for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)corner(i,j)?on++:off++;return!on?0:off?.5:1}
-async function heights(z,x,y){const f=fineIn(z,x,y);if(!f)return grid(elevTile,Math.min(ELEV_MAX,Math.max(0,z-2)),256,z,x,y)
-  const[A,F]=await Promise.all([f<1?grid(elevTile,Math.min(ELEV_MAX,z-2),256,z,x,y):null,grid(fineTile,Math.min(cfg.low||z<14?12:13,z-2),512,z,x,y,1)]);if(!F)return A||grid(elevTile,Math.min(ELEV_MAX,z-2),256,z,x,y)
+// Where no laser scan exists, the heights come from satellites. These saw the roofs of a city, not its streets: src/bare.js takes the houses out of the ground.
+// One piece of land is worked out for each square of zoom 12 to 14, finer squares use the one of zoom 14. All of them read the same zoom 12 pictures, so they agree at their edges
+const RIM=4,bares=new LRU(6),bareOf=(z,x,y)=>bares.get(z+'/'+x+'/'+y,()=>(async()=>{
+  // usual height of the houses (zoom 16 squares), two squares more on each side
+  const k=2**(16-z),W=k+4,hs=new Float32Array(W*W),near=new Map(),at=(i,j)=>[((x*k+i-2)%65536+65536)%65536,y*k+j-2];for(let j=0;j<W;j+=W-1)for(let i=0;i<W;i+=W-1){const[a,b]=at(i,j),q=(a>>8)+'/'+(b>>8);if(!near.has(q))near.set(q,usual(a>>8,b>>8))}
+  for(const[q,p]of near)near.set(q,await p);let town=0;for(let j=0;j<W;j++)for(let i=0;i<W;i++){const[a,b]=at(i,j),h=near.get((a>>8)+'/'+(b>>8));if(h&&(hs[j*W+i]=h[(b&255)*256+(a&255)]/2)>2)town=1}
+  if(!town)return null
+  const n=2**(12-z)*256,m=C*Math.cos(latOf((y+.5)/2**z))/1048576,pad=reach(m)+RIM,N=n+2*pad,X=x*n-pad,Y=y*n-pad,A=new Float32Array(N*N),B=new Float32Array(N*N).fill(NaN),jobs=[]
+  for(let ty=Math.max(0,Y>>8);ty<=Math.min(4095,(Y+N-1)>>8);ty++)for(let tx=X>>8;tx<=(X+N-1)>>8;tx++){const each=f=>{for(let j=Math.max(Y,ty*256);j<Math.min(Y+N,ty*256+256);j++)for(let i=Math.max(X,tx*256);i<Math.min(X+N,tx*256+256);i++)f((j-Y)*N+i-X,i-tx*256,j-ty*256)},wx=(tx+4096)%4096
+    jobs.push(elevTile(12,wx,ty).then(h=>h&&each((o,i,j)=>{A[o]=h[j*256+i]})),cfg.fineUrl&&fineTile(12,wx,ty).then(h=>h&&each((o,i,j)=>{const q=(j*512+i)*2;B[o]=(h[q]+h[q+1]+h[q+512]+h[q+513])/4})))}
+  await Promise.all(jobs);for(let i=0;i<N*N;i++)if(B[i]!==B[i])B[i]=A[i] // the second survey did not answer: the first one alone
+  const h=bare(A,B,N,m,hs,W,i=>(i-pad+.5)/16+1.5),S=1048576
+  return(mx,my)=>{const u=mx*S-X-.5,v=my*S-Y-.5,i=Math.floor(u),j=Math.floor(v);if(i<pad-RIM||j<pad-RIM||i>N-pad+RIM-2||j>N-pad+RIM-2)return NaN;const a=u-i,b=v-j,o=j*N+i;return(h[o]*(1-a)+h[o+1]*a)*(1-b)+(h[o+N]*(1-a)+h[o+N+1]*a)*b}})().catch(e=>{bares.m.delete(z+'/'+x+'/'+y);throw e}))
+async function seen(z,x,y){const k=2**Math.max(0,z-14),[A,G]=await Promise.all([grid(elevTile,Math.min(ELEV_MAX,Math.max(0,z-2)),256,z,x,y),z<12||!cfg.high?null:bareOf(Math.min(14,z),Math.floor(x/k),Math.floor(y/k))]);return G?(mx,my)=>{const h=G(mx,my);return h===h?h:A(mx,my)}:A}
+async function heights(z,x,y){const f=fineIn(z,x,y);if(!f)return seen(z,x,y)
+  const[A,F]=await Promise.all([f<1?seen(z,x,y):null,grid(fineTile,Math.min(cfg.low||z<14?12:13,z-2),512,z,x,y,1)]);if(!F)return A||seen(z,x,y)
   return A?(mx,my)=>{const k=share(mx,my);return k<=0?A(mx,my):k>=1?F(mx,my):A(mx,my)*(1-k)+F(mx,my)*k}:F}
 
 export const bright=(rgb,k)=>rgb.map(v=>Math.max(0,Math.min(255,v*k)))
@@ -429,7 +444,7 @@ async function wires(x,y,mk){const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<
   await Promise.all([...new Set(W.spans.flatMap(s=>[0,.25,.5,.75,1].map(t=>Math.floor((s.a.at.x+(s.b.at.x-s.a.at.x)*t)/4096)+','+Math.floor((s.a.at.y+(s.b.at.y-s.a.at.y)*t)/4096))))].map(async k=>{const[a,b]=k.split(',').map(Number);if(ok(b))hs.set(k,await inTime(dipped(X(a),y+b).catch(()=>null),6000))}))
   W.gh=(px,py)=>{const H=hs.get(Math.floor(px/4096)+','+Math.floor(py/4096));return H?H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX:null};return W}
 // usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
-const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
+const usuals=new LRU(6),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
 // churches, palaces and public houses: tall arched windows, no shops and no flower boxes
 const GRAND=/^(church|chapel|cathedral|monastery|mosque|temple|castle|palace|museum|library|government|courthouse|townhall|theatre|parliament|train_station|synagogue|shrine|presbytery)$/
 async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){

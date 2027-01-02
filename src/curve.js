@@ -14,10 +14,10 @@ const edge=(p,d)=>{let m=1e9;if(d)for(let e=0;e<=4096;e+=4096){const t=(e-p)/d;i
 // an arm of a corner: a line, its point there, and the way to the next point
 const arm=(l,i,d)=>{const a=l.g[i],b=l.g[i+d],x=b.x-a.x,y=b.y-a.y,n=Math.hypot(x,y);return{l,i,d,x:x/n,y:y/n,n}},cos=(a,b)=>-(a.x*b.x+a.y*b.y) // 1: straight on
 const FLAT=.9945,BACK=-.98 // under 6 degrees nobody sees a corner, and a road that turns back on itself has no arc
-// fs: the features of a square, mk: metres in one unit. Changes their lines in place
-export function curveRoads(fs,mk){const L=[],N=new Map(),MANY=[],NEW=new Set(),key=q=>Math.round(q.x)*9000+Math.round(q.y)
+// fs: the features of a square, mk: metres in one unit. Changes their lines in place. A square without any road (sea, desert) has no list: it gets an empty one
+export function curveRoads(fs=[],mk){const L=[],N=new Map(),MANY=[],NEW=new Set(),key=q=>Math.round(q.x)*9000+Math.round(q.y)
   // most points belong to one line only, so a place with a single line costs one number: line * 65536 + point. Places with more lines: -1 - index in MANY
-  for(const f of fs||[]){const r=RANK[f.p.class];if(f.t!==2||r===undefined)continue;for(let k=0;k<f.g.length;k++){let g=f.g[k];for(let i=1;i<g.length;i++)if(g[i].x===g[i-1].x&&g[i].y===g[i-1].y){g=g.filter((q,i)=>!i||q.x!==f.g[k][i-1].x||q.y!==f.g[k][i-1].y);break}
+  for(const f of fs){const r=RANK[f.p.class];if(f.t!==2||r===undefined)continue;for(let k=0;k<f.g.length;k++){let g=f.g[k];for(let i=1;i<g.length;i++)if(g[i].x===g[i-1].x&&g[i].y===g[i-1].y){g=g.filter((q,i)=>!i||q.x!==f.g[k][i-1].x||q.y!==f.g[k][i-1].y);break}
       if(g.length<2||g.length>65535)continue;const l=L.length;L.push({f,k,g,r,at:null})
       for(let i=0;i<g.length;i++){const id=key(g[i]),me=l*65536+i,o=N.get(id);if(o===undefined)N.set(id,me);else if(o<0)MANY[-1-o].push(me);else N.set(id,-MANY.push([o,me]))}}}
   // at: the new place of a point, or an array of points instead of it: [before, the middle, after]

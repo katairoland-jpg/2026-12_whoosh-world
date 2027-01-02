@@ -12,4 +12,5 @@ const run=(...f)=>curveRoads(f,mk).map(f=>f.g[0]),at=(g,q)=>g.some(p=>p.x===q.x&
 {const[a,b]=run(road('primary',[500,500],[800,500],[1100,500]),road('path',[800,300],[800,500],[900,700]));ok(at(a,b.find(q=>q.x===800&&q.y===500)||{})&&a.length===3,'a path does not move the road it crosses')}
 {const r=road('minor',[3800,300],[4080,420],[4300,300]),l=road('minor',[-296,300],[-16,420],[204,300]),y=(g,X)=>{for(let i=1;i<g.length;i++)if(g[i-1].x<=X&&g[i].x>X){const a=g[i-1],b=g[i];return a.y+(b.y-a.y)*(X-a.x)/(b.x-a.x)}};const d=Math.abs(y(run(r)[0],4096)-y(run(l)[0],0))*mk;ok(d<.01,'two squares meet at their edge, gap '+d.toFixed(3)+' m')}
 {const f=run(road('minor',[500,500],[800,500],[1100,680]),road('rail',[760,400],[766,500],[772,501],[778,503],[784,505],[820,600])),k=f.map(g=>new Set(g.map(q=>Math.round(q.x)+','+Math.round(q.y))));ok(![...k[0]].some(q=>k[1].has(q)),'two lines that never met get no common point')}
+{const o=curveRoads(undefined,mk);ok(Array.isArray(o)&&!o.length,'a square without roads (sea, desert) gets an empty list')}
 console.log(bad.length?bad.length+' BAD':'all ok');process.exit(bad.length?1:0)

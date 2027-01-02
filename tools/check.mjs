@@ -53,6 +53,26 @@ for(const lang of['en','hu'])for(const[w,h]of[[320,568],[320,460],[568,320],[768
 {const cx=await b.newContext({viewport:{width:1280,height:800}}),p=await cx.newPage();await offline(p);await p.goto(`${base}?manual&lang=en`);await ready(p);for(const q of['#mRep','#mSky']){await p.click(q);await p.keyboard.press('Escape');ok(await p.evaluate(()=>[...document.querySelectorAll('.panel')].every(e=>e.hidden)),`Escape closes ${q} in the main menu`)}
   // the form keeps the keyboard, keeps a picture out that was left out, and says what is really sent
   const at=()=>p.evaluate(()=>{const a=document.activeElement;return document.querySelector('#repP').contains(a)?'in '+a.id:a.id}),told=()=>p.textContent('#rpD')
+  // Follow the centre of either deck uphill and downhill. An old endpoint
+  // used to hold the car at one height for nearly the width of a lane.
+  ok(await p.evaluate(()=>{
+    const D=W.DR,x=8192,y=8192,k=y*16384+x,old=D.tiles.get(k),rp=[]
+    const lat=Math.atan(Math.sinh(-Math.PI/16384)),lon=m=>2*Math.PI*(.5+m/2000)/16384
+    for(const base of [52,40])for(let i=0;i<=96;i+=8)rp.push(i,0,base+i*.12)
+    D.tiles.set(k,{x,y,st:2,r:{span:2000,rp,ro:[0,13,26],rm:[5.3,7,1,1,5.3,7,3,1]}})
+    try{
+      for(const base of [40,52])for(const direction of [1,-1]){
+        const start=direction===1?0:96
+        let z=base+start*.12
+        for(let i=1;i<=170;i++){
+          const m=start+direction*i*.56,q=D.roadAt(lat,lon(m),z,45,0,[direction,0])
+          if(!q||q.deck!==(base===40?3:1)||Math.abs(q.z-(base+m*.12))>.001)return false
+          z=q.z
+        }
+      }
+      return true
+    }finally{if(old)D.tiles.set(k,old);else D.tiles.delete(k)}
+  }),'computer: both stacked roads follow the slope through every segment')
   await p.focus('#mRep');await p.keyboard.press('Enter');let inside=(await at()).startsWith('in ');for(let i=0;i<9;i++){await p.keyboard.press(i<7?'Tab':'Shift+Tab');inside&&=(await at()).startsWith('in ')}await p.focus('#rpW');await p.keyboard.press('Escape');ok(inside&&await at()==='mRep','computer: Tab stays in the form, and closing it goes back to the button')
   await p.click('#mRep');const withPic=await told();await p.fill('#rpW','draft');await p.uncheck('#rpP');const without=await told();await p.click('#rpX');await p.click('#mRep');ok(/picture/.test(withPic)&&!/picture/.test(without)&&/place/.test(without)&&!await p.isChecked('#rpP')&&!await p.isVisible('#rpI')&&await p.inputValue('#rpW')==='draft'&&await told()===without,'computer: a picture that was left out stays out, and the form says so');await p.click('#rpX')
   const lose=()=>p.evaluate(()=>{window.old=1;document.querySelector('#c').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()}),back=()=>p.waitForFunction(()=>window.W&&!window.old,null,{timeout:30000}).then(()=>true,()=>false)

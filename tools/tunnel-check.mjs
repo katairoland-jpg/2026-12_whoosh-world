@@ -33,4 +33,30 @@ await look('long one',[['motorway','',0,[[-9000,700],[-8000,700]]],['motorway',T
 {const box=(x0,y0,x1,y1)=>[[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1},{x:x0,y:y0}]],f={p:{render_height:20},t:3,g:box(0,0,40,40),x0:0,y0:0,x1:40,y1:40},tube=(z,tun)=>[0,1,2,3].map(i=>({q:[{x:i*10,y:26},{x:i*10,y:14},{x:i*10+10,y:14},{x:i*10+10,y:26}],b:z-.5,t:z,car:true,tun})),on=(r,z)=>r.some(q=>q.x0<20&&q.x1>20&&q.y0<20&&q.y1>20&&100+(q.p.render_min_height||0)-(q.p.render_min_height?0:1.5)<z+6&&100+q.p.render_height>z)
   for(const[z,tun,t]of[[100,6.5,'on the ground'],[97,8.5,'in a shallow tube'],[92.5,8.5,'just under the cellar']]){const r=gate(f,tube(z,tun),{mk:1,gh:()=>100});ok(r&&!on(r,z)&&r.some(q=>q.p.render_height>=19),'a house over the road '+t+' is open and still stands')}
   ok(!gate(f,tube(80,8.5),{mk:1,gh:()=>100}),'a house high above a tunnel stays as it is')}
+// A rounded map can leave a small gap at a bridge. Keep the matched line, not
+// the first geometry of a multipart feature or the ground above the entrance.
+for(const gap of [0,1,6,12]){
+  const line=(x,X,y)=>[{x,y},{x:X,y}]
+  const left=line(100,500,500),other=line(100,500,505),right=line(900,1100,500)
+  const bridge={t:2,p:{class:'motorway',brunnel:'bridge'},L:1000,g:[other,left,right]}
+  const tunnel={t:2,p:{class:'motorway',brunnel:T,layer:-1},g:[line(500+gap,900,500)]}
+  const plan=await planTunnels({mk:.5,wide,drive:()=>true,load:async(x,y)=>x||y?[]:[bridge,tunnel],
+    height:async()=>()=>55,bridges:async()=>({top:(f,g)=>()=>g===other?49:42})})
+  const [tube]=plan.tubes
+  ok(tube.port.every(Boolean)&&tube.z[0]===42&&tube.z.at(-1)===42,'bridge height across a '+gap*.5+' m map gap')
+}
+// A short motorway approach under a steep hill. The entrance cannot simply
+// follow the terrain, which rises much faster than a car can climb.
+{
+  const road=(kind,x,X,z)=>({t:2,p:{class:'motorway',brunnel:kind,layer:kind===T?-2:1},g:[[{x,y:500},{x:X,y:500}]],L:X-x,z})
+  const ways=[road('bridge',100,500,40),road('',500,750),road(T,750,1100),road('',1100,1300),road('bridge',1300,1500,70)]
+  const ground=x=>x<=500?40:x<=750?40+Math.sqrt((x-500)/250)*45:x<1100?110:70+25*(1300-x)/200
+  const p=await planTunnels({mk:.5,wide,drive:()=>true,load:async(x,y)=>x||y?[]:ways,
+    height:async()=>ground,bridges:async()=>({any:true,top:f=>()=>f.z,lift:()=>0})})
+  const [tube]=p.tubes
+  const outside=ways.filter(f=>!f.p.brunnel).map(f=>f.g[0].map(q=>ground(q.x)-p.sink(f,q.x,q.y)))
+  const slope=Math.max(...[tube,...p.cuts].map(steep))
+  ok(slope<.16,'bridge approaches and tunnel stay below 16% grade, measured '+(100*slope).toFixed(2)+'%')
+  ok(Math.abs(outside[0][1]-tube.z[0])<.01&&Math.abs(outside[1][0]-tube.z.at(-1))<.01&&outside[0][0]===40&&outside[1][1]===70,'cuttings meet both decks and tunnel ends')
+}
 if(bad.length){console.log('\n'+bad.length+' faults');process.exit(1)}

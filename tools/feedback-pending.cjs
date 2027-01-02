@@ -27,7 +27,7 @@ async function run(){
       await p.evaluate(()=>window.dispatchEvent(new ErrorEvent('error',{message:'Synthetic diagnostic'})))
       const note=await p.innerText('#rpD')
       assert.match(note,lang==='hu'?/hibaüzenetek.*90 nap/:/errors.*90 days/)
-      assert.doesNotMatch(note,/picture|a kép|game position|játékbeli/i)
+      assert.doesNotMatch(note,/picture|a kép|place in the game|játékbeli/i)
       await p.fill('#rpW','First draft')
       for(const status of [503,201]){
         release=null

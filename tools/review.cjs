@@ -69,7 +69,7 @@ async function review(browser, lang, width, height) {
     if(row.pictureDefault && await p.isVisible('#rpC')) flag('IDEA-01',scope,'picture selected')
     const disclosure = async picture => {
       const note=await p.innerText('#rpD')
-      const details=lang==='hu'?/játékbeli.*hibaüzenetek.*90 nap/:/game position.*errors.*90 days/
+      const details=lang==='hu'?/játékbeli.*hibaüzenetek.*90 nap/:/place in the game.*errors.*90 days/
       const mentionsPicture=lang==='hu'?/a kép/:/the picture/
       if(!details.test(note)||mentionsPicture.test(note)!==picture)
         flag('SAFE-05',scope,{picture,note})

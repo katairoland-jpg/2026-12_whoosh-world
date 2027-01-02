@@ -29,7 +29,7 @@ export function makeReport({$,open,close,toast,context,shot}){
     const details=[
       L('your words','a szöveged'),
       picture&&L('the picture','a kép'),
-      'la'in info&&L('game position and game state','játékbeli hely és játékállapot'),
+      'la'in info&&L('place in the game and game state','játékbeli hely és játékállapot'),
       L('device type','eszköztípus'),
       L('recent errors, if any','esetleges hibaüzenetek')
     ].filter(Boolean)

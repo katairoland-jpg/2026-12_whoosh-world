@@ -412,9 +412,11 @@ const powers=new LRU(60),powerOf=(x,y)=>powers.get(x+'/'+y,()=>street(x,y).then(
 // poles next door step aside for the same roads as they do there
 const verges=new LRU(6),verge=(x,y,mk)=>verges.get(x+'/'+y,()=>netOf(x,y).then(a=>offRoad(a.filter(CARS),mk,()=>.55)).catch(e=>{verges.m.delete(x+'/'+y);return null}))
 const CARS=f=>f.t===2&&/^(motorway|trunk|primary|secondary|tertiary|minor|service|busway|raceway)$/.test(f.p.class)&&f.p.brunnel!=='bridge'
+// the ground as detail() has it, lower beside water, so that a wire meets its pole on a river bank
+const dipped=async(x,y)=>{const n=16384,[H,T]=await Promise.all([heights(14,x,y),vectorTile(14,x,y)]),S=T.none?null:shoreIn(T,y);return S?(a,b)=>H(a,b)-S.dip((a*n-x)*4096,(b*n-y)*4096)/EX:H}
 // the plan of the wires (wires.js) and the height of the ground wherever they go
 async function wires(x,y,mk){const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n,hs=new Map(),W=await planWires({x,y,mk,load:(a,b)=>ok(b)?inTime(powerOf(X(a),y+b),6000):null,spot:(a,b)=>ok(b)?inTime(verge(X(a),y+b,mk),6000):null,hide:(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)});if(!W)return null
-  await Promise.all([...new Set(W.spans.flatMap(s=>[0,.25,.5,.75,1].map(t=>Math.floor((s.a.at.x+(s.b.at.x-s.a.at.x)*t)/4096)+','+Math.floor((s.a.at.y+(s.b.at.y-s.a.at.y)*t)/4096))))].map(async k=>{const[a,b]=k.split(',').map(Number);if(ok(b))hs.set(k,await inTime(heights(14,X(a),y+b).catch(()=>null),6000))}))
+  await Promise.all([...new Set(W.spans.flatMap(s=>[0,.25,.5,.75,1].map(t=>Math.floor((s.a.at.x+(s.b.at.x-s.a.at.x)*t)/4096)+','+Math.floor((s.a.at.y+(s.b.at.y-s.a.at.y)*t)/4096))))].map(async k=>{const[a,b]=k.split(',').map(Number);if(ok(b))hs.set(k,await inTime(dipped(X(a),y+b).catch(()=>null),6000))}))
   W.gh=(px,py)=>{const H=hs.get(Math.floor(px/4096)+','+Math.floor(py/4096));return H?H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX:null};return W}
 // usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
 const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null

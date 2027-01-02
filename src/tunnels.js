@@ -66,7 +66,34 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
       // how much the road is already raised here
       const ls=byEnd.get(n)||[],bl=ls.find(l=>l.k===2)||nearBridge.get(n),up=bl?await raised(n,bl):room<1e9&&ls.length?await raised(n,ls[0]):0
       // the height data rounds off the slope around the entrance, so the road would climb a bump right before it. It goes in level with the road outside
-      let bump=0;if(!br&&up<.05)for(const[m,e]of out.D)if(e<=60)bump=Math.max(bump,g(n)-g(m)-.06*e);const cap=Math.min(40,.12*room);bump=Math.min(bump,10,cap);PT.set(n,{n,D:out.D,bar,up,cap,bump,z:g(n)+up-bump})}))
+      let bump=0;if(!br&&up<.05)for(const[m,e]of out.D)if(e<=60)bump=Math.max(bump,g(n)-g(m)-.06*e);let cap=Math.min(40,.12*room);bump=Math.min(bump,10,cap);
+      // The ground can climb much faster than the road between a bridge
+      // and a tunnel. Work backwards from low points along the road graph.
+      // Keep other portals, decks and the edge of the survey fixed.
+      let grade
+      if(!br&&up<.05&&bar.some(([m])=>hasBr.has(m))&&ls.some(l=>l.c==='motorway'||l.c==='trunk')){
+        const slope=.12,from=[],edge=[],links=new Map()
+        for(const m of out.D.keys()){
+          // A seed's cost is its elevation expressed in metres of travel.
+          // The cheapest path gives the highest profile below the terrain
+          // that still respects the design grade from every lower point.
+          from.push([m,g(m)/slope])
+          links.set(m,(LA.get(m)||[]).filter(([v])=>out.D.has(v)))
+          if(m!==n&&(isP(m)||(LA.get(m)||[]).some(([v])=>!out.D.has(v))))edge.push([m,0])
+        }
+        const low=flood(links,from,Infinity).D
+        for(const [m] of bar)if(hasBr.has(m)&&g(m)-low.get(m)*slope>.03)edge.push([m,0])
+        const limit=flood(links,edge,Infinity).D
+        // Fade the excavation before any unsurveyed side road (1:4 batter).
+        const drop=m=>Math.max(0,Math.min(40,g(m)-low.get(m)*slope,.25*(limit.get(m)??Infinity)))
+        if(drop(n)>bump+.15){
+          grade=new Map()
+          for(const m of out.D.keys())grade.set(m,drop(m))
+          bump=grade.get(n)
+          cap=bump
+        }
+      }
+      PT.set(n,{n,D:out.D,bar,up,cap,bump,grade,z:g(n)+up-bump})}))
     const near=flood(TA,C.p.map(n=>[n,0]),1e9);for(const[n,e]of near.D)DT.set(n,e)
     const base=new Map();if(C.mega){for(const n of C.n){const e=DT.get(n)??1e9,p=PT.get(near.by.get(n));base.set(n,g(n)-(p?Math.min(9.5,Math.max(0,g(p.n)-p.z)+SLOPE*e):9.5))}for(const n of C.p)base.set(n,PT.get(n).z)}
     else{ // lines between the ends and the forks. A fork gets the balance of the lines that meet there
@@ -89,7 +116,12 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
     for(const n of C.p){const p=PT.get(n),d=p.bump+(E.get(n)||0);p.zP=g(n)-d;p.on=!hasBr.has(n)&&d>.15&&p.cap>.05;p.z1=g(n)+p.up-(p.on?Math.min(soft(d),p.cap):0)}
     const by=flood(TA,C.p.map(n=>[n,0]),40);const add=[];for(const[n,e]of by.D){const p=PT.get(by.by.get(n)),T=Math.min(30,.5*(C.len?.get(n)??60));add.push([n,(p.z1-Z.get(p.n))*(1-ss(0,T,e))])}for(const[n,v]of add)Z.set(n,Z.get(n)+v)}
   // 3. how far the roads outside go down
-  const SK=new Map();for(const p of PT.values()){if(!p.on)continue;const B=p.bar.length?flood(LA,p.bar,1e9).D:null;for(const[n,e]of p.D){const d=g(n)-(p.zP+SLOPE*e);let v=e?soft(d)*(1-ss(REACH*.6,REACH,e)):g(n)+p.up-p.z1;if(B)v=Math.min(v,.12*(B.get(n)??1e9));if(v>(SK.get(n)||.03))SK.set(n,v)}}
+  const SK=new Map();for(const p of PT.values()){if(!p.on)continue
+    if(p.grade){
+      for(const [n,v] of p.grade)if(v>(SK.get(n)||.03))SK.set(n,v)
+      continue
+    }
+    const B=p.bar.length?flood(LA,p.bar,1e9).D:null;for(const[n,e]of p.D){const d=g(n)-(p.zP+SLOPE*e);let v=e?soft(d)*(1-ss(REACH*.6,REACH,e)):g(n)+p.up-p.z1;if(B)v=Math.min(v,.12*(B.get(n)??1e9));if(v>(SK.get(n)||.03))SK.set(n,v)}}
   // two roadways side by side share one height, except right at their ends
   const T0=L.filter(l=>l.k===1&&Z.has(l.n[0])&&l.x1>-400&&l.x0<U+400&&l.y1>-400&&l.y0<U+400),at=(l,i,t)=>{const a=Z.get(l.n[i-1]),b=Z.get(l.n[i]);return a+(b-a)*t}
   for(const l of T0){l.z=l.n.map(n=>Z.get(n));l.mate=T0.filter(o=>o!==l&&o.x1>l.x0-60&&o.x0<l.x1+60&&o.y1>l.y0-60&&o.y0<l.y1+60)}

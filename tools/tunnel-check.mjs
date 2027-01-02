@@ -45,4 +45,18 @@ for(const gap of [0,1,6,12]){
   const [tube]=plan.tubes
   ok(tube.port.every(Boolean)&&tube.z[0]===42&&tube.z.at(-1)===42,'bridge height across a '+gap*.5+' m map gap')
 }
+// A short motorway approach under a steep hill. The entrance cannot simply
+// follow the terrain, which rises much faster than a car can climb.
+{
+  const road=(kind,x,X,z)=>({t:2,p:{class:'motorway',brunnel:kind,layer:kind===T?-2:1},g:[[{x,y:500},{x:X,y:500}]],L:X-x,z})
+  const ways=[road('bridge',100,500,40),road('',500,750),road(T,750,1100),road('',1100,1300),road('bridge',1300,1500,70)]
+  const ground=x=>x<=500?40:x<=750?40+Math.sqrt((x-500)/250)*45:x<1100?110:70+25*(1300-x)/200
+  const p=await planTunnels({mk:.5,wide,drive:()=>true,load:async(x,y)=>x||y?[]:ways,
+    height:async()=>ground,bridges:async()=>({any:true,top:f=>()=>f.z,lift:()=>0})})
+  const [tube]=p.tubes
+  const outside=ways.filter(f=>!f.p.brunnel).map(f=>f.g[0].map(q=>ground(q.x)-p.sink(f,q.x,q.y)))
+  const slope=Math.max(...[tube,...p.cuts].map(steep))
+  ok(slope<.16,'bridge approaches and tunnel stay below 16% grade, measured '+(100*slope).toFixed(2)+'%')
+  ok(Math.abs(outside[0][1]-tube.z[0])<.01&&Math.abs(outside[1][0]-tube.z.at(-1))<.01&&outside[0][0]===40&&outside[1][1]===70,'cuttings meet both decks and tunnel ends')
+}
 if(bad.length){console.log('\n'+bad.length+' faults');process.exit(1)}

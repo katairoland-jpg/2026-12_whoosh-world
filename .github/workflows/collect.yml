@@ -40,7 +40,6 @@ jobs:
         continue-on-error: true
         env:
           CHECK: heights-check.json
-          RAW: heights-raw.json.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: heights-check, path: heights-check.json, if-no-files-found: ignore }
@@ -48,7 +47,6 @@ jobs:
         if: always()
         run: |
           git add docs/world docs/tall
-          [ "$BRANCH" = main ] || git add heights-raw.json.gz
           git commit -m "Collected map data" || exit 0
           for i in 1 2 3 4 5; do git pull --rebase --autostash origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0; sleep 10; done
           exit 1

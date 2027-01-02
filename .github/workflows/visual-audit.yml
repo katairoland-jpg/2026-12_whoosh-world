@@ -1,0 +1,60 @@
+name: Visual audit
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '24 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: visual-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build pull request candidate
+        if: github.event_name == 'pull_request'
+        run: npm run build
+      - name: Install visual test dependencies
+        run: |
+          npm ci --prefix tools/visual --ignore-scripts
+          tools/visual/node_modules/.bin/playwright install --with-deps chromium
+      - name: Capture and check
+        shell: bash
+        run: |
+          status=0
+          node tools/visual/run.mjs || status=$?
+          if [[ "$status" == 1 && -s visual-results/results.json ]]; then
+            echo "::warning::Visual findings require review. Download the visual-audit artifact."
+          else
+            exit "$status"
+          fi
+      - name: Write review summary
+        if: always()
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import fs from 'node:fs'
+          const r=JSON.parse(fs.readFileSync('visual-results/results.json'))
+          console.log('## Visual audit\n\nDownload visual-audit and open index.html. Image mode: '+r.baseline+'\n')
+          for(const s of r.results)console.log('- '+s.id+' **'+s.status+'** '+s.failures.join(', '))
+          console.log('\nPending: '+r.planned.join(', '))
+          if(r.fatal||!r.results.length||r.results.some(s=>s.status==='incomplete'))process.exitCode=2
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-audit
+          path: visual-results/
+          retention-days: 14
+          if-no-files-found: error

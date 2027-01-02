@@ -72,15 +72,20 @@ export async function planTunnels({load,height,bridges,mk,wide,drive}){
       // Keep other portals, decks and the edge of the survey fixed.
       let grade
       if(!br&&up<.05&&bar.some(([m])=>hasBr.has(m))&&ls.some(l=>l.c==='motorway'||l.c==='trunk')){
-        const slope=.12,from=[],edge=[]
-        for(const [m,d] of out.D){
+        const slope=.12,from=[],edge=[],links=new Map()
+        for(const m of out.D.keys()){
+          // A seed's cost is its elevation expressed in metres of travel.
+          // The cheapest path gives the highest profile below the terrain
+          // that still respects the design grade from every lower point.
           from.push([m,g(m)/slope])
+          links.set(m,(LA.get(m)||[]).filter(([v])=>out.D.has(v)))
           if(m!==n&&(isP(m)||(LA.get(m)||[]).some(([v])=>!out.D.has(v))))edge.push([m,0])
         }
-        const low=flood(LA,from,Infinity,m=>!out.D.has(m)).D
+        const low=flood(links,from,Infinity).D
         for(const [m] of bar)if(hasBr.has(m)&&g(m)-low.get(m)*slope>.03)edge.push([m,0])
-        const limit=flood(LA,edge,REACH,m=>!out.D.has(m)).D
-        const drop=m=>Math.max(0,Math.min(40,g(m)-low.get(m)*slope,.7*(limit.get(m)??REACH)))
+        const limit=flood(links,edge,Infinity).D
+        // Fade the excavation before any unsurveyed side road (1:4 batter).
+        const drop=m=>Math.max(0,Math.min(40,g(m)-low.get(m)*slope,.25*(limit.get(m)??Infinity)))
         if(drop(n)>bump+.15){
           grade=new Map()
           for(const m of out.D.keys())grade.set(m,drop(m))

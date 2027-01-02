@@ -106,6 +106,9 @@ Parked cars stand beside real roads all over the world (red marks on the map, "C
 
 Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected places only: `tools/arrows.mjs` writes `docs/arrows` ("Collect lane arrows" on GitHub, or change `data/arrows.json`). In snow the car leaves tracks, they stay when you get out.
 
+## Curved roads
+The map knows a road only as straight lines from point to point. `src/curve.js` turns each corner into a small arc as soon as a square is read (`curved` in `src/worker.js`), so the ground picture, the road to drive on, bridges, trees and cars all get the same curve. Straight parts stay exactly where they are, and the middle of a bend moves by 2.5 m at most, 1.2 m where other roads join. Crossings keep one common point, and nothing changes on the edge of a square, so neighbours still meet. More pieces in an arc: make `STEP` smaller. Check after a change: `node tools/curve-check.mjs`.
+
 ## Bridges and the roadside
 Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one height line for everything on them. `src/spans.js` takes it from the real roads there, `bend()` in `src/main.js` bends the model to it, and road, tram and path lie on the same line. The two ends must lie on the middle of the real road. `CLEAR` holds the real clearance above the water.
 
@@ -135,6 +138,18 @@ A road never tilts sideways with the hillside. `src/level.js` cuts it into the l
 It is done in the heights themselves (`roaded` in `src/worker.js`), so land, road surface, houses, trees, guard rails, bridges and the car all agree, and every map square finds the same answer by itself. It starts at zoom 17. Close to you the land has cells of 1.6 m (`Nz` in `src/main.js`), otherwise the cut would be lost between two corners. Check after a change: `node tools/level-check.mjs`.
 
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
+
+## Tunnels
+The map only says that a road is a tunnel. `src/tunnels.js` plans every road tunnel on the globe, and like the bridges every map square finds the same answer by itself:
+1. It follows a tunnel from square to square until its real ends, up to 60 squares (Mont Blanc, Laerdal). A road on the ground or a bridge goes on there.
+2. The roadway runs from end to end in one line. It goes deeper where there is less than 7.4 m of land above it: flat towns, rivers, the sea.
+3. Where an end lies lower than the land, the road outside goes down to it in an open cutting with walls, 9 % steep and at most 200 m long. Side streets in reach go down with it. Right behind a bridge there is no cutting: the end keeps the height of the bridge (Yerba Buena Island).
+4. Two roadways side by side share one height, and there is no wall between them where they touch.
+5. There is one plain form: level roadway, upright walls, flat ceiling 5.6 m up with slanted corners, yellow stripe, lamps, a concrete frame at the entrance. No snow and no rain inside.
+6. The land is not bent. Its shader leaves out the ground inside a tunnel or a cutting (`holes`, `dig()` in `src/main.js`), at most 16 pieces for one piece of land, 10 on phones.
+7. A short lane (service, minor, track, under 60 m; larger roads under 30 m) without a lower map layer is a way through a house. It stays on the ground. Houses over it, over a cutting or over a tube with little land above it are opened like those on bridges (`src/gates.js`).
+
+The road list for driving marks each road: 1 bridge, 2 cutting or way through a house, 3 tunnel. On 2 and 3 the walls hold the car, and the camera stays between them. Railway tunnels are not built. `node tools/tunnel-check.mjs` tests the plan on made-up hills, streets, a sea, a bridge, a fork and a 17 km tunnel, without map servers.
 
 ## Handling
 Rally style, fun first. Steer and tap the brake (or Space) to drift, straighten the stick to end it. The car cannot spin round. Loose parts bounce and stay on the road. Without a wheel it pulls to that side. At full damage it falls apart and stops until "Repair" (R). Houses, parked cars and tree trunks are solid, bushes are soft. Rough ground and jumps do no harm, the suspension takes them (`HARD` in `src/drive.js`): only a fall from about 30 m bends something. "Sit inside" (C) is the driver's seat. Speed blur is off for people who ask their device for less motion.

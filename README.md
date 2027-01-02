@@ -137,6 +137,8 @@ A road never tilts sideways with the hillside. `src/level.js` cuts it into the l
 
 It is done in the heights themselves (`roaded` in `src/worker.js`), so land, road surface, houses, trees, guard rails, bridges and the car all agree, and every map square finds the same answer by itself. It starts at zoom 17. Close to you the land has cells of 1.6 m (`Nz` in `src/main.js`), otherwise the cut would be lost between two corners. Check after a change: `node tools/level-check.mjs`.
 
+The car stands on the land you see: `groundAt` in `src/main.js` takes the height from the piece of land that is drawn, never from a finer or coarser one that is only loaded, and no wheel goes below it (`LIFT` in `src/drive.js`). Check: `node tools/sink-check.mjs` drives beside a cut road in the three picture steps of a phone.
+
 The rule for the roadside: nothing stands on a road. Trees, lamps, signs, benches, fences and small houses move to the side or go (`offRoad`, `placed` in `src/worker.js`). A small house at a bus stop becomes an open shelter.
 
 ## Tunnels

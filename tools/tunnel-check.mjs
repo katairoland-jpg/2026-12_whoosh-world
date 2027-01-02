@@ -1,7 +1,7 @@
 // Checks the plan of the tunnels (src/tunnels.js) without map servers: node tools/tunnel-check.mjs
 // Made-up roads in made-up land: through a hill, under a flat street, under water, straight off a bridge, twin tubes, a fork, a way through a house.
 // Asks: do all squares find the same heights, is there land above, is nothing too steep, does the road outside meet the entrance
-import {planTunnels,HIGH} from '../src/tunnels.js';import {planSpans} from '../src/spans.js'
+import {planTunnels,HIGH} from '../src/tunnels.js';import {planSpans} from '../src/spans.js';import {gate} from '../src/gates.js'
 const mk=.35,U=4096,W={motorway:11,secondary:8,minor:6,service:4},wide=f=>W[f.p.class]||3,M=v=>v/mk,bad=[]
 const ok=(c,t)=>{console.log(c?'ok  ':'BAD ',t);if(!c)bad.push(t)}
 // ways: [class, kind, layer, [x, y in metres...]]. The world is a plane, square 0,0 starts at 0,0
@@ -29,4 +29,8 @@ await look('twin tubes',[0,11].flatMap(d=>[['motorway','',0,[[100,700+d],[1100,7
 await look('fork',[['secondary','',0,[[100,700],[1100,700]]],['secondary',T,-1,[[1100,700],[1400,700]]],['secondary',T,-1,[[1400,700],[1750,620]]],['secondary',T,-1,[[1400,700],[1750,800]]],['secondary','',0,[[1750,620],[2700,620]]],['secondary','',0,[[1750,800],[2700,800]]]],hill)
 await look('long one',[['motorway','',0,[[-9000,700],[-8000,700]]],['motorway',T,-1,[[-8000,700],[9000,720]]],['motorway','',0,[[9000,720],[9900,720]]]],x=>Math.abs(x-500)<8500?200+1500*Math.cos((x-500)/8500*Math.PI/2):200,{squares:[[-3,0],[0,0],[1,0],[6,0]]})
 {const P=await world([['service',T,undefined,[[700,700],[720,700]]],['service','',0,[[600,700],[700,700]]]],flat).plan(0,0);ok(!P.any,'a way through a house is no tunnel')}
+{const a=async(c,x)=>(await world([[c,T,undefined,[[700,700],[x,700]]],[c,'',0,[[600,700],[700,700]]],[c,'',0,[[x,700],[900,700]]]],flat).plan(0,0)).any;ok(!await a('motorway',720)&&await a('motorway',760),'a main road goes through a house on the ground, but a longer piece is a tunnel')}
+{const box=(x0,y0,x1,y1)=>[[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1},{x:x0,y:y0}]],f={p:{render_height:20},t:3,g:box(0,0,40,40),x0:0,y0:0,x1:40,y1:40},tube=(z,tun)=>[0,1,2,3].map(i=>({q:[{x:i*10,y:26},{x:i*10,y:14},{x:i*10+10,y:14},{x:i*10+10,y:26}],b:z-.5,t:z,car:true,tun})),on=(r,z)=>r.some(q=>q.x0<20&&q.x1>20&&q.y0<20&&q.y1>20&&100+(q.p.render_min_height||0)-(q.p.render_min_height?0:1.5)<z+6&&100+q.p.render_height>z)
+  for(const[z,tun,t]of[[100,6.5,'on the ground'],[97,8.5,'in a shallow tube'],[92.5,8.5,'just under the cellar']]){const r=gate(f,tube(z,tun),{mk:1,gh:()=>100});ok(r&&!on(r,z)&&r.some(q=>q.p.render_height>=19),'a house over the road '+t+' is open and still stands')}
+  ok(!gate(f,tube(80,8.5),{mk:1,gh:()=>100}),'a house high above a tunnel stays as it is')}
 if(bad.length){console.log('\n'+bad.length+' faults');process.exit(1)}

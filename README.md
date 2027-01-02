@@ -142,7 +142,7 @@ The map only says that a road is a tunnel. `src/tunnels.js` plans every road tun
 4. Two roadways side by side share one height, and there is no wall between them where they touch.
 5. There is one plain form: level roadway, upright walls, flat ceiling 5.6 m up with slanted corners, yellow stripe, lamps, a concrete frame at the entrance. No snow and no rain inside.
 6. The land is not bent. Its shader leaves out the ground inside a tunnel or a cutting (`holes`, `dig()` in `src/main.js`), at most 16 pieces for one piece of land, 10 on phones.
-7. A short lane (service, minor, track, under 60 m) without a lower map layer is a way through a house. It stays on the ground.
+7. A short lane (service, minor, track, under 60 m; larger roads under 30 m) without a lower map layer is a way through a house. It stays on the ground. Houses over it, over a cutting or over a tube with little land above it are opened like those on bridges (`src/gates.js`).
 
 The road list for driving marks each road: 1 bridge, 2 cutting or way through a house, 3 tunnel. On 2 and 3 the walls hold the car, and the camera stays between them. Railway tunnels are not built. `node tools/tunnel-check.mjs` tests the plan on made-up hills, streets, a sea, a bridge, a fork and a 17 km tunnel, without map servers.
 

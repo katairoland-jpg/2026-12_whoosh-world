@@ -9,8 +9,8 @@ import {clip} from './spans.js'
 // SLOPE: how steep a cutting is, REACH: how far it may go, MANY: squares we follow a tunnel, HIGH: room inside, CLR: from the roadway to the land above
 export const SLOPE=.09,REACH=200,MANY=60,HIGH=5.6,SIDE=1
 const CLR=7.4,STEP=12,U=4096,ss=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)},soft=d=>d<-1.2?0:d>1.2?d:(d+1.2)**2/4.8
-// a way through a house or under a roof is no tunnel: a short lane that the map does not put on a lower layer. It stays on the ground
-export const passage=(f,mk)=>{if(f.p.brunnel!=='tunnel'||+f.p.layer<0||!/^(service|minor|track)$/.test(f.p.class))return false;return f.g.every(g=>{let l=0;for(let i=1;i<g.length;i++)l+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y);return l*mk<60})}
+// a way through a house or under a roof is no tunnel: a short piece (larger roads: under 30 m, and not on the border of a square, where it may be longer) that the map does not put on a lower layer. It stays on the ground
+export const passage=(f,mk)=>{if(f.p.brunnel!=='tunnel'||+f.p.layer<0)return false;const lane=/^(service|minor|track)$/.test(f.p.class);return f.g.every(g=>{if(!lane&&g.some(q=>q.x<=1||q.y<=1||q.x>=U-1||q.y>=U-1))return false;let l=0;for(let i=1;i<g.length;i++)l+=Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y);return l*mk<(lane?60:30)})}
 const NONE={any:false,tubes:[],cuts:[],sink:()=>0,sinkAt:()=>0}
 class Heap{constructor(){this.a=[]}get size(){return this.a.length}
   push(k,v){const a=this.a;let i=a.length;a.push([k,v]);while(i){const p=i-1>>1;if(a[p][0]<=a[i][0])break;[a[p],a[i]]=[a[i],a[p]];i=p}}

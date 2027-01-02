@@ -1,6 +1,6 @@
 import {climate,mix,ss,vn} from './climate.js'
 import {planSpans} from './spans.js'
-import {planTunnels,buildTunnels,passage} from './tunnels.js'
+import {planTunnels,buildTunnels,passage,SIDE} from './tunnels.js'
 import {levelRoads} from './level.js'
 import {shoreOf,waterLine,BANK} from './shore.js'
 import {VectorTile} from '@mapbox/vector-tile'
@@ -607,12 +607,16 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     // a hut at a bus stop is an open shelter
     return{...f,x0:f.x0+ox,x1:f.x1+ox,y0:f.y0+oy,y1:f.y1+oy,p:hut?{...p,cls:'roof',floors:0,render_height:2.7,render_min_height:0,rs:'flat',rc:[96,104,112],wc:[96,104,112]}:p,g:f.g.map(r=>r.map(q=>({x:q.x+ox,y:q.y+oy})))}}
   // a building that a bridge may run through waits until the decks are known (gates.js)
-  const BRD=(T.transportation||[]).filter(f=>f.t===2&&f.L*mk>=5&&ROAD[f.p.class]),waits=[],plates=[]
+  const BRD=(T.transportation||[]).filter(f=>f.t===2&&f.L*mk>=5&&ROAD[f.p.class]),waits=[],plates=[],tubeBox=[]
+  // tunnels with little land above them, cuttings and ways through houses leave their room free as well
+  {const put=(g,w,z,tun=6.5)=>{for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y),X=-(b.y-a.y)/(l||1)*w/mk,Y=(b.x-a.x)/(l||1)*w/mk,za=z(a,i-1),zb=z(b,i);if(l*mk<.05||Math.min(gh(a.x,a.y)-za,gh(b.x,b.y)-zb)>14)continue;const q={q:[{x:a.x+X,y:a.y+Y},{x:a.x-X,y:a.y-Y},{x:b.x-X,y:b.y-Y},{x:b.x+X,y:b.y+Y}],b:Math.min(za,zb)-.5,t:Math.max(za,zb),car:true,tun};plates.push(q);tubeBox.push(withBox({},2,[q.q]))}}
+    for(const l of TUN.tubes)put(l.g,l.w+SIDE,(q,i)=>l.z[i],8.5);for(const l of TUN.cuts)for(let i=1;i<l.g.length;i++)if(l.d[i]>.5||l.d[i-1]>.5)put([l.g[i-1],l.g[i]],l.w+SIDE,(q,j)=>l.z[i-1+j])
+    for(const f of T.transportation||[])if(f.t===2&&RANK[f.p.class]!==undefined&&passage(f,mk))for(const g of f.g){const p=[g[0]];for(let i=1;i<g.length;i++){const a=g[i-1],n=Math.ceil(Math.hypot(g[i].x-a.x,g[i].y-a.y)*mk/4);for(let j=1;j<=n;j++)p.push({x:a.x+(g[i].x-a.x)*j/n,y:a.y+(g[i].y-a.y)*j/n})}put(p,rwd(f)*.55+.3,q=>gh(q.x,q.y))}}
   const draw=f=>{
     let cur=null,sg=0;const flush=()=>{if(cur)try{building(cur,f.p)}catch(e){}}
     for(const r of f.g){if(r.length<4)continue;let s=0;for(let i=0,j=r.length-1;i<r.length;j=i++)s+=(r[j].x-r[i].x)*(r[i].y+r[j].y)
       if(!sg)sg=Math.sign(s)||1;if(s*sg>0||!cur){flush();cur=[r]}else cur.push(r)}flush()}
-  for(const f0 of T.building||[]){if(f0.t!==3||f0.p.hide_3d)continue;const f=placed(f0);if(!f)continue;if(!f.p.own&&BRD.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0))waits.push(f);else draw(f)}
+  for(const f0 of T.building||[]){if(f0.t!==3||f0.p.hide_3d)continue;const f=placed(f0);if(!f)continue;if(!f.p.own&&(BRD.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0)||tubeBox.some(b=>b.x0<f.x1&&b.x1>f.x0&&b.y0<f.y1&&b.y1>f.y0)))waits.push(f);else draw(f)}
 
   // fences and hedges of the village
   // the plot lines and the map's roads do not always agree: never put a fence on a street

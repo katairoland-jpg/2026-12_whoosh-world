@@ -49,6 +49,10 @@ Value = how much more you recognise the place. Cost = work and loading time. "Te
 | Lane arrows (OpenStreetMap `turn:lanes`) | arrows on the asphalt | right and left hand traffic checked | 3 | 2 | in, through a collector of its own, collected places only |
 | Real cloud cover | how many clouds stand in the sky | same answer as the wind | 3 | 1 | in |
 | Weather stations: NOAA works, METAR blocked for web pages | same as Open-Meteo, only at stations | no gain over Open-Meteo | 1 | 2 | not needed |
+| Two satellite surveys compared, houses taken out (`src/bare.js`): AWS (2000) and Copernicus GLO-30 (2011 to 2015, comes with Mapterhorn) | false hills under towers, in 101 of the 220 collected places and three quarters of the high-rise areas, wherever no laser scan exists | against laser scans of 22 cities: false slopes on flat streets 7.8 to 1.8 %, height error 5.8 to 4.7 m. Dubai Marina 23 to 5 m. A little worse in Nagasaki and Hiroshima | 5 | 2 | in, whole world |
+| Copernicus GLO-30 alone instead of AWS | the same | no better: it sees the towers as well | 1 | 1 | no |
+| GEDTM30 v1.2 (CC BY 4.0), world ground model of 30 m with houses and trees taken out | the same, and woods | not tested, server blocked in the workspace. Its authors give 2.8 to 3 m error in built-up land | 4 | 4 | next, would need a layer of our own |
+| FABDEM | the same | licence is non-commercial, share alike | 3 | 4 | no |
 | Mountain tops with their true height (OpenStreetMap `ele`) | summits that are too low where no laser scan exists: Sugarloaf 304 of 396 m, Huayna Picchu 2584 of 2693 m | measured | 4 | 2 | next |
 | National 3D city models: 3DBAG Netherlands, swissBUILDINGS3D, German LoD2, PLATEAU Japan | true roof of every house | not tested | 4 | 5 | later, one country first |
 | Overture places | shops, schools, hotels: right kind of house and sign | data set is there, not tested | 3 | 2 | next |

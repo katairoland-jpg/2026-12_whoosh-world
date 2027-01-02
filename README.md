@@ -99,6 +99,8 @@ Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected 
 ## Bridges and the roadside
 Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one height line for everything on them. `src/spans.js` takes it from the real roads there, `bend()` in `src/main.js` bends the model to it, and road, tram and path lie on the same line. The two ends must lie on the middle of the real road. `CLEAR` holds the real clearance above the water.
 
+`src/bare.js` takes the hills of towers out of the ground of cities without a laser scan. Check it with `node tools/bare-check.mjs`.
+
 `src/spans.js` plans every bridge, and every map square finds the same heights by itself, so the pieces always meet:
 1. It follows a bridge from square to square until its real ends, up to 22 squares (Koroshegy, Millau, Oresund, Pontchartrain).
 2. The deck runs from end to end in one line. Where only bridges meet, high above the ground, their heights are balanced.

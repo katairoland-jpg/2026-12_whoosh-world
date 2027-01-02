@@ -56,7 +56,6 @@ The picture that is sent along=A kép, amit elküldünk
 Send this picture too=Ezt a képet is küldöm
 Send=Küldés
 Please don't write your name, address or phone number.=Ne írd le a neved, a címed vagy a telefonszámod.
-We get your words, the picture, the place in the game and the type of your device. Deleted after 90 days.=A szöveget, a képet, a játékbeli helyet és az eszközöd típusát kapjuk meg. 90 nap után töröljük.
 What is around me?=Mi van körülöttem?
 Cologne Cathedral=Kölni dóm
 Milan Cathedral=Milánói dóm

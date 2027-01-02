@@ -1015,7 +1015,7 @@ const PL=makePlay({points:n=>UN.points(n),pts:()=>UN.ME.pts,areaRows:()=>UN.rows
 const r5=x=>Math.round(x*1e5)/1e5,RP=makeReport({$,toast,close:()=>closePanels(),open:q=>{if($(q).hidden)openPanel(q)},
   shot:()=>({canvas:ren.domElement,draw,map:mode==='fly'||mode==='seek'?$('#map'):null}),
   context:()=>({mode:realm+'/'+mode+(mode==='menu'?'/'+document.body.dataset.page:''),panel:PANELS.find(q=>!$(q).hidden),quiz:mode==='quiz'?$('#qQ').textContent.slice(0,200):undefined,la:r5(S.lat/DEG),lo:r5(S.lon/DEG),alt:Math.round(S.alt-S.gnd),dir:Math.round((DS_head()/DEG+360)%360),kmh:Math.round(S.speed*3.6),car:DR.on||undefined,seat:DR.on&&DR.inside||undefined,view:S.view,real:isReal(),sky:[SKY.time,SKY.weather,SKY.season].join(' '),fps:Math.round(S.fps||0),q:AD.l,mem:LOW?MEM.lv:undefined,ran:MEM.crashed||undefined,touch:TOUCH,...device()})})
-for(const q of['#bRep','#mRep','#hRep','#qRep'])$(q).onclick=e=>{e.currentTarget.blur();RP.show()}
+for(const q of['#bRep','#mRep','#hRep','#qRep'])$(q).onclick=e=>{const b=e.currentTarget;b.blur();RP.show(mode==='menu'?b:null)} // in flight and in a test the keys belong to the game
 
 /* ===== HUD ===== */
 const fmtSpeed=v=>{const k=v*3.6;return k<1000?Math.round(k)+' km/h':k<36000?num(Math.round(k/10)*10)+' km/h':dec(v/1000,v>1e5?0:1)+' km/s'}

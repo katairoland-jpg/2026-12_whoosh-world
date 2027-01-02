@@ -99,6 +99,8 @@ Lane arrows come from the `turn:lanes` tags of OpenStreetMap, for the collected 
 ## Bridges and the roadside
 Hand-built bridges (`['Name',[from],[to]...` in `src/landmarks.js`) have one height line for everything on them. `src/spans.js` takes it from the real roads there, `bend()` in `src/main.js` bends the model to it, and road, tram and path lie on the same line. The two ends must lie on the middle of the real road. `CLEAR` holds the real clearance above the water.
 
+`src/wires.js` plans the power lines the same way: a wire always runs from the tip of one pylon or pole to the tip of the next. Where the map has a bend or an end of a line but no pylon, it adds one, at substations a low gantry. A wire that can't be held at both ends is not drawn. `node tools/wires-check.mjs` plans all collected squares and looks for wires that end in the air.
+
 `src/spans.js` plans every bridge, and every map square finds the same heights by itself, so the pieces always meet:
 1. It follows a bridge from square to square until its real ends, up to 22 squares (Koroshegy, Millau, Oresund, Pontchartrain).
 2. The deck runs from end to end in one line. Where only bridges meet, high above the ground, their heights are balanced.

@@ -7,6 +7,7 @@ import earcut from 'earcut'
 import {PMTiles,FetchSource} from 'pmtiles'
 import {EOX,fill as picUrl,photoOf} from './photo-sources.js'
 import {readBuildings,readSmall,cut,unpack,withBox,SC,WIDE,ONE,TWO} from './over.js'
+import {planWires,isPower} from './wires.js'
 import {region,isMuslimStyle,box as obox,planes,roofAt,pieces,breaks,PROFILE} from './shapes.js'
 import village from '../data/szentkiralyszabadja.json'
 import plotData from '../data/szentkiralyszabadja-plots.json'
@@ -406,6 +407,17 @@ const roadLen=o=>{if(o.p.brunnel==='bridge'&&!/path|track|pier/.test(o.p.class))
 // the plan of all bridges and ramps in one square. detail() and roads() use the same one
 const plans=new LRU(4),bridges=(x,y,mk)=>plans.get(x+'/'+y,()=>{const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n
   return planSpans({mk,wide:rwd,known:c=>ROAD[c],marks:marks.flatMap((m,i)=>{if(!m[6])return[];const u=(m[0]*n-x)*4096,v=(m[1]*n-y)*4096,r=(m[4]+300)/mk;return u<-r||v<-r||u>4096+r||v>4096+r?[]:[{i,x:u,y:v,ux:Math.sin(m[5]),uy:-Math.cos(m[5]),h:m[4]-12,w:m[3],clear:m[7]}]}),load:(a,b)=>ok(b)?inTime(netOf(X(a),y+b),9000):[],height:async(a,b)=>{if(!ok(b))return null;const H=await inTime(heights(14,X(a),y+b),9000);return H&&((px,py)=>H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX)}}).catch(e=>{plans.m.delete(x+'/'+y);throw e})})
+// only the pylons, poles and lines of a square, for wires that come from next door
+const powers=new LRU(60),powerOf=(x,y)=>powers.get(x+'/'+y,()=>street(x,y).then(l=>{if(!l)throw Error('no lines');return l.filter(isPower)}).catch(e=>{powers.m.delete(x+'/'+y);return null}))
+// poles next door step aside for the same roads as they do there
+const verges=new LRU(6),verge=(x,y,mk)=>verges.get(x+'/'+y,()=>netOf(x,y).then(a=>offRoad(a.filter(CARS),mk,()=>.55)).catch(e=>{verges.m.delete(x+'/'+y);return null}))
+const CARS=f=>f.t===2&&/^(motorway|trunk|primary|secondary|tertiary|minor|service|busway|raceway)$/.test(f.p.class)&&f.p.brunnel!=='bridge'
+// the ground as detail() has it, lower beside water, so that a wire meets its pole on a river bank
+const dipped=async(x,y)=>{const n=16384,[H,T]=await Promise.all([heights(14,x,y),vectorTile(14,x,y)]),S=T.none?null:shoreIn(T,y);return S?(a,b)=>H(a,b)-S.dip((a*n-x)*4096,(b*n-y)*4096)/EX:H}
+// the plan of the wires (wires.js) and the height of the ground wherever they go
+async function wires(x,y,mk){const n=16384,X=a=>((x+a)%n+n)%n,ok=b=>y+b>=0&&y+b<n,hs=new Map(),W=await planWires({x,y,mk,load:(a,b)=>ok(b)?inTime(powerOf(X(a),y+b),6000):null,spot:(a,b)=>ok(b)?inTime(verge(X(a),y+b,mk),6000):null,hide:(px,py)=>atMark((x+px/4096)/n,(y+py/4096)/n)});if(!W)return null
+  await Promise.all([...new Set(W.spans.flatMap(s=>[0,.25,.5,.75,1].map(t=>Math.floor((s.a.at.x+(s.b.at.x-s.a.at.x)*t)/4096)+','+Math.floor((s.a.at.y+(s.b.at.y-s.a.at.y)*t)/4096))))].map(async k=>{const[a,b]=k.split(',').map(Number);if(ok(b))hs.set(k,await inTime(dipped(X(a),y+b).catch(()=>null),6000))}))
+  W.gh=(px,py)=>{const H=hs.get(Math.floor(px/4096)+','+Math.floor(py/4096));return H?H(((x+px/4096)/n%1+1)%1,(y+py/4096)/n)*EX:null};return W}
 // usual height of the buildings in half metres, one number for each zoom 16 square (Global Human Settlement Layer)
 const usuals=new LRU(4),usual=(x,y)=>cfg.high?.has(x+'/'+y)?usuals.get(x+'/'+y,()=>fetch(cfg.layers+'h/'+x+'_'+y+'.gz?v='+cfg.layersV).then(gunzip).catch(e=>{usuals.m.delete(x+'/'+y);return null})):null
 // churches, palaces and public houses: tall arched windows, no shops and no flower boxes
@@ -433,7 +445,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     if(ok>=P.length*.5)return true;if(m>9)return false;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of o){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
     for(const f of rdL)for(const g of f.g)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];if(Math.max(a.x,b.x)<x0||Math.min(a.x,b.x)>x1||Math.max(a.y,b.y)<y0||Math.min(a.y,b.y)>y1)continue;for(let t=.1;t<1;t+=.2)if(inRing(o,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return true}
     return false}
-  const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await bridges(x,y,mk)
+  const inTile=(a,b)=>a>=0&&b>=0&&a<4096&&b<4096,SPN=await bridges(x,y,mk),PW=ST?.some(isPower)?await inTime(wires(x,y,mk).catch(()=>null),9000):null
   const ghost=x===9010
   let kind0=0 // what small boxes are made of: 0 plain, .2 shines at night
   const decks=[] // middle line of every deck and ramp in pieces: x, y, height, x, y, height, half width. The land has to stay below, see carve() in main.js
@@ -545,7 +557,7 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
       if(mos&&!p.rs)building([ring(Bx.c[0],Bx.c[1],Bx.W*.62,16,Bx.u)],{ov:1,syn:1,part:1,render_min_height:ht-.2,render_height:ht+1.2+Bx.W*.62,rhh:Bx.W*.62,rs:'dome',wc,rc:rn2>.5?[150,176,178]:wc,rm:'metal'})}}}
 
   // the rule: nothing stands on a road. Small things and small houses move to its side, or go
-  const RDS=(T.transportation||[]).filter(f=>f.t===2&&/^(motorway|trunk|primary|secondary|tertiary|minor|service|busway|raceway)$/.test(f.p.class)&&f.p.brunnel!=='bridge'),free=offRoad(RDS,mk,()=>.55),kerb=offRoad(RDS.filter(f=>f.p.class!=='service'),mk,()=>.7),stopAt=offRoad(RDS,mk,()=>2.4)
+  const RDS=(T.transportation||[]).filter(CARS),free=offRoad(RDS,mk,()=>.55),kerb=offRoad(RDS.filter(f=>f.p.class!=='service'),mk,()=>.7),stopAt=offRoad(RDS,mk,()=>2.4)
   const stops=[...(T.poi||[]).filter(f=>f.p.subclass==='bus_stop').map(f=>f.g[0][0]),...(ST||[]).filter(f=>f.t===1&&f.c==='bus_stop').map(f=>f.g[0][0])],huts=[]
   const placed=f=>{const r=f.g[0],p=f.p;if(!r||p.part||p.own||p.syn||T.vil||f.g.length>1||(f.x1-f.x0)*(f.y1-f.y0)*mk*mk>1600)return f
     let A=0;for(let i=0,j=r.length-1;i<r.length;j=i++)A+=r[j].x*r[i].y-r[i].x*r[j].y;A=Math.abs(A)/2*mk*mk;if(A>800)return f
@@ -598,25 +610,30 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
     else if(k==='drinking_water'||k==='fountain'){crate(q.x,q.y,g0-.2,k==='fountain'?3:.5,k==='fountain'?3:.4,k==='fountain'?.7:1.25,k==='fountain'?[226,214,240]:[46,134,222],a,k==='fountain'?[28,180,245]:[46,134,222]);if(k==='fountain')crate(q.x,q.y,g0,.6,.6,1.6,[240,232,250],a,[150,220,255])}
     else if(k==='memorial'||k==='monument'||k==='wayside_cross'){crate(q.x,q.y,g0-.3,1.7,1.7,.8,[214,202,220],a);crate(q.x,q.y,g0+.5,.8,.8,2.3,[240,230,214],a)}}
 
+  // a bar between two points in space
+  const bar=(p,h0,q,h1,w,c)=>{idx=fine[blk(Math.max(1,Math.min(4095,(p.x+q.x)/2)),Math.max(1,Math.min(4095,(p.y+q.y)/2)))];let d=[(q.x-p.x)*mk,(p.y-q.y)*mk,h1-h0];const l=Math.hypot(...d);if(l<.01)return;d=d.map(v=>v/l);const g=Math.hypot(d[0],d[1]),a=g>.02?[d[1]/g,-d[0]/g,0]:[1,0,0],e=[a[1]*d[2]-a[2]*d[1],a[2]*d[0]-a[0]*d[2],a[0]*d[1]-a[1]*d[0]]
+    for(const[n,s]of[[a,e],[e,a.map(v=>-v)],[a.map(v=>-v),e.map(v=>-v)],[e.map(v=>-v),a]]){const P=(o,h,k)=>V(o.x+(n[0]+s[0]*k)*w/2/mk,o.y-(n[1]+s[1]*k)*w/2/mk,h+(n[2]+s[2]*k)*w/2,n[0],n[1],n[2],c,0,0,0),v0=P(p,h0,-1);P(q,h1,-1);P(q,h1,1);P(p,h0,1);const x=[d[1]*s[2]-d[2]*s[1],d[2]*s[0]-d[0]*s[2],d[0]*s[1]-d[1]*s[0]];x[0]*n[0]+x[1]*n[1]+x[2]*n[2]>0?idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3):idx.push(v0,v0+2,v0+1,v0,v0+3,v0+2)}}
   // the real small things, each where the map has it
   if(!T.own)onStreet(T,ST,mk);const wood=[];if(ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk}),IN=q=>q.x>=0&&q.y>=0&&q.x<4096&&q.y<4096&&!near(q.x,q.y)
-    // a bar between two points in space
-    const bar=(p,h0,q,h1,w,c)=>{idx=fine[blk(Math.max(1,Math.min(4095,(p.x+q.x)/2)),Math.max(1,Math.min(4095,(p.y+q.y)/2)))];let d=[(q.x-p.x)*mk,(p.y-q.y)*mk,h1-h0];const l=Math.hypot(...d);if(l<.01)return;d=d.map(v=>v/l);const g=Math.hypot(d[0],d[1]),a=g>.02?[d[1]/g,-d[0]/g,0]:[1,0,0],e=[a[1]*d[2]-a[2]*d[1],a[2]*d[0]-a[0]*d[2],a[0]*d[1]-a[1]*d[0]]
-      for(const[n,s]of[[a,e],[e,a.map(v=>-v)],[a.map(v=>-v),e.map(v=>-v)],[e.map(v=>-v),a]]){const P=(o,h,k)=>V(o.x+(n[0]+s[0]*k)*w/2/mk,o.y-(n[1]+s[1]*k)*w/2/mk,h+(n[2]+s[2]*k)*w/2,n[0],n[1],n[2],c,0,0,0),v0=P(p,h0,-1);P(q,h1,-1);P(q,h1,1);P(p,h0,1);const x=[d[1]*s[2]-d[2]*s[1],d[2]*s[0]-d[0]*s[2],d[0]*s[1]-d[1]*s[0]];x[0]*n[0]+x[1]*n[1]+x[2]*n[2]>0?idx.push(v0,v0+1,v0+2,v0,v0+2,v0+3):idx.push(v0,v0+2,v0+1,v0,v0+3,v0+2)}}
     const round=(q,r,h0,h1,wc,o={})=>{const a=[];for(let i=0;i<=14;i++)a.push(M(q,Math.cos(i%14/14*6.2832)*r,Math.sin(i%14/14*6.2832)*r));building([a],{ov:1,syn:1,part:1,wm:'plain',render_min_height:h0,render_height:h1,wc,rc:wc,...o})}
     const steel=[150,156,164],GN=REG?.k,seen=new Set();let bars=0
-    // which way a pole or a tower looks: along its line
-    const dirs=new Map(),kk2=q=>Math.round(q.x/6)+','+Math.round(q.y/6),ends=new Map();for(const f of ST)if(f.t===1&&(f.c==='power_tower'||f.c==='power_pole'))ends.set(kk2(f.g[0][0]),f.c)
-    for(const f of ST)if(f.c==='power_line'||f.c==='minor_line'){const big=f.c==='power_line',H=big?27:7.6,arms=big?[[-7,H-8],[7,H-8],[-4.5,H-1],[4.5,H-1]]:[[-.8,H],[0,H+.35],[.8,H]]
-      for(const g of f.g)for(let i=1;i<g.length;i++){const p=g[i-1],q=g[i],E=(q.x-p.x)*mk,N=(p.y-q.y)*mk,l=Math.hypot(E,N);if(l<4)continue;const s=[N/l,-E/l];for(const o of[p,q])dirs.set(kk2(o),s);const m={x:(p.x+q.x)/2,y:(p.y+q.y)/2};if(!IN(m)||l>700||bars>(low?700:1800))continue
-        const a0=gh(p.x,p.y),a1=gh(q.x,q.y),sag=Math.min(l*(big?.028:.014),big?9:1.1),n=low?3:5;for(const[o,h]of arms){for(let k=0;k<n;k++){const A=k/n,B2=(k+1)/n,at=u=>[{x:M(p,s[0]*o,s[1]*o).x+(q.x-p.x)*u,y:M(p,s[0]*o,s[1]*o).y+(q.y-p.y)*u},a0+(a1-a0)*u+h-sag*4*u*(1-u)],[P,h0]=at(A),[Q,h1]=at(B2);bar(P,h0,Q,h1,big?.10:.05,[92,94,102]);bars++}}}}
-    let small=0;for(const f of ST){let q=f.g[0]?.[0];if(!q)continue;const pt=f.t===1,q0=q;if(pt&&!/^(crossing|traffic_signals|tree|power_tower|bus_stop)$/.test(f.c)){const o=free(q.x,q.y,1);if(!o)continue;q={x:o[0],y:o[1]}}const g0=pt?gh(Math.max(0,Math.min(4095,q.x)),Math.max(0,Math.min(4095,q.y))):0
-      if(pt){if(!IN(q))continue;const s=dirs.get(kk2(q0))||[1,0],an=Math.atan2(s[1],s[0])
-        if(f.c==='tree'){if(wood.length<(low?500:1600))wood.push([q.x,q.y,/needle/.test(f.s.leaf_type)?1:0,+f.s.height||0])}
-        else if(f.c==='power_pole'){const w=/wood/.test(f.s.material)||GN==='us'||GN==='brick';crate(q.x,q.y,g0-.4,.26,.26,8.5,w?[118,92,70]:[186,182,174]);crate(q.x,q.y,g0+7.5,2,.12,.14,w?[104,82,62]:[120,122,130],an)}
-        else if(f.c==='power_tower'){const H=30,b2=3,P=(a,c,h)=>[M(q,s[0]*a-s[1]*c,s[1]*a+s[0]*c),g0+h];for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){bar(...P(u*b2,v*b2,-.5),...P(u*.55,v*.55,18),.26,steel);bar(...P(u*.55,v*.55,18),...P(0,0,H+2),.2,steel)}
+    // pylons, poles and wires, as wires.js has planned them: every wire from tip to tip
+    if(PW){const grey=[92,94,102],wood=GN==='us'||GN==='brick'
+      for(const o of PW.nodes){const q=o.at,s=o.s,g0=gh(q.x,q.y),an=Math.atan2(s[1],s[0]),P=(a,c,h)=>[M(q,s[0]*a-s[1]*c,s[1]*a+s[0]*c),g0+h]
+        if(o.kind==='tower'){const b2=3;for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){bar(...P(u*b2,v*b2,-.5),...P(u*.55,v*.55,18),.26,steel);bar(...P(u*.55,v*.55,18),...P(0,0,32),.2,steel)}
           for(const[h,w]of[[4,2.45],[9,1.75],[14,1.1]]){const c=[[-w,-w],[w,-w],[w,w],[-w,w]];for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];bar(...P(...a,h),...P(...b,h),.14,steel);if(!low)bar(...P(...a,h),...P(b[0]*.7,b[1]*.7,h+4.6),.12,steel)}}
           for(const[h,w]of[[20.5,7.4],[27.5,4.9]]){bar(...P(-w,0,h),...P(w,0,h),.24,steel);for(const u of[-1,1])bar(...P(u*w,0,h),...P(0,0,h+2.2),.16,steel)}}
+        else if(o.kind==='gantry'){for(const u of[-1,1])bar(...P(u*3.6,0,-.5),...P(u*3.6,0,11.2),.3,steel);bar(...P(-3.8,0,11),...P(3.8,0,11),.3,steel)}
+        else{const w=wood||/wood/.test(o.wood||''),t=o.kind==='tall';crate(q.x,q.y,g0-.4,t?.4:.26,t?.4:.26,t?17.5:8.5,w?[118,92,70]:[186,182,174]);crate(q.x,q.y,g0+(t?15.5:7.5),t?3.6:2,t?.18:.12,t?.2:.14,w?[104,82,62]:[120,122,130],an)}}
+      // many wires: fewer pieces for each, never a wire that is missing at one end
+      const most=low?700:2400,parts=l=>Math.max(1,Math.min(low?3:5,Math.ceil(l/(low?60:25)))),need=PW.spans.reduce((s,o)=>s+o.p.length*parts(o.L),0),less=Math.min(1,most/need)
+      for(const{p,q,L,big,a,b}of PW.spans){const ha=PW.gh(a.at.x,a.at.y),hb=PW.gh(b.at.x,b.at.y);if(ha==null||hb==null)continue;const n=Math.max(L>40&&(big||less>.6)?2:1,Math.round(parts(L)*less))
+        // hangs through, but stays clear of a hill between the supports
+        let sag=Math.min(L*(big?.028:.014),big?9:1.1);for(const t of[.25,.5,.75]){const g=PW.gh(a.at.x+(b.at.x-a.at.x)*t,a.at.y+(b.at.y-a.at.y)*t);if(g!=null)sag=Math.min(sag,Math.max(0,(ha+p[0][2]+(hb+q[0][2]-ha-p[0][2])*t-g-(big?6:4.5))/(4*t*(1-t))))}
+        p.forEach((A,i)=>{const B=q[i],at=t=>[{x:A[0]+(B[0]-A[0])*t,y:A[1]+(B[1]-A[1])*t},ha+A[2]+(hb+B[2]-ha-A[2])*t-sag*4*t*(1-t)];for(let k=0;k<n;k++)bar(...at(k/n),...at((k+1)/n),big?.10:.05,grey)})}}
+    let small=0;for(const f of ST){let q=f.g[0]?.[0];if(!q||isPower(f))continue;const pt=f.t===1,q0=q;if(pt&&!/^(crossing|traffic_signals|tree|bus_stop)$/.test(f.c)){const o=free(q.x,q.y,1);if(!o)continue;q={x:o[0],y:o[1]}}const g0=pt?gh(Math.max(0,Math.min(4095,q.x)),Math.max(0,Math.min(4095,q.y))):0
+      if(pt){if(!IN(q))continue;
+        if(f.c==='tree'){if(wood.length<(low?500:1600))wood.push([q.x,q.y,/needle/.test(f.s.leaf_type)?1:0,+f.s.height||0])}
         else if(f.c==='generator'&&/wind/.test(f.s['generator:source']||f.s['generator:method']||'')||/wind/.test(f.s['generator:method']||'')){const H=f.h||95,white=[244,246,248],yaw=.6,u=[Math.cos(yaw),Math.sin(yaw)];round(q,2.1,0,H*.5,white);round(q,1.6,H*.5,H,white);crate(q.x,q.y,g0+H-1.6,3.4,9,3.4,white,yaw);const hub=M(q,u[1]*5.4,-u[0]*5.4),h=g0+H,ph=hash(Math.round(q.x),Math.round(q.y))*2;for(let i=0;i<3;i++){const a=ph+i*2.0944,L=H*.46,at=(k)=>[M(hub,u[0]*Math.cos(a)*L*k,u[1]*Math.cos(a)*L*k),h+Math.sin(a)*L*k];bar(...at(0),...at(.45),2.1,white);bar(...at(.45),...at(1),1.0,white)}}
         else if(f.c==='water_tower'){const w=[222,230,234];if(GN==='central'||GN==='east'){round(q,1.5,0,26,w);round(q,4.6,25,34.4,w,{rs:'globe',rhh:9.3})}else{const H=f.h||30;round(q,H*.12,0,H*.62,[214,206,192]);round(q,H*.26,H*.6,H,[226,220,208],{rs:'cone',rhh:2.2})}}
         else if(f.c==='cooling'||f.c==='cooling_tower')round(q,28,0,f.h||90,[206,204,200])
@@ -649,9 +666,9 @@ async function detail({x,y,maxTrees,tall,ov,land,low,calm=0}){
         else if(/basketball/.test(sp)){rect(-L,-W,L,W);ln(0,-W,0,W);for(const s of[-1,1]){rect(s*L,-2.4,s*(L-5.8),2.4);const p=P(s*(L-.3),0),q=P(s*(L-1.3),0);bar(p,hh(p)-.2,p,hh(p)+3.1,.18,[90,94,104]);bar(p,hh(p)+3.1,q,hh(p)+3.3,.12,[90,94,104]);crate(q.x,q.y,hh(p)+2.9,.06,1.8,1.05,wt,Math.atan2(B2.u[1],B2.u[0]))}}}}}
 
   // the wires over a railway hang on masts
-  if(T.own&&ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk}),bar2=(a,h0,b,h1,w,c)=>{const m=[(a.x+b.x)/2,(a.y+b.y)/2],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l>.05)crate(m[0],m[1],(h0+h1)/2-w/2,l,w,w,c,Math.atan2(a.y-b.y,b.x-a.x))};let k=0
-    for(const f of T.transportation)if(f.p.wire&&f.p.class==='rail'&&f.p.brunnel!=='tunnel')for(const g of f.g){let acc=20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.3)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=low?70:55){const p={x:a.x+ux*acc,y:a.y+uy*acc};if(p.x<0||p.y<0||p.x>=4096||p.y>=4096||k>(low?160:420))continue;k++;const o={x:p.x+uy*3,y:p.y-ux*3},h=gh(p.x,p.y);crate(o.x,o.y,h-.3,.24,.24,7.4,[132,136,140]);bar2(o,h+6.5,p,h+5.9,.09,[120,124,130])}
-        if(l>6){const n=Math.ceil(l/30);for(let j=0;j<n;j++){const q={x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n},e={x:a.x+(b.x-a.x)*(j+1)/n,y:a.y+(b.y-a.y)*(j+1)/n};if(q.x>0&&q.y>0&&q.x<4096&&q.y<4096&&k<(low?160:420))bar2(q,gh(q.x,q.y)+5.7,e,gh(e.x,e.y)+5.7,.05,[84,86,92])}}acc-=l}}}
+  if(T.own&&ST){const M=(q,e,m)=>({x:q.x+e/mk,y:q.y-m/mk});let k=0
+    for(const f of T.transportation)if(f.p.wire&&f.p.class==='rail'&&f.p.brunnel!=='tunnel')for(const g of f.g){if(k>(low?160:420))break /* a whole line or none of it, so no wire stops in the air */;let acc=20;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b.x-a.x,b.y-a.y)*mk;if(l<.3)continue;const ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(;acc<l;acc+=low?70:55){const p={x:a.x+ux*acc,y:a.y+uy*acc};if(p.x<0||p.y<0||p.x>=4096||p.y>=4096)continue;k++;const o={x:p.x+uy*3,y:p.y-ux*3},h=gh(p.x,p.y);crate(o.x,o.y,h-.3,.24,.24,7.4,[132,136,140]);bar(o,h+6.5,p,h+5.72,.09,[120,124,130])}
+        if(l>6){const n=Math.ceil(l/30);for(let j=0;j<n;j++){const q={x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n},e={x:a.x+(b.x-a.x)*(j+1)/n,y:a.y+(b.y-a.y)*(j+1)/n};if(q.x>0&&q.y>0&&q.x<4096&&q.y<4096)bar(q,gh(q.x,q.y)+5.7,e,gh(e.x,e.y)+5.7,.05,[84,86,92])}}acc-=l}}}
   // How wide a bridge really is on each side of a roadway: up to the outline of the whole bridge where the map has one, over the pavements beside it,
   // and halfway to the other roadway of the same bridge, so nothing stays open between the two
   const OUT=(T.transportation||[]).filter(f=>f.t===3&&f.p.class==='bridge'),WALK=(T.transportation||[]).filter(f=>f.t===2&&f.p.class==='path'&&f.p.brunnel==='bridge'),MATE=(T.transportation||[]).filter(f=>f.L*mk>=30&&f.t===2&&ROAD[f.p.class]&&f.p.class!=='rail')

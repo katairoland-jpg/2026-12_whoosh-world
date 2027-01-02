@@ -13,7 +13,7 @@ import{makeUnlock}from'./unlock.js'
 import{makeReport,device,noPicture}from'./report.js'
 import{makeSky,TIMES,WNAMES,SEASONS,seasonOf}from'./sky.js'
 import{makeLife}from'./life.js'
-import{photoOf,COURSES,makeRace}from'./guide.js'
+import{photoOf,COURSES,makeRace,countrySpots}from'./guide.js'
 import{shapes,countries}from'./countries.js'
 import * as THREE from 'three'
 import {makeClouds,noiseTex} from './clouds.js'
@@ -505,7 +505,7 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)&&mode!=='menu')e.preventDefault();if(e.repeat)return;K[e.code]=1
   if(mode==='menu'){if(e.code==='Escape'){if(PANELS.some(q=>!$(q).hidden))closePanels();else if(document.body.dataset.page==='hub')home()}return}if(mode==='quiz'){if(/^Digit[1-4]$/.test(e.code))$('#qO').children[+e.code[5]-1]?.click();if(e.code==='Enter'&&!$('#qA').hidden)PL.qNext();return}
   if((e.code==='KeyE'||e.code==='Enter')&&mode==='fly'){if(DR.on){DR.leave();return}if(DR.near||e.code==='KeyE'){e.preventDefault();startCar();return}}
-  if(e.code==='KeyI'&&DS.show){DS.aim?DS.openCard(DS.aim.q):0;return}if(e.code==='Escape'&&DS.open){DS.close();return}
+  if(e.code==='KeyI'&&!TOUCH&&lookBase()){document.pointerLockElement?document.exitPointerLock():steer();return}if(e.code==='Escape'&&DS.open){DS.close();return}
   if(DR.on&&(e.code==='KeyC'||e.code==='KeyB')){DR.sit();return}if(DR.on&&e.code==='KeyR'){DR.repair();return}
   if(DR.on&&!/^(KeyM|KeyT|KeyY|KeyH|Tab|Escape)$/.test(e.code))return
   if(e.code==='Space')In.jump=true
@@ -515,12 +515,13 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')document.activeE
   if(e.code==='Enter'){if(mode==='seek')PL.guess();else if(mode==='show')PL.goSeek();else if(mode==='score')PL.next()}
   if(e.code==='Escape'&&!document.pointerLockElement){bigMap(false);closePanels()}})
 addEventListener('keyup',e=>{K[e.code]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0;In.up=0})
-const cv=$('#c');const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show'||mode==='quiz')return;LK.x+=dx*k;LK.y+=dy*k} // the view glides after the hand
+const cv=$('#c'),steer=()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){}};const LK={x:0,y:0};const look=(dx,dy,k)=>{if(mode==='show'||mode==='quiz')return;LK.x+=dx*k;LK.y+=dy*k} // the view glides after the hand
 function glide(dt){if(!LK.x&&!LK.y)return;const q=1-Math.exp(-dt*24),x=LK.x*q,y=LK.y*q;LK.x-=x;LK.y-=y;if(Math.abs(LK.x)+Math.abs(LK.y)<1e-5)LK.x=LK.y=0;if(DR.on){DR.drag(-x,y);return}S.f=norm(rot(S.f,S.p,-x));S.pitch=clamp(S.pitch-y,-1.5,1.45);S.turn=(S.turn||0)+x}
 cv.addEventListener('pointerdown',e=>{if(mode==='menu')return;
   if(TOUCH&&DR.on&&e.clientY>VH*.42){if(sticks['#stR'].down(e,true)){const q=$('#stR'),b=q.getBoundingClientRect();q.style.translate=`${e.clientX-b.left-b.width/2}px ${e.clientY-b.top-b.height/2}px`;e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
   else if(TOUCH&&(mode==='fly'||mode==='seek')&&e.clientY>VH*(VW<VH?.6:.35)){const m=VW<VH?.46:.34,q=e.clientX<VW*m?'#stL':e.clientX>VW*(1-m)?'#stR':null;if(q&&sticks[q].down(e,true)){e.preventDefault();cv.setPointerCapture(e.pointerId);return}}
-  $('#search').blur();closePanels();if(e.pointerType==='mouse'){if(e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek'))try{cv.requestPointerLock()?.catch?.(()=>{})}catch(_){};}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),m:0};cv.setPointerCapture(e.pointerId)}})
+  if(document.pointerLockElement===cv){if(e.button===0&&mode==='fly'&&realm==='world'&&!RC.on)document.exitPointerLock();return} // one click frees the mouse and brings the clues, the next one flies on
+  $('#search').blur();closePanels();if(e.pointerType==='mouse'&&e.button===0&&!TOUCH&&(mode==='fly'||mode==='seek')){DS.close();steer()}if(!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),m:0};try{cv.setPointerCapture(e.pointerId)}catch(_){}}}) // a caught mouse has no pointer to hold
 cv.addEventListener('pointermove',e=>{for(const q in sticks)if(sticks[q].is(e)){sticks[q].mv(e);return}
   if(!TOUCH&&document.pointerLockElement!==cv&&!drag&&Math.hypot(e.movementX,e.movementY)>2)wake(1800);if(document.pointerLockElement===cv){look(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0021);return}if(drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,TOUCH?.0052:.0036);drag.m+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}})
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{for(const q in sticks)sticks[q].up(e);if(drag?.id===e.pointerId){if(TOUCH&&drag.m<12&&performance.now()-drag.t<400)wake(3000);drag=null}}) // a tap wakes the buttons, looking around does not
@@ -534,7 +535,8 @@ joystick('#stL',(x,y)=>{In.yaw=x;In.up=y;if(Math.hypot(x,y)>.3)stickUsed('L');if
 // in flight only the menu buttons fade away, the controls and the map stay
 let zenAt=0,awake=0;const wake=ms=>{awake=Math.max(awake,performance.now()+ms)}
 function zen(now){const fly=(mode==='fly'||mode==='seek')&&(!S.ground||DR.on)&&S.speed>7&&PANELS.every(q=>$(q).hidden);if(!fly)zenAt=now;document.body.classList.toggle('zen',fly&&now-zenAt>1300&&now>awake)}
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)wake(3500)})
+// the mouse is free: let go of every key, come to a stop and show what is here
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){drag=null;S.brake=false;cue.t=performance.now();cue.n++;return}wake(3500);if(!TOUCH&&lookBase()){for(const k in K)K[k]=0;S.brake=true;DS.soon()}})
 /* the speed lever: four steps, it stays where you leave it and sets the top speed. The small text above it says how fast that is */
 const THR=$('#thr'),setGear=g=>{S.gear=clamp(Math.round(g)||0,0,3);lever()}
 function lever(){const v=stepV(),k=v*3.6,p=10**Math.max(0,Math.floor(Math.log10(k))-1),t=fmtSpeed(S.gear===3?v:Math.round(k/p)*p/3.6);if(lever.g!==S.gear){lever.g=S.gear;THR.style.setProperty('--u',S.gear/3);THR.setAttribute('aria-valuenow',S.gear+1)}if(lever.t!==t){lever.t=t;THR.lastElementChild.textContent=t;THR.setAttribute('aria-valuetext',t)}}
@@ -602,8 +604,8 @@ function step1(dt){
     let tv=(TOUCH||fast)&&mode!=='menu'?add(mul(S.f,(fy<0&&!TOUCH?fy*.4:fy)*gear),right,sx*gear*.8):mul(add(mul(S.f,cp),up,sp),(fy<0?fy*.4:fy)*gear);tv=add(tv,up,upi*(fast?clamp(h*.9,40,6e4):Math.max(S.gear?bd?5:9:3,gear*(TOUCH?.6:.45))));
     // carve: the direction follows quickly, the speed builds up, so turns feel like riding the air
     if(boost&&!S.wasBoost){S.kick=1;gust(1)}S.wasBoost=boost
-    const cur=len(S.v),tar=len(tv),halt=3.2*smooth(3e3,3e4,cur);if(tar>.5&&cur>4&&dot(S.v,tv)/cur/tar>-.2){const m=tar>cur&&tar>3e3?Math.max(cur,30)*(tar/Math.max(cur,30))**(1-Math.exp(-dt*1.8)):cur+(tar-cur)*(1-Math.exp(-dt*(tar>cur?boost?2.6:1.9:1.35+halt))),d=norm(add(mul(S.v,1/cur),add(mul(tv,1/tar),mul(S.v,1/cur),-1),1-Math.exp(-dt*5.2)));S.v=mul(d,m)}
-    else S.v=add(S.v,add(tv,S.v,-1),Math.min(1-Math.exp(-dt*((tar>.5?2.4:1.5)+halt)),cur<60&&tar>3e3?400*dt/tar:1))}
+    const cur=len(S.v),tar=len(tv);if(tar>.5)S.brake=false;const halt=3.2*smooth(3e3,3e4,cur);if(tar>.5&&cur>4&&dot(S.v,tv)/cur/tar>-.2){const m=tar>cur&&tar>3e3?Math.max(cur,30)*(tar/Math.max(cur,30))**(1-Math.exp(-dt*1.8)):cur+(tar-cur)*(1-Math.exp(-dt*(tar>cur?boost?2.6:1.9:1.35+halt))),d=norm(add(mul(S.v,1/cur),add(mul(tv,1/tar),mul(S.v,1/cur),-1),1-Math.exp(-dt*5.2)));S.v=mul(d,m)}
+    else S.v=add(S.v,add(tv,S.v,-1),Math.min(1-Math.exp(-dt*((tar>.5?2.4:S.brake?4:1.5)+halt)),cur<60&&tar>3e3?400*dt/tar:1))}
   In.jump=false
   // move in small bites so walls work
   vh=S.fall||S.ground?S.vu:dot(S.v,up);let hv=add(S.v,up,-dot(S.v,up)),hs=len(hv);const bH=isBird()?.42:1.7,stp=isBird()?.35:1.3,gap=inView()?.5:.35,solid=hs<420&&S.alt-S.gnd<900,n=solid?clamp(Math.ceil(hs*dt/1.2),1,14):1
@@ -954,12 +956,15 @@ $('#bNear').onclick=()=>{closePanels();if(DR.on)DR.rescue();else startCar()}
 /* ===== stop and look around ===== */
 const tone2=(l,v=.09)=>{if(!au||!sound)return;l.forEach(([f,at])=>{const t=au.currentTime+at,o=au.createOscillator(),g=au.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.8,t+.03);g.gain.setTargetAtTime(0,t+.03,.11);o.connect(g).connect(au.out);o.start(t);o.stop(t+.8)})}
 const PH=makePhotos({S,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),stand:(la,lo,az)=>{if(DR.on)DR.leave(1);DS.close();const B=basisOf(S.lat,S.lon),h=az??Math.atan2(dot(S.f,B.e),dot(S.f,B.n))/DEG;S.auto=null;const put=()=>{setPlace(la,lo,(groundAt(la*DEG,lo*DEG)||S.gnd)+1.7,h);S.pitch=.04;S.ground=true};put();setTimeout(()=>{if(Math.abs(S.lat-la*DEG)<1e-6&&Math.abs(S.lon-lo*DEG)<1e-6&&S.speed<1)put()},1800)}})
-const DS=makeDiscover({animals:()=>WILD.near(DS_head()),flowers:()=>FLW.near(DS_head()),falls:FL.list,goFall:n=>{const f=FL.list.find(q=>q.name===n);f&&goFall(f);return!!f},S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,locked:()=>!!document.pointerLockElement,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
+const DS=makeDiscover({animals:()=>WILD.near(DS_head()),flowers:()=>FLW.near(DS_head()),falls:FL.list,goFall:n=>{const f=FL.list.find(q=>q.name===n);f&&goFall(f);return!!f},S,$,TOUCH,dirOf,groundAt,run,world,EX,countryAt,flyTo,toast,closePanels,heading:()=>{const B=basisOf(S.lat,S.lon),f=DR.on?rot(DR.F||S.f,S.p,-DR.look*-1):S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))},driving:()=>DR.on,marks:markInfo,spots:()=>countrySpots(countries,countryAt),unlock:()=>document.pointerLockElement&&document.exitPointerLock(),year:()=>new Date().getFullYear(),yes:()=>tone2([[660,0],[990,.08]]),ding:()=>tone2([[880,.05],[1320,.13]],.06),
   project:(la,lo,h)=>{const d=add(mul(dirOf(la,lo),R+h),camPos,-1);if(dot(d,camLook)<=0||camAlt>8000&&len(d)>Math.sqrt(2*R*camAlt)*.97)return null;const v=V3(d).project(cam);return{x:(v.x+1)/2*VW,y:(1-v.y)/2*VH}}})
 const DS_head=()=>{const B=basisOf(S.lat,S.lon),f=DR.on?DR.F||S.f:S.f;return Math.atan2(dot(f,B.e),dot(f,B.n))}
-const lookFree=()=>mode==='fly'&&!RC.on&&!S.auto&&!MP.big&&ready&&PANELS.every(q=>$(q).hidden)&&realm==='world'
+const lookBase=()=>mode==='fly'&&!RC.on&&!S.auto&&!MP.big&&ready&&PANELS.every(q=>$(q).hidden)&&realm==='world'
+const lookFree=()=>lookBase()&&(TOUCH||!document.pointerLockElement) // on a computer a free mouse means clues, a caught one means flying
+// the small line that says what a click does now
+function cue(now){const e=$('#cue'),held=!!document.pointerLockElement;if(!held||S.speed>3)cue.s=now;const t=TOUCH||!lookBase()||DS.open||PH.on?0:held?now-cue.s>1200||cue.n<4&&now-cue.t<6000?1:0:DS.show?2:0;if(cue.v===t)return;cue.v=t;e.hidden=!t;if(t)e.textContent=t===1?_L('Click: what is here?','Kattints: mi van itt?'):DR.on?_L('Click a clue, or click the view to drive on','Kattints egy jelre, vagy a tájra, és vezetsz tovább'):_L('Click a clue, or click the view to fly on','Kattints egy jelre, vagy a tájra, és repülsz tovább')}
+cue.n=cue.t=cue.s=cue.v=0
 $('#bFinds').onclick=()=>{openPanel('#finds');DS.album()};$('#fClose').onclick=()=>closePanels();$('#bAsk').onclick=e=>{const on=document.body.classList.toggle('ask');e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.blur();if(!on)PH.close()};$('#bReal').onclick=()=>DS.unlock?.()
-cv.addEventListener('pointerdown',()=>{if(document.pointerLockElement&&DS.aim)DS.openCard(DS.aim.q)})
 
 /* ===== the games ===== */
 const UN=makeUnlock({speed:()=>S.speed,$,toast,MP,countries,countryAt,PL:()=>PL,lv:()=>PL.lv,realm:()=>realm,mode:()=>mode,begin,wipe,closeAll:()=>{bigMap(false);closePanels()},closePanels,bigMap,goTo,unlock:()=>document.pointerLockElement&&document.exitPointerLock(),pos:()=>[S.lat/DEG,S.lon/DEG],high:()=>S.alt-S.gnd,auto:()=>!!S.auto,driving:()=>DR.on,carAt:()=>({p:S.p,f:DR.F||S.f,alt:S.alt}),carBack:g=>{S.p=g.p;S.f=DR.F=mul(g.f,-1);[S.lat,S.lon]=geo(S.p);S.alt=g.alt;Object.assign(DR,{v:0,vy:0,beta:0,cam:null,blend:1})},finds:()=>Object.keys(DS.finds()).length,home:()=>home()})
@@ -1006,7 +1011,7 @@ export function frame(now,fixed){const real=(now-last)/1000,raw=clamp(real,.001,
   heal();step(dt);S.gnd=groundAt(S.lat,S.lon);if(mode==='show'){[S.lat,S.lon]=geo(S.p)}camera(dt)
   turns(now);MIR.pick(shown,camPos,camLook,U.uUp.value,Math.max(0,camAlt-S.gnd),now);if(now-RK.at>420){RK.at=now;rinkScan(now)}
   place(now,dt);aimDraw(now);rinkDraw();hallTick(now);if(!frame.skip)draw()
-  DS.tick(now,dt,lookFree());if(on(2,1))labels();if(now-tHud>120){tHud=now;hud();DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(mapN++%2)mapInfo()}aimCard()}
+  DS.tick(now,dt,lookFree());if(on(2,1))labels();if(now-tHud>120){tHud=now;hud();cue(now);DR.hum(sound&&!document.hidden&&mode==='fly');hum();rainSound();zen(now);UN.tick(now);if(mode==='show')PL.photoReady()}if(now-tMap>(MP.big?200:S.speed>300?90:LOW?220:140)){tMap=now;if(mode!=='menu'&&mode!=='show'&&mode!=='quiz'){minimap();if(mapN++%2)mapInfo()}aimCard()}
   if(!fixed){if(away||real>2||real<0){away=false;acc=fr=work=0;PACE.rest()}else{acc+=real;fr++;work+=performance.now()-t;if(acc>1.2){const f=fr/acc,w=work/fr;acc=fr=work=0;PACE.tick(f,w);S.fps=f}}}}
 const loop=n=>{if(!Q.has('manual'))requestAnimationFrame(loop);if(!PACE.skip(n))frame(n)} // ask for the next frame first: one error must never stop the game
 // ?unlocked: for testing, the whole world is open as long as this page is. Badges and saved progress stay as they are

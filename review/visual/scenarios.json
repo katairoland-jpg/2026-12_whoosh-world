@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "sourceRevision": "f0371a8c0310a65047d5de4c31bad5c224df22f3",
-  "purpose": "Planning inventory. No tests have run from this file. Resolve fixture IDs and approved reference frames before enabling a scenario.",
+  "purpose": "Planning inventory of the desired end coverage. Partial: a runner exists, README.md says what it checks. Planned: no runner yet.",
   "scenarios": [
     {
       "id": "UI01",
@@ -12,7 +12,7 @@
       "action": "menu → open feedback → toggle picture → Escape",
       "accept": "All controls reachable, credit clear, warning above input, disclosure matches mocked payload",
       "refs": "#2 #3 #6",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "UI02",
@@ -23,7 +23,7 @@
       "action": "Disable 3D before navigation → open help → report → retry",
       "accept": "Correct language, no inert menu, no image or game coordinates, synthetic save retained",
       "refs": "#1 #6",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "UI03",
@@ -34,7 +34,7 @@
       "action": "fresh profile → quiz → correct/incorrect → earn badge → cross boundary → reload",
       "accept": "Answers fit, map credit unobstructed, earned state and illustrated/real transition correct. Run without unlocked mode",
       "refs": "#20",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "TN01",
@@ -45,7 +45,7 @@
       "action": "straight hill → cutting → tube → exit, both directions, 25 km/h",
       "accept": "No visible sky through solid walls, camera clipping, deck loss or impact on validated centreline",
       "refs": "#19",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "TN02",
@@ -56,7 +56,7 @@
       "action": "approach from each side, 25 km/h baseline, 66 km/h diagnostic, chase and cabin",
       "accept": "Separate camera, collision mesh and driver error. No damage on independently verified slow centreline",
       "refs": "#19",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "TN03",
@@ -67,7 +67,7 @@
       "action": "Bay Bridge deck → tunnel → bridge in each permitted direction",
       "accept": "No deck switch, camera jump, light leak or floating road",
       "refs": "#14 #19",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "TN04",
@@ -78,7 +78,7 @@
       "action": "urban portal and underwater section, enter and exit",
       "accept": "No missing ground above, water in cabin or daylight flash under cover",
       "refs": "#19",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "RD01",
@@ -89,7 +89,7 @@
       "action": "synthetic curved overpass → tile boundary → pass underneath",
       "accept": "Stay on intended deck, matched lane edges and no collision with clear opening",
       "refs": "#9 #14 #17",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "RD02",
@@ -110,7 +110,7 @@
           19.076
         ]
       ],
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "RD03",
@@ -131,7 +131,7 @@
           17.95
         ]
       ],
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "FL01",
@@ -152,7 +152,7 @@
           19.0468
         ]
       ],
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "FL02",
@@ -173,7 +173,7 @@
           17.905
         ]
       ],
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "FL03",
@@ -195,7 +195,7 @@
       "action": "start elsewhere → first approach → leave → revisit",
       "accept": "Plots, houses, fences and gates align. No first-use freeze or duplicated details",
       "refs": "#8",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "RC01",
@@ -206,7 +206,7 @@
       "action": "delay one tile, drop another, U-turn then recover",
       "accept": "Readable fallback, no stuck holes or stale replacement after recovery",
       "refs": "#8",
-      "status": "planned"
+      "status": "partial"
     },
     {
       "id": "RC02",

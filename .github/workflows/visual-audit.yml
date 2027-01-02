@@ -14,7 +14,7 @@ concurrency:
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +32,8 @@ jobs:
           tools/visual/node_modules/.bin/playwright install --with-deps chromium
       - name: Capture and check
         shell: bash
+        env:
+          TRACE: 1
         run: |
           status=0
           node tools/visual/run.mjs || status=$?

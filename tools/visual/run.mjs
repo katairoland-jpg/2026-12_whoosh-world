@@ -4,9 +4,11 @@ import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {PNG} from 'pngjs'
 import pixelmatch from 'pixelmatch'
+import {PLACES,real} from './real.mjs'
+import {learn} from './learn.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const out=process.env.OUT||'visual-results', base=process.env.BASELINE
-const selected=(process.env.CASES||(['schedule','workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)?'UI01,UI02,TN01,RD01,WORLD':'UI01,UI02,TN01,RD01')).split(',')
+const selected=(process.env.CASES||(['schedule','workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)?['UI01,UI02,UI03,TN01,RD01,WORLD',...PLACES].join(','):'UI01,UI02,TN01,RD01')).split(',')
 const inventory=JSON.parse(fs.readFileSync('review/visual/scenarios.json')).scenarios
 const html=fs.readFileSync('docs/index.html')
 if(base&&path.resolve(out)===path.resolve(base))throw Error('Use separate output and reference directories')
@@ -25,14 +27,13 @@ function save(){
 async function run(browser,id,width,height,fn){
  const row={id,width,height,status:'incomplete',errors:0,failures:[],frames:[]}
  report.results.push(row)
- const deadline=setTimeout(()=>{
-   row.error='Case watchdog expired'
-   save()
-   process.exit(2)
- },id==='WORLD'?360000:180000)
+ // a case that takes too long is given up, the others still run
+ let expire
+ const late=new Promise((_,no)=>{expire=no})
+ const deadline=setTimeout(()=>expire(Error('Case watchdog expired')),id==='WORLD'?360000:PLACES.includes(id)?600000:180000)
  const touch=width<1000
  const cx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'UTC'})
- const fail=x=>row.failures.push(x)
+ const fail=x=>row.failures.push(x),began=Date.now()
  let payload
  try{
   await cx.route('**/*',async r=>{
@@ -70,12 +71,14 @@ async function run(browser,id,width,height,fn){
     }
     return img
   }
-  await fn({p,row,capture,fail,payload:()=>payload})
+  const work=fn({p,row,capture,fail,payload:()=>payload})
+  work.catch(()=>{})
+  await Promise.race([work,late])
   if(row.errors)fail('Uncaught page errors')
   if(!row.frames.length)throw Error('No evidence')
   row.status=row.failures.length?'review':'pass'
  }catch(e){row.error=e.name+' '+e.message.split('\n')[0].slice(0,160)}
- finally{await cx.close();clearTimeout(deadline);save();console.log(id,row.status,row.failures,row.error||'')}
+ finally{await cx.close();clearTimeout(deadline);row.seconds=Math.round((Date.now()-began)/1000);save();console.log(id,row.status,row.seconds+' s',row.failures,row.error||'')}
 }
 async function ui({p,row,capture,fail,payload},lang,noGL){
  await p.goto(origin+'/ergye/?manual&q=low&lang='+lang)
@@ -140,7 +143,7 @@ async function ui({p,row,capture,fail,payload},lang,noGL){
  if(/the place in the game|a játékbeli helyet/i.test(note)!==row.position)fail('SAFE-03 #6 place disclosure does not match what is sent')
 }
 async function main(){
- for(const id of selected)if(!['UI01','UI02','TN01','RD01','WORLD'].includes(id))throw Error('No runner for '+id)
+ for(const id of selected)if(!['UI01','UI02','UI03','TN01','RD01','WORLD',...PLACES].includes(id))throw Error('No runner for '+id)
  for(const noGL of [true,false]){
   if(!selected.some(id=>(id==='UI02')===noGL))continue
   const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:noGL?['--disable-gpu','--disable-3d-apis']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
@@ -149,7 +152,10 @@ async function main(){
    const kind=noGL?'UI02':'UI01'
    if(selected.includes(kind))for(const lang of ['en','hu'])for(const [w,h] of noGL?[[320,568],[1280,800]]:[[320,568],[568,320],[375,667],[1280,800]])
     await run(b,kind+'-'+lang+'-'+w+'x'+h,w,h,x=>ui(x,lang,noGL))
+   if(!noGL&&selected.includes('UI03'))for(const lang of ['en','hu'])for(const [w,h] of [[375,667],[667,375],[1280,800]])
+    await run(b,`UI03-${lang}-${w}x${h}`,w,h,x=>learn(x,lang,origin))
    if(!noGL&&selected.includes('WORLD'))await run(b,'WORLD',480,320,async x=>(await import('./world.mjs')).replay(x))
+   if(!noGL)for(const id of PLACES)if(selected.includes(id))await run(b,id,1000,560,x=>real(id,x))
    if(!noGL)for(const id of ['TN01','RD01'])if(selected.includes(id))await run(b,id,640,360,async x=>(await import('./geometry.mjs')).scene(id,x))
   }finally{await b.close()}
  }
